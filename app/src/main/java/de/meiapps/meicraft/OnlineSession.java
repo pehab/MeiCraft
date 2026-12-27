@@ -10,14 +10,22 @@ import java.util.concurrent.*;
 final class OnlineSession implements AutoCloseable {
     interface Listener { void loaded(World world,String name); void problem(String text,boolean fatal); }
     static final class Player {
-        final String uid,name;final int sector;final float x,y,z,yaw;final boolean banned;final long serverTime,receivedAt;
+        int color=0xffffffff;final String uid,name;final int sector;final float x,y,z,yaw;final boolean banned;final long serverTime,receivedAt;
         Player(String uid,JSONObject d)throws JSONException{serverTime=0;receivedAt=System.nanoTime();this.uid=uid;name=FirebaseRest.string(d,"name");sector=FirebaseRest.integer(d,"sector");x=(float)FirebaseRest.number(d,"x");y=(float)FirebaseRest.number(d,"y");z=(float)FirebaseRest.number(d,"z");yaw=(float)FirebaseRest.number(d,"yaw");banned=d.getJSONObject("banned").getBoolean("booleanValue");}
-        Player(String uid,String name,int sector,float x,float y,float z,float yaw,long serverTime,long receivedAt){this.uid=uid;this.name=name;this.sector=sector;this.x=x;this.y=y;this.z=z;this.yaw=yaw;this.serverTime=serverTime;this.receivedAt=receivedAt;banned=false;}
+        Player(String uid,String name,int sector,float x,float y,float z,float yaw,long serverTime,long receivedAt){this.uid=uid;
+            int ink=name.isEmpty()?-1:name.charAt(name.length()-1)-0xfe00;
+            if(ink>=0&&ink<16){color=WorldArt.COLORS[ink];name=name.substring(0,name.length()-1);}
+            this.name=name;this.sector=sector;this.x=x;this.y=y;this.z=z;this.yaw=yaw;this.serverTime=serverTime;this.receivedAt=receivedAt;banned=false;}
     }
     final MainActivity activity;final FirebaseRest firebase;final Listener listener;
     final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor();
     volatile OnlineWorld invitation;
-    final String playerName;
+    volatile String playerName;
+    String coloredName(){
+        String n=playerName;
+        int color=activity.getSharedPreferences("online-worlds",0).getInt("ink",0);
+        return n.length()==24?n:n+(char)(0xfe00+color);
+    }
     volatile OnlineV5 modern;volatile OnlineRealtime realtime;
     private ScheduledFuture<?> pollTask;private final java.util.concurrent.atomic.AtomicBoolean realtimeSyncQueued=new java.util.concurrent.atomic.AtomicBoolean();
     volatile boolean closed,foreground=true,healthy,loading=true,pending,streaming,deletionOnly;

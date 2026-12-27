@@ -19,5 +19,7 @@
     <plurals name="qr_receive_progress"><item quantity="one">Empfangen: %1$d / %2$d Bild</item><item quantity="other">Empfangen: %1$d / %2$d Bilder</item></plurals>
  <string name="online_scan_title">Einladungs-QR der Online-Welt scannen</string>
  <string name="online_scan_permission">Zum Scannen die Kamera erlauben. Alternativ kannst du den Einladungstext eingeben.</string>
+ <string name="spray_instructions">＋ sprüht deinen Namen für 24 Stunden.  − entfernt ihn.\nEin Baumaterial antippen beendet das Sprühen.</string>
+ <string name="spray_color">Farbe %1$d</string>
 </resources>
 

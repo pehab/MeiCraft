@@ -28,11 +28,12 @@ final class OnlineController {
     }
     LinearLayout form(){LinearLayout form=new LinearLayout(activity);form.setOrientation(LinearLayout.VERTICAL);int pad=Math.round(20*activity.getResources().getDisplayMetrics().density);form.setPadding(pad,0,pad,0);return form;}
     EditText input(LinearLayout form,String hint,String value,int limit){EditText input=new EditText(activity);input.setSingleLine();input.setHint(hint);input.setText(value);input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(limit)});form.addView(input);return input;}
+    ScrollView scrollForm(LinearLayout form){ScrollView scroll=new ScrollView(activity);scroll.addView(form);return scroll;}
     String savedName(){return activity.getSharedPreferences("online-worlds",0).getString("player","");}
     void createForm(){
         LinearLayout form=form();EditText worldName=input(form,"Name der Online-Welt","Familienwelt",48),player=input(form,"Dein Spielername",savedName(),24);
-        Spinner size=new Spinner(activity);size.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,new String[]{"192 × 192 Blöcke · zusammenhängend","288 × 288 Blöcke · zusammenhängend"}));form.addView(size);
-        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Neue Online-Bauwelt").setView(form).setPositiveButton("Erstellen",null).setNegativeButton("Abbrechen",null).create();dialog.show();
+        ArtTools.palette(activity,form,player);Spinner size=new Spinner(activity);size.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,new String[]{"192 × 192 Blöcke · zusammenhängend","288 × 288 Blöcke · zusammenhängend"}));form.addView(size);
+        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Neue Online-Bauwelt").setView(scrollForm(form)).setPositiveButton("Erstellen",null).setNegativeButton("Abbrechen",null).create();dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{OnlineWorld.playerName(player.getText().toString());if(worldName.getText().toString().trim().isEmpty())throw new IllegalArgumentException("Bitte einen Weltnamen eingeben.");dialog.dismiss();connect(new OnlineWorld(OnlineWorld.randomId(),OnlineWorld.randomId()),player.getText().toString(),true,worldName.getText().toString(),size.getSelectedItemPosition()+2);}catch(IllegalArgumentException e){player.setError(e.getMessage());}});
     }
     void joinMenu(){
@@ -44,7 +45,7 @@ final class OnlineController {
     void scan(){activity.startActivityForResult(new Intent(activity,OnlineInviteActivity.class),OnlineInviteActivity.REQUEST);}
     void joinForm(OnlineWorld supplied){
         LinearLayout form=form();EditText player=input(form,"Dein Spielername",savedName(),24),invite=supplied==null?input(form,"Einladungstext","",128):null;
-        AlertDialog.Builder builder=new AlertDialog.Builder(activity).setTitle("Online-Welt betreten").setView(form).setPositiveButton("Verbinden",null).setNegativeButton("Abbrechen",null);
+        ArtTools.palette(activity,form,player);AlertDialog.Builder builder=new AlertDialog.Builder(activity).setTitle("Online-Welt betreten").setView(scrollForm(form)).setPositiveButton("Verbinden",null).setNegativeButton("Abbrechen",null);
         if(supplied!=null)builder.setNeutralButton("Aus Liste entfernen",(d,n)->forgetWorld(supplied.id));
         AlertDialog dialog=builder.create();dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{OnlineWorld parsed=supplied!=null?supplied:OnlineWorld.decode(invite.getText().toString().trim());String name=OnlineWorld.playerName(player.getText().toString());dialog.dismiss();connect(parsed,name,false,"",2);}catch(IllegalArgumentException e){if(invite!=null)invite.setError(e.getMessage());else player.setError(e.getMessage());}});
@@ -91,8 +92,8 @@ final class OnlineController {
     void menu(){
         OnlineSession current=session;if(current==null||activity.busy)return;activity.paused=true;activity.game.clearInput();
         List<String> actions=new ArrayList<>(Arrays.asList("Weiterbauen","Baumaterial wählen","Werkbank / Werkzeuge","Spieler / Einladung","Online-Welt verlassen"));
-        actions.add("Online-Diagnose");actions.add("Mechanik");actions.add("Spielmodus · "+(activity.game.lookOnly?"Umschauen":"Bauen"));actions.add("Anzeigehilfen · "+(activity.game.showPlayerHints?"an":"aus"));if(current.owner())actions.add("Online-Welt löschen");
-        new AlertDialog.Builder(activity).setTitle(current.name+" · Online").setItems(actions.toArray(new String[0]),(d,n)->{if(n==1)activity.handler.post(activity::palette);else if(n==2)activity.handler.post(this::workbench);else if(n==3)activity.handler.post(this::players);else if(n==4)activity.handler.post(this::leave);else if(n==5)activity.handler.post(this::diagnostics);else if(n==6)activity.handler.post(activity.game.mechanics::open);else if(n==7)activity.handler.post(activity.game::playMode);else if(n==8)activity.handler.post(activity.game::visibilitySettings);else if(n==9)activity.handler.post(()->confirmDelete(current));}).setOnDismissListener(d->activity.resumePlay()).show();
+        actions.add("Online-Diagnose");actions.add("Mechanik");actions.add("Spielmodus · "+(activity.game.lookOnly?"Umschauen":"Bauen"));actions.add("Anzeigehilfen · "+(activity.game.showPlayerHints?"an":"aus"));actions.add("Sprühdose · Name und Farbe");if(current.owner())actions.add("Online-Welt löschen");
+        new AlertDialog.Builder(activity).setTitle(current.name+" · Online").setItems(actions.toArray(new String[0]),(d,n)->{if(n==1)activity.handler.post(activity::palette);else if(n==2)activity.handler.post(this::workbench);else if(n==3)activity.handler.post(this::players);else if(n==4)activity.handler.post(this::leave);else if(n==5)activity.handler.post(this::diagnostics);else if(n==6)activity.handler.post(activity.game.mechanics::open);else if(n==7)activity.handler.post(activity.game::playMode);else if(n==8)activity.handler.post(activity.game::visibilitySettings);else if(n==9)activity.handler.post(activity.game.art::open);else if(n==10)activity.handler.post(()->confirmDelete(current));}).setOnDismissListener(d->activity.resumePlay()).show();
     }
     void diagnostics(){
         activity.paused=true;activity.game.clearInput();
