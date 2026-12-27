@@ -14,6 +14,17 @@ public final class TrackTests {
         check(!w.tracks.ride.active(),"ride ended");
     }
     public static void main(String[] args)throws Exception{
+        World shared=empty();
+        Mechanics.Block button=new Mechanics.Block(44,44,60,14);
+        Mechanics.Block[] moving={new Mechanics.Block(49,44,60,7),new Mechanics.Block(50,44,60,9)};
+        shared.set(44,44,60,14);shared.set(49,44,60,7);shared.set(50,44,60,9);
+        Machines.Rig motor=new Machines.Rig(new Mechanics.Block[]{button},moving,Machines.Y,2,0,0,1000,true);
+        shared.machines.update(shared,button,motor.encode());shared.machines.step(shared,4000);
+        boolean blocked=false;
+        try{shared.tracks.validate(shared,44,44,60);}catch(IllegalArgumentException ex){blocked=true;}
+        check(blocked,"active motor excludes track");
+        shared.machines.update(shared,button,"user");
+        shared.tracks.validate(shared,44,44,60);
         World w=empty();Node station=add(w,10,10,10,STATION);
         for(int i=11;i<=16;i++)add(w,i,10,10,i<14?POWER:RAIL);
         for(int i=11;i<=16;i++)add(w,16,10,i,i==16?STATION:BRAKE);

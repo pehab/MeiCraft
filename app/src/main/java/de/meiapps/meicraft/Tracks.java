@@ -89,6 +89,8 @@ final class Tracks {
         dirty=false;
     }
     void validate(World w,int x,int y,int z){
+        // A journal removal can arrive before the next animation frame.
+        w.machines.rebuild(w);
         if(!w.solid(x,y,z)||y==0||w.get(x,y,z)==6)throw new IllegalArgumentException("Festen Unterbau anvisieren");
         if(w.machines.occupied(w,x,y,z)||w.mechanics.at(w,x,y,z)!=null||
             w.art.marks.containsKey(w.idx(x,y,z))||w.art.reserved(x,y,z))
