@@ -13,8 +13,19 @@ public final class WorldArtTests {
         WorldArt.Mark a=gate(w,10,true,now),b=gate(w,30,false,now+1),c=gate(w,50,true,now+2),d=gate(w,70,true,now+3);
         w.art.refresh(w,now);check(w.art.pairs.get(a)==b&&!w.art.pairs.containsKey(c)&&!w.art.pairs.containsKey(d));
         w.x=10.5f;w.z=40.7f;w.y=38.61f;
+        for(int side:new int[]{29,31})for(int z=39;z<=41;z++)w.set(side,38,z,3);
         check(w.art.travel(w)==-1&&w.x==10.5f);
-        w.set(29,36,40,3);w.z=42;w.art.travel(w);w.z=40.7f;
+        w.set(29,38,40,0);
+        for(int floor:new int[]{0,10,15,3}){
+            w.z=42;w.art.travel(w);w.x=10.5f;w.z=40.7f;w.y=38.61f;
+            w.set(29,36,40,floor);
+            check(w.art.travel(w)==20&&w.x==29.5f&&w.y==38.61f&&w.z==40.5f);
+        }
+        w.z=42;w.art.travel(w);w.x=10.5f;w.z=40.7f;
+        w.set(29,37,40,3);
+        check(w.art.travel(w)==20&&w.y==39.61f);
+        w.z=42;w.art.travel(w);w.x=10.5f;w.z=40.7f;w.y=38.61f;
+        w.set(29,37,40,10);
         check(w.art.travel(w)==20&&w.x==29.5f&&!w.collides(w.x,w.y,w.z));
         w.x=30.5f;check(w.art.travel(w)==0);
         w.set(30,38,42,0);w.art.refresh(w,now);check(w.art.pairs.get(a)==c);

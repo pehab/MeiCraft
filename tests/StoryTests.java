@@ -5,6 +5,13 @@ public final class StoryTests {
  static World flat(){World w=new World(31,true);Arrays.fill(w.blocks,(byte)0);w.nature.springs.clear();w.nature.active.clear();java.util.Arrays.fill(w.nature.levels,(byte)0);w.x=10.5f;w.y=20.5f;w.z=10.5f;return w;}
  static void collect(World w,int type,int count){for(int i=0;i<count;i++){w.set(20,20,20,type);check(w.mine(20,20,20),"collect unlocked material "+type);}}
  public static void main(String[]args)throws Exception{
+  World supplies=flat();
+  supplies.progress.inventory[2]=1200;
+  supplies.progress.craft(Story.TEST_SUPPLIES);
+  Story loaded=World.decode(supplies.encode()).progress;
+  check(loaded.inventory[0]==0&&loaded.inventory[2]==1200&&loaded.iron==999&&loaded.buckets==999,"refill preserves surplus and air");
+  for(int i=1;i<loaded.inventory.length;i++)check(loaded.inventory[i]>=999,"stocked material "+i);
+  check(loaded.chapter==0&&!loaded.sword&&loaded.placed==0,"refill does not advance story");
   World w=flat();Story s=w.progress;check(w.story&&!w.flying&&s.tool()==0,"story starts walking with bare hands");check(!w.place(20,20,20,2),"building needs owned material");w.set(20,20,20,5);check(!w.mine(20,20,20),"wood locked initially");check(w.get(20,20,20)==5&&s.inventory[5]==0,"failed mining is atomic");
   collect(w,1,8);check(s.inventory[2]==8&&s.inventory[1]==0,"grass drops dirt");check(s.ready()&&s.claim()&&s.tool()==1,"dirt trade grants first tool");check(s.inventory[2]==0,"trade consumes dirt");check(!s.claim(),"cannot claim next chapter without its resources");
   collect(w,2,8);collect(w,5,6);check(s.claim()&&s.tool()==2,"workbench and wooden pick unlocked");w.set(20,20,20,13);check(!w.mine(20,20,20),"iron ore needs stone pick");
