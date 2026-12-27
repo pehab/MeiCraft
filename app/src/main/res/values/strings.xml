@@ -27,6 +27,6 @@
  <string name="loading_portal">Portalziele und Bauwerke</string>
  <string name="loading_spawn">Startumgebung</string>
  <string name="loading_prepare">Portale und Mechaniken werden vorbereitet …</string>
- <string name="loading_area">%1$s · Bereich %2$d von %3$d</string>
+ <string name="loading_area">%1$s · Bereich %2$d / %3$d</string>
 </resources>
 
