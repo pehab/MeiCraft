@@ -10,7 +10,8 @@ final class Machines {
     static final float TAU=(float)(2*Math.PI);
     static final class Rig {
         final Block[] buttons,parts;
-        final int axis,rate,target;
+        final int axis,rate,target,layout;
+        final Gondolas cabins;
         final float start;
         final long epoch;
         final boolean running;
@@ -18,6 +19,10 @@ final class Machines {
         float pose,cos=1,sin;
         boolean active;
         Rig(Block[] buttons,Block[] parts,int axis,int rate,int target,float start,long epoch,boolean running){
+            this(buttons,parts,axis,rate,target,start,epoch,running,0);
+        }
+        Rig(Block[] buttons,Block[] parts,int axis,int rate,int target,float start,long epoch,boolean running,int layout){
+            this.layout=layout;
             this.buttons=buttons;this.parts=parts;this.axis=axis;this.rate=rate;this.target=target;
             this.start=start;this.epoch=epoch;this.running=running;
             if(axis<0||axis>3||Math.abs(rate)>3||rate==0||!Float.isFinite(start)||Math.abs(start)>48||epoch<0||
@@ -42,6 +47,7 @@ final class Machines {
                     for(int j=0;j<i;j++)if(buttons[j].y==b.y)throw new IllegalArgumentException("Nur ein Rufschalter je Höhe");
                 }
             }
+            cabins=layout==0?null:new Gondolas(axis,parts,layout);
             px=new float[parts.length];py=new float[parts.length];pz=new float[parts.length];
             setPose(start);
         }
@@ -50,15 +56,20 @@ final class Machines {
         float position(long now){
             if(!running)return start;
             double seconds=Math.max(0,now-epoch)/1000d;
+            if(cabins!=null)return cabins.angle(start,rate,seconds);
             if(!lift())return (float)((start+seconds*rate*TAU/24)%TAU);
             float distance=floor(target)-start;
             return start+Math.copySign(Math.min(Math.abs(distance),(float)seconds*Math.abs(rate)*1.5f),distance);
         }
         boolean moving(long now){return running&&(!lift()||Math.abs(position(now)-floor(target))>.001f);}
         Rig command(long now,int goal,int speed,boolean run){
-            return new Rig(buttons,parts,axis,speed,goal,position(now),now,run);
+            return new Rig(buttons,parts,axis,speed,goal,position(now),now,run,layout);
+        }
+        Rig retrofit(int value,long time){
+            return new Rig(buttons,parts,axis,rate,target,0,time,false,value);
         }
         void setPose(float value){
+            if(cabins!=null)cabins.pose(parts[0],value);
             pose=value;cos=lift()?1:(float)Math.cos(value);sin=lift()?0:(float)Math.sin(value);
             Block pivot=parts[0];
             for(int i=0;i<parts.length;i++){
@@ -91,7 +102,7 @@ final class Machines {
         int index(Block b){for(int i=0;i<buttons.length;i++)if(buttons[i].key().equals(b.key()))return i;return -1;}
         String label(){
             Block b=buttons[0];
-            return (lift()?"Aufzug":"Drehmotor "+" XYZ".charAt(axis))+" · "+b.x+" / "+b.y+" / "+b.z;
+            return (lift()?"Aufzug":cabins!=null?"Riesenrad":"Drehmotor "+" XYZ".charAt(axis))+" · "+b.x+" / "+b.y+" / "+b.z;
         }
         // Keep the 25-block, six-stop configuration within the 140-character journal limit.
         String encode(){
@@ -108,6 +119,7 @@ final class Machines {
                     if(!lift())out.writeByte(b.y-p.y);
                     out.writeByte(b.type);
                 }
+                if(layout!=0)out.writeByte(layout);
             }catch(IOException impossible){throw new AssertionError(impossible);}
             return "mech_"+Base64.getUrlEncoder().withoutPadding().encodeToString(buf.toByteArray());
         }
@@ -130,7 +142,7 @@ final class Machines {
                     int code=in.readUnsignedByte();
                     parts[i]=new Block(p.x+(code>>4)-7,p.y+(axis==0?0:in.readByte()),p.z+(code&15)-7,in.readUnsignedByte());
                 }
-                Rig rig=new Rig(controls,parts,axis,rate,goal,start,epoch,run);
+                Rig rig=new Rig(controls,parts,axis,rate,goal,start,epoch,run,in.available()==0?0:in.readByte());
                 if(!rig.encode().equals(tag))throw new IOException("Ungültiger Antrieb");
                 return rig;
             }catch(RuntimeException invalid){throw new IOException("Fehlerhafte Antriebsdaten",invalid);}
@@ -149,7 +161,7 @@ final class Machines {
         if(tag(value)){
             if(old!=null&&old.encode().equals(value))return;
             Rig next=Rig.decode(anchor,value);
-            if(old!=null&&old.active)next.setPose(old.pose);
+            if(old!=null&&old.active&&next.layout==old.layout)next.setPose(old.pose);
             rigs.put(k,next);dirty=true;
         }else if(rigs.remove(k)!=null)dirty=true;
     }
@@ -167,11 +179,14 @@ final class Machines {
         return false;
     }
     Rig riding(World w){
-        for(Rig r:rigs.values())if(r.active&&r.support(w.x,w.y,w.z)>=0)return r;
+        for(Rig r:rigs.values())if(r.active&&(r.support(w.x,w.y,w.z)>=0||r.cabins!=null&&r.cabins.support(w.x,w.y,w.z)>=0))return r;
         return null;
     }
     boolean collides(float x,float y,float z){
-        for(Rig r:rigs.values())if(r.active)for(int i=0;i<r.parts.length;i++)if(r.intersects(i,x,y,z))return true;
+        for(Rig r:rigs.values())if(r.active){
+            if(r.cabins!=null&&r.cabins.hit(x,y,z))return true;
+            for(int i=0;i<r.parts.length;i++)if(r.intersects(i,x,y,z))return true;
+        }
         return false;
     }
     boolean occupied(World w,int x,int y,int z){
@@ -205,12 +220,23 @@ final class Machines {
                 }
             }
         }
+        if(r.cabins!=null)r.cabins.reserve(w,pivot,path);
         for(Block b:r.buttons)if(occupied(w,b.x,b.y,b.z))throw new IllegalArgumentException("Schalter bereits belegt");
         for(int k:path){
             if(reserved.get(k)||controls.get(k))throw new IllegalArgumentException("Hier bewegt sich bereits ein Antrieb");
             if(!own.contains(k)&&w.blocks[k]!=0)throw new IllegalArgumentException("Weg blockiert bei "+k%w.width+" / "+k/w.width/w.depth+" / "+k/w.width%w.depth);
         }
         return path;
+    }
+    void validateReplacement(World w,Rig old,Rig next){
+        if(next==null||old.layout==next.layout)return;
+        Machines others=new Machines();
+        for(Rig r:rigs.values())if(r!=old&&r.active){
+            for(int k:others.validate(w,r))others.reserved.set(k);
+            for(Block b:r.buttons)others.controls.set(key(w,b));
+        }
+        others.validate(w,next);
+        if(next.cabins!=null&&next.cabins.hit(w.x,w.y,w.z))throw new IllegalArgumentException("Bitte zuerst aus dem Gondelbereich treten");
     }
     void rebuild(World w){
         if(!dirty&&checked==w.revision)return;
@@ -233,6 +259,16 @@ final class Machines {
             if(!r.active)continue;
             float next=r.position(now),old=r.pose;
             if(next==old)continue;
+            Gondolas g=r.cabins;
+            int cabin=g==null||w.flying?-1:g.support(w.x,w.y,w.z);
+            if(cabin>=0){
+                float dx=w.x-g.x[cabin],dz=w.z-g.z[cabin];
+                r.setPose(next);
+                float nx=g.x[cabin]+dx,ny=g.y[cabin]+1.61f,nz=g.z[cabin]+dz;
+                if(!w.collides(nx,ny,nz)){w.x=nx;w.y=ny;w.z=nz;}
+                else if(collides(w.x,w.y,w.z))escape(w);
+                continue;
+            }
             int rider=w.flying?-1:r.support(w.x,w.y,w.z);
             float x=w.x,y=w.y,z=w.z;
             if(rider>=0){
