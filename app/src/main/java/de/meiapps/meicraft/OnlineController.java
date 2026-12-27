@@ -65,20 +65,20 @@ final class OnlineController {
             int pad=Math.round(24*activity.getResources().getDisplayMetrics().density);
             panel.setPadding(pad,pad/2,pad,pad/2);
             TextView detail=new TextView(activity);
-            detail.setText("Gerät wird angemeldet …");
+            detail.setText(activity.getString(R.string.loading_login));
             ProgressBar bar=new ProgressBar(activity,null,android.R.attr.progressBarStyleHorizontal);
             bar.setIndeterminate(true);
             panel.addView(detail);
             panel.addView(bar,new LinearLayout.LayoutParams(-1,-2));
             OnlineSession next=new OnlineSession(activity,firebase,invitation,player,new OnlineSession.Listener(){
                 public void progress(String phase,int done,int total){
-                    detail.setText(total>0&&done<total?phase+" · Bereich "+(done+1)+" von "+total:phase);
+                    detail.setText(total>0&&done<total?activity.getString(R.string.loading_area,phase,done+1,total):phase);
                     bar.setIndeterminate(total==0);
                     if(total>0){bar.setMax(total);bar.setProgress(done);}
                 }
                 public void loaded(World world,String worldName){
                     OnlineSession current=session;if(current==null||current.closed)return;
-                    progress("Welt wird gezeichnet …",0,0);
+                    progress(activity.getString(R.string.loading_draw),0,0);
                     activity.game.gl.queueEvent(()->{
                         if(session!=current||current.closed)return;
                         synchronized(world){

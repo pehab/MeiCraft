@@ -120,7 +120,7 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
         for(int id:OnlineWorld.visibleSectors(s.px,s.pz,s.side,portalNetwork?420:82))ids.add(id);
         try{for(int index=0;index<ids.size();index++){
             int id=ids.get(index);
-            if(initial)s.report(portalNetwork?"Portalziele und Bauwerke":"Startumgebung",index,ids.size());
+            if(initial)s.report(portalNetwork?s.activity.getString(R.string.loading_portal):s.activity.getString(R.string.loading_spawn),index,ids.size());
             if(s.closed)return;OnlineSession.Region r=s.regions.get(id);if(r==null){r=new OnlineSession.Region(id);s.regions.put(id,r);OnlineRegionCache.Snapshot cache=s.regionCache==null?null:s.regionCache.load(id);if(cache!=null){r.versions.putAll(cache.versions);r.types.putAll(cache.types);r.renewable.putAll(cache.renewable);r.heads.putAll(cache.heads);r.tags.putAll(cache.tags);r.revision=cache.revision;r.complete=true;FirebaseRest.DIAGNOSTICS.cacheRestored(cache.types.size());}}
             long announced=head.region(id);if(r.revision>announced)throw new IOException("Weltstand zurückgesetzt. Bitte erneut beitreten.");World tile=r.generated?null:OnlineTerrain.region(s.seed,id,s.side,s.terrainVersion);if(tile!=null){s.streaming=true;for(String key:r.types.keySet()){String[] xyz=key.split("_");int x=Integer.parseInt(xyz[0]),y=Integer.parseInt(xyz[1]),z=Integer.parseInt(xyz[2]);tile.set(x,y,z,r.types.get(key));metadata(r,x,y,z,r.types.get(key),r.tags.getOrDefault(key,""));}}
             boolean changed=announced!=r.revision||!r.complete;List<OnlineChange> delta=r.complete?OnlineChange.reconcile(id,r.revision,announced,r.heads,r.versions,r.own,tail):null;
@@ -133,7 +133,7 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
                 for(int extra=0;extra<s.side*s.side;extra++)if(!ids.contains(extra))ids.add(extra);
             }
         }
-        if(initial)s.report("Portale und Mechaniken werden vorbereitet …",ids.size(),ids.size());
+        if(initial)s.report(s.activity.getString(R.string.loading_prepare),ids.size(),ids.size());
         if(portalNetwork)checkFrames(target);
         cachePrimed=true;
         }finally{s.streaming=false;}

@@ -21,5 +21,12 @@
  <string name="online_scan_permission">Zum Scannen die Kamera erlauben. Alternativ kannst du den Einladungstext eingeben.</string>
  <string name="spray_instructions">＋ sprüht deinen Namen für 24 Stunden.  − entfernt ihn.\nEin Baumaterial antippen beendet das Sprühen.</string>
  <string name="spray_color">Farbe %1$d</string>
+ <string name="loading_login">Gerät wird angemeldet …</string>
+ <string name="loading_draw">Welt wird gezeichnet …</string>
+ <string name="loading_sync">Spielstand wird synchronisiert …</string>
+ <string name="loading_portal">Portalziele und Bauwerke</string>
+ <string name="loading_spawn">Startumgebung</string>
+ <string name="loading_prepare">Portale und Mechaniken werden vorbereitet …</string>
+ <string name="loading_area">%1$s · Bereich %2$d von %3$d</string>
 </resources>
 

@@ -76,7 +76,7 @@ final class OnlineSession implements AutoCloseable {
     }
     void start(boolean create,String worldName,int size){
         worker.execute(()->{try{
-            firebase.authenticate();report("Spielstand wird synchronisiert …",0,0);modern=firebase.realtimeEligible?new OnlineV6(this):new OnlineV5(this);modern.start(create,worldName,size);
+            firebase.authenticate();report(activity.getString(R.string.loading_sync),0,0);modern=firebase.realtimeEligible?new OnlineV6(this):new OnlineV5(this);modern.start(create,worldName,size);
             if(closed)return;healthy=true;loading=false;
             activity.runOnUiThread(()->{if(!closed)listener.loaded(world,name);});
             if(firebase.realtimeEligible){realtime=new OnlineRealtime(this);realtime.start();}scheduleNextPoll();
