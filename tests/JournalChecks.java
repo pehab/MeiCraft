@@ -79,6 +79,22 @@ final class JournalChecks {
             v(b).start(false,"",2);ready(b);stock(v(b));
             check(Boolean.TRUE.equals(Backend.get(backend.root,v(b).base+"/members/child/active"))&&v(b).activated&&b.world!=null,"First-time guest proves membership before protected journal reads and loads the world");
             check(FirebaseRest.integer(backend.firestore.docs.get(a.base()).getJSONObject("fields"),"protocol")==6&&!backend.firestore.docs.get(a.base()).getJSONObject("fields").has("migration"),"v6 migration freezes old writers and clears its marker only after verification");
+            // A replacement coal block has the same material but a new journal token.
+            OnlineSession.Region regionForGate=a.regions.get(0);
+            String frameKey="46_44_48";
+            World stampWorld=World.onlineSpace(33,2);
+            WorldArt.Mark gate=new WorldArt.Mark(48,44,48,20,-1,1000,0,"",0);
+            WorldArt.Mark bound=gate.bound(v(a).frameStamp(gate));
+            stampWorld.art.update(stampWorld,48,44,48,20,bound.encode());
+            v(a).checkFrames(stampWorld);
+            check(stampWorld.art.marks.size()==1,"same frame survives journal decoding");
+            String oldToken=regionForGate.versions.put(frameKey,OnlineWorld.randomId());
+            try{
+                v(a).checkFrames(stampWorld);
+                check(stampWorld.art.marks.isEmpty(),"repaired frame cannot displace an existing portal pair");
+            }finally{
+                if(oldToken==null)regionForGate.versions.remove(frameKey);else regionForGate.versions.put(frameKey,oldToken);
+            }
             OnlineV6 initial=v(a);long revision=initial.revision;Story untouched=OnlineInventory.copy(a.inventory);backend.conflictBackground=true;
             List<OnlineChange> stale=Collections.singletonList(new OnlineChange(initial.sequence+1,0,20,44,10,0,false,OnlineWorld.randomId(),"","parent",""));boolean deferred=false;
             try{initial.nature.publish(JournalBatch.patch(initial,stale).put("head/actors/parent/base",initial.fetchHead().generation),stale);}catch(OnlineNature.Deferred expected){deferred=true;}
