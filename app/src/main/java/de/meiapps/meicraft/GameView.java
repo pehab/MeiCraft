@@ -97,6 +97,11 @@ final class GameView {
             joystick(c,joyX,joyY,knobX,knobY,"BEWEGEN");
             if(!lookOnly||drives.editing()||mechanics.stage>0){button(c,mineX,actionY,"−",drives.editing()?"ZURÜCK":art.spraying?"LÖSCHEN":w.story&&w.survival.aimed(w)!=null?"ANGRIFF":hit!=null&&Nature.liquid(w.get(hit[0],hit[1],hit[2]))?"EIMER":"ABBAUEN");button(c,placeX,actionY,"+",drives.editing()?"WÄHLEN":art.spraying?"SPRÜHEN":"SETZEN");}else{box(c,mineX-35,actionY-25,placeX-mineX+70,50,0xbb153d42);center(c,"UMSCHAUEN",(mineX+placeX)/2,actionY+5,13,0xffffdb76);}
             button(c,upX,flyY,"↑",w.flying?"HOCH":"SPRUNG");if(w.flying)button(c,downX,flyY,"↓","RUNTER");
+            Machines.Rig lift=drives.cabin(w);
+            if(lift!=null){
+                liftButton(c,lift,mineX,-1);
+                liftButton(c,lift,placeX,1);
+            }
             if(w.story&&miningProgress>0){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);p.setColor(0xffffd26b);rect.set(cx-18,cy-18,cx+18,cy+18);c.drawArc(rect,-90,360*miningProgress,false,p);p.setStyle(Paint.Style.FILL);}
             if(bar.selected!=w.selected)bar.reveal(w.selected);c.save();c.clipRect(barX,barY,barX+448,barY+54);for(int b=1;b<World.NAMES.length;b++){float xx=barX+(b-1)*56-bar.offset;if(xx+49<barX||xx>barX+448)continue;box(c,xx,barY,49,52,b==w.selected?0xfff6d16c:0xbb193c43);if(atlas!=null){int t=(b>=17?Materials.tile(b):b==16?21:b==13?16:b==14?17:b==15?18:b==1?13:b);tile.set(t*32,0,t*32+32,32);icon.set(xx+8,barY+6,xx+41,barY+35);p.setFilterBitmap(false);c.drawBitmap(atlas,tile,icon,p);}else box(c,xx+9,barY+8,31,27,COLORS[b]);center(c,""+(w.story?w.progress.inventory[b]:b),xx+24.5f,barY+45,10,b==w.selected?0xff193c43:Color.WHITE);}
             c.restore();if(bar.offset>0)center(c,"‹",barX+4,barY+33,22,Color.WHITE);if(bar.offset<bar.max())center(c,"›",barX+444,barY+33,22,Color.WHITE);
@@ -128,6 +133,20 @@ final class GameView {
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);p.setColor(0x88ffffff);c.drawCircle(x,y,68,p);p.setStyle(Paint.Style.FILL);p.setColor(0x55122d34);c.drawCircle(x,y,66,p);p.setColor(0x99ffffff);c.drawCircle(x+dx,y+dy,27,p);center(c,label,x,y+90,10,0xffe1eeee);
         }
         void button(Canvas c,float x,float y,String symbol,String label){box(c,x-29,y-29,58,58,0xaa173b43);center(c,symbol,x,y+10,31,Color.WHITE);center(c,label,x,y+44,9,Color.WHITE);}
+        void liftButton(Canvas c,Machines.Rig lift,float x,int direction){
+            float y=actionY-68;
+            boolean enabled=!world.flying&&!drives.saving&&!lift.moving(world.machines.now)&&lift.adjacentStop(direction)>=0;
+            box(c,x-31,y-26,62,52,enabled?0xffffdb76:0xcc153d42);
+            int ink=enabled?0xff153d42:0xffccd8da;
+            center(c,direction>0?"↑":"↓",x,y+3,25,ink);
+            center(c,direction>0?"AUF":"AB",x,y+19,12,ink);
+        }
+        boolean liftTouch(float x,float y){
+            if(Math.abs(y-(actionY-68))>26)return false;
+            if(Math.abs(x-mineX)<=31)return drives.travel(-1);
+            if(Math.abs(x-placeX)<=31)return drives.travel(1);
+            return false;
+        }
         boolean at(float x,float y,float a,float b,float radius){return Math.abs(x-a)<radius&&Math.abs(y-b)<radius;}
         @Override public boolean onTouchEvent(MotionEvent event){
             layoutHud();float s=scale,ox=offsetX,oy=offsetY;
@@ -138,6 +157,7 @@ final class GameView {
                 if(x>=designW-180&&x<=designW-108&&y>=18&&y<67){if(!drives.use())mechanics.use();return true;}
                 if(x>=250&&x<=330&&y>=18&&y<67){clearInput();if(world.online&&activity.online!=null)activity.online.workbench();else if(world.story)activity.storyMenu();else activity.chooseMode();return true;}
                 if(x>designW-100&&y<78){clearInput();activity.menu();return true;}
+                if(liftTouch(x,y))return true;
                 if(y>=barY&&y<=barY+58&&x>=barX&&x<barX+448&&barId<0){if(bar.selected!=world.selected)bar.reveal(world.selected);barId=id;bar.down(x-barX);return true;}
                 if(x>=paletteX&&x<=paletteX+49&&y>=barY){clearInput();activity.palette();return true;}
                 if(at(x,y,mineX,actionY,33)){if(world.story&&!drives.editing()&&!art.spraying&&mechanics.stage==0){mineId=id;mineHeld=true;}else edit(false);return true;}if(at(x,y,placeX,actionY,33)){edit(true);return true;}
