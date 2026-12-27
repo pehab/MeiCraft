@@ -336,7 +336,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             }
             if(n.kind==Tracks.STATION&&tracks.ride.node!=n)cart(n.x(.5f),n.y(.5f),n.z(.5f),n.yaw(.5f,-1));
         }
-        if(tracks.ride.active())cart(world.x,world.y-Tracks.EYE,world.z,world.yaw);
+        if(tracks.ride.active())cart(world.x,world.y-Tracks.EYE,world.z,tracks.ride.heading);
     }
     void drawMachines(){
         for(Machines.Rig r:world.machines.rigs.values()){

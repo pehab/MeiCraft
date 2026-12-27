@@ -46,7 +46,22 @@ public final class TrackTests {
         }
         w=empty();station=add(w,10,10,10,STATION);add(w,11,10,10,JUMP);
         for(int i=14;i<=21;i++)add(w,i,10,10,i==21?STATION:RAIL);
-        run(w,station);check(w.x>21,"jump and land");
+        w.x=10.5f;w.z=13.5f;w.y=12.61f;
+        check(w.tracks.nearby(w)==station,"board from side");
+        w.set(10,12,12,3);
+        check(w.tracks.nearby(w)==null,"no boarding through walls");
+        w.set(10,12,12,0);
+        w.z=14.5f;check(w.tracks.nearby(w)==null,"outside range");
+        w.z=10.5f;w.y=16;check(w.tracks.nearby(w)==null,"different floor");
+        w.y=12.61f;
+        Tracks.Ride ride=w.tracks.ride;
+        ride.start(w,station,-1);ride.look(w,1.5f,.5f);
+        ride.tick(w,.25f);
+        check(ride.airborne&&ride.vx>5&&Math.abs(ride.vz)<.001f,"jump follows track, not camera");
+        check(Math.abs(w.yaw-ride.heading-1.5f)<.001f&&Math.abs(w.pitch-ride.incline-.5f)<.001f,"keep view in flight");
+        for(int i=0;i<100&&ride.active();i++)ride.tick(w,.05f);
+        check(!ride.active()&&w.x>21,"jump and land while looking sideways");
+        run(w,station);check(w.x>21&&ride.pan==0&&ride.tilt==0,"reset view on boarding");
         w.set(17,12,10,3);run(w,station);check(w.x<17&&!w.collides(w.x,w.y,w.z),"blocked");
         System.out.println("Track tests passed");
     }
