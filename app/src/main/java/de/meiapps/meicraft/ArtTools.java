@@ -51,6 +51,22 @@ final class ArtTools {
         d.show();
         for(int id:new int[]{-1,-3})d.getButton(id).setOnClickListener(v->{
             try{
+                if("/999".equals(input.getText().toString().trim())){
+                    World current=view.world;
+                    if(current.online){
+                        OnlineSession session=a.online==null?null:a.online.session;
+                        if(session==null||session.world!=current){input.setError("Welt noch nicht verbunden");return;}
+                        if(!session.owner()){input.setError("Nur in eigenen Online-Welten verfügbar");return;}
+                        session.progressAction(Story.TEST_SUPPLIES);
+                    }else if(current.story){
+                        synchronized(current){
+                            view.message(current.progress.craft(Story.TEST_SUPPLIES));
+                            current.revision++;
+                        }
+                        a.save();
+                    }else view.message("Im Kreativmodus hast du unbegrenzt Material");
+                    spraying=false;d.dismiss();return;
+                }
                 name=OnlineWorld.playerName(input.getText().toString());color=prefs.getInt("ink",0);
                 prefs.edit().putString("player",name).apply();
                 if(view.world.online&&a.online.session!=null)a.online.session.playerName=name;

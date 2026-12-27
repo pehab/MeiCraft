@@ -19,7 +19,15 @@ public final class Story {
  public String goal(){if(onlineTools)return "Alle Werkzeuge, Werkbank, Ofen und Eimer verfügbar";switch(chapter){case 0:return "Erde sammeln: "+inventory[2]+" / 8";case 1:return "8 Erde + 6 Holz → Holzspitzhacke";case 2:return "12 Stein + 4 Holz → Steinspitzhacke";case 3:return "8 Stein + 4 Holz → Ofen";case 4:return "4 Eisenbarren + 4 Holz → Eisenspitzhacke";case 5:return "Bauen: "+Math.min(placed,30)+"/30 · Fenster: "+Math.min(glassPlaced,2)+"/2";case 6:return "Leuchtstein finden: "+inventory[11]+" / 4";default:return "Alle Werkzeuge frei · Deine Welt wächst weiter";}}
  public String detail(){if(onlineTools)return "Im Online-Modus stehen dir Eisenspitzhacke, Werkbank, Ofen und ein wiederverwendbarer Eimer von Anfang an zur Verfügung.\n\nSammle Baumaterialien und stelle daraus weitere Materialien her. Bauen und Rezepte verbrauchen weiterhin Rohstoffe. Werkzeug-Aufträge sind hier nicht nötig.";return "Baumeister Miko hilft dir, hier ein neues Zuhause aufzubauen.\n\n"+goal()+"\n\n"+(chapter==0?"Halte − gedrückt und sammle Gras oder Erde. Gras gibt Erde. Miko tauscht 8 Erde gegen dein erstes Holzwerkzeug. Damit kannst du Holz und Sand abbauen.":chapter==1?"Bringe Miko 8 Erde und 6 Holz. Gemeinsam baut ihr eine Werkbank und eine Holzspitzhacke. Damit lässt sich Stein abbauen.":chapter==2?"Mit 12 Stein und 4 Holz baust du eine Steinspitzhacke. Damit erreichst du Eisenerz im Gestein.":chapter==3?"Baue einen Ofen aus 8 Stein und 4 Holz. Darin lassen sich Erz und Sand verarbeiten. Holz dient als Brennstoff.":chapter==4?"Schmilz Erz im Ofen: 1 Eisenerz + 1 Holz ergeben einen Eisenbarren. Mit 4 Barren und 4 Holz entsteht eine Eisenspitzhacke.":chapter==5?"Platziere insgesamt 30 Blöcke und davon mindestens 2 Glasblöcke. Glas stellst du im Ofen aus Sand und Holz her. Deine gesammelten Materialien werden beim Bauen verbraucht.":chapter==6?"Suche tief im Gestein nach goldgelbem Leuchtstein. Zum Abbauen brauchst du die Eisenspitzhacke. Die vier gesammelten Steine darfst du behalten.":"Du hast alle Werkzeuge und Rezepte freigeschaltet. Sammle weiter, baue größere Gebäude und erkunde die Landschaft.")+"\n\nWerkzeug: "+TOOLS[tool()]+"\nVorräte: "+inventory[2]+" Erde · "+inventory[5]+" Holz · "+inventory[3]+" Stein · "+inventory[13]+" Erz · "+iron+" Eisenbarren";}
  public boolean claim(){if(!ready())return false;switch(chapter){case 0:inventory[2]-=8;break;case 1:inventory[2]-=8;inventory[5]-=6;break;case 2:inventory[3]-=12;inventory[5]-=4;break;case 3:inventory[3]-=8;inventory[5]-=4;break;case 4:iron-=4;inventory[5]-=4;break;default:break;}chapter++;return true;}
+ // Private inventory operation, never listed in the workbench.
+ static final int TEST_SUPPLIES=999;
  public String craft(int recipe){
+  if(recipe==TEST_SUPPLIES){
+   for(int i=1;i<inventory.length;i++)inventory[i]=Math.max(999,inventory[i]);
+   iron=Math.max(999,iron);
+   if(!onlineTools)buckets=Math.max(999,buckets);
+   return "Testvorrat · mindestens 999 je Material";
+  }
   if(!onlineTools&&chapter<2)return "Baue zuerst die Werkbank im zweiten Auftrag.";
   int output=0,amount=0,costA=0,costB=0,typeA=0,typeB=0;
   switch(recipe){

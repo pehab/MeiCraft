@@ -166,8 +166,12 @@ final class JournalChecks {
             Backend.put(backend.root,v(a).base+"/live/players/parent",JSONObject.NULL);int beforeDelay=backend.writes;m.toggleNow(delayed,true);check(backend.writes==beforeDelay&&w.get(81,44,80)==7,"release does not write or close before the configured countdown");Thread.sleep(2100);m.toggleNow(delayed,true);test.onGl(game,()->{});check(w.get(80,44,80)==7&&w.get(81,44,80)==0,"online return occurs after the configured delay");
             v(a).checkpoints.lease();v(a).checkpoints.save(true);
             JSONObject saved=backend.firestore.docs.get(a.base()+"/sync/checkpoint").getJSONObject("fields");boolean marker=false;for(String id:OnlineV5.keys(OnlineV5.fields(saved,"chunks"))){String version=FirebaseRest.string(OnlineV5.fields(saved,"chunks"),id);JSONObject cells=OnlineV5.fields(backend.firestore.docs.get(a.base()+"/saved/"+version).getJSONObject("fields"),"cells");for(String key:OnlineV5.keys(cells))if(FirebaseRest.string(cells,key).contains("mech_"))marker=true;}check(marker,"checkpoint retains mechanism definition with its switch cell");
+            Story peer=OnlineInventory.copy(b.inventory);
+            ready(a);a.progressAction(Story.TEST_SUPPLIES);drain(a,game);
+            v(b).readSync();check(OnlineInventory.same(peer,b.inventory),"test supplies stay personal");
+            check(a.world.progress.inventory[18]>=999&&a.world.progress.inventory[10]>=999,"test supplies reach online hotbar");
         }finally{finish(a);finish(b);}
-        OnlineSession warm=session(activity,backend,invite,"parent");try{v(warm).start(false,"",2);test.onGl(game,()->{});check(warm.world.mechanics.links.containsKey(warm.world.idx(90,44,90)),"warm region cache retains switch metadata after reconnect");}finally{finish(warm);}
+        OnlineSession warm=session(activity,backend,invite,"parent");try{v(warm).start(false,"",2);test.onGl(game,()->{});check(warm.inventory.inventory[18]>=999,"test supplies survive reconnect");check(warm.world.mechanics.links.containsKey(warm.world.idx(90,44,90)),"warm region cache retains switch metadata after reconnect");}finally{finish(warm);}
     }
     void pressureTick(GameView game,World w)throws Exception{test.onGl(game,()->{game.mechanics.nextPlateScan=0;game.mechanics.plateRetry.clear();game.mechanics.tick(w,.25f);});}
     void pressureSelf(MainActivity activity,GameView game,OnlineSession a,Backend backend,Mechanics.Link plates)throws Exception{
