@@ -8,8 +8,48 @@ public final class WorldArtTests {
         WorldArt.Mark m=w.art.frame(w,x,37,40,stamp);check(m!=null);
         w.art.put(w,m);return m;
     }
+    static WorldArt.Mark flat(World w,int x,int y,int edge,long time){
+        int ax=new int[]{0,0,-2,2}[edge],az=new int[]{-2,2,0,0}[edge];
+        for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){
+            boolean rim=Math.max(Math.abs(i),Math.abs(j))==2;
+            w.set(x+i,y,40+j,i==ax&&j==az?20:rim?18:0);
+        }
+        WorldArt.Mark m=w.art.frame(w,x+1,y,39,time);
+        check(m!=null&&m.face==-3-edge&&m.cx()==x&&m.cz()==40&&m.onRing(x+ax,y,40+az));
+        check(!m.onRing(x,y,40));w.art.put(w,m);return m;
+    }
+    static void horizontal(long now)throws Exception{
+        for(int edge=0;edge<4;edge++){
+            World w=World.emptyOnlineTile(777);w.online=false;
+            WorldArt.Mark floor=flat(w,20,30,edge,now);
+            WorldArt.Mark wall=gate(w,50,true,now+1);
+            w.art.refresh(w,now);check(w.art.pairs.get(floor)==wall);
+            World copy=World.decode(w.encode());check(copy.art.pairs.size()==2);
+            w.x=20.5f;w.z=40.5f;w.y=32;
+            check(w.art.travel(w,0,-19,0)==20&&w.art.exitZ==-19&&w.art.exitY==0);
+            check(w.art.travel(w)==0);
+            w.z=40.8f;check(w.art.travel(w,0,0,-6)==20&&w.art.exitY==-6&&w.y<30);
+            check(w.art.travel(w)==0);
+            w.y=30.4f;check(w.art.travel(w,0,5,0)==20&&w.art.exitZ==5);
+            w.set(40-floor.x,30,80-floor.z,0);
+            w.art.refresh(w,now);check(w.art.gates.size()==1);
+        }
+        World w=World.emptyOnlineTile(55);w.online=false;
+        flat(w,10,20,0,now);flat(w,10,40,1,now+1);w.art.refresh(w,now);
+        w.x=10.5f;w.z=40.5f;
+        for(int i=0;i<3;i++){
+            w.y=22;check(w.art.travel(w,0,-20,0)==20&&w.art.exitY==-20&&w.y<40);
+            check(w.art.travel(w)==0);
+        }
+        for(int x=9;x<=11;x++)for(int z=39;z<=41;z++)w.set(x,39,z,3);
+        w.y=22;check(w.art.travel(w,0,-12,0)==20&&w.art.exitY==12&&w.y>42);
+        check(w.art.travel(w)==0);
+        for(int x=9;x<=11;x++)for(int z=39;z<=41;z++)w.set(x,41,z,3);
+        w.y=22;check(w.art.travel(w,0,-12,0)==-1&&w.y==22);
+    }
     public static void main(String[] args)throws Exception{
         World w=new World(22);long now=System.currentTimeMillis();
+        horizontal(now);
         WorldArt.Mark a=gate(w,10,true,now),b=gate(w,30,false,now+1),c=gate(w,50,true,now+2),d=gate(w,70,true,now+3);
         w.art.refresh(w,now);check(w.art.pairs.get(a)==b&&!w.art.pairs.containsKey(c)&&!w.art.pairs.containsKey(d));
         w.x=10.5f;w.z=40.7f;w.y=38.61f;

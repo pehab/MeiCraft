@@ -90,10 +90,10 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
         long stamp=1;
         for(int i=-2;i<=2;i++)for(int j=0;j<=4;j++){
             if(i==0&&j==0||Math.abs(i)!=2&&j!=0&&j!=4)continue;
-            int x=gate.x+(gate.alongX()?i:0),z=gate.z+(gate.alongX()?0:i);
+            int x=gate.atX(i,j),z=gate.atZ(i,j);
             OnlineSession.Region region=s.regions.get(OnlineWorld.sectorAt(x,z,s.side));
             if(region==null||!region.generated)return 0;
-            String key=(x%World.W)+"_"+(gate.y-j)+"_"+(z%World.D);
+            String key=(x%World.W)+"_"+gate.atY(j)+"_"+(z%World.D);
             stamp=31*stamp+region.versions.getOrDefault(key,"").hashCode();
         }
         return stamp==0?1:stamp;

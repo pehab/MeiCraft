@@ -114,11 +114,19 @@ final class ArtTools {
         });
     }
     long flash;
-    void tick(World w,OnlineSession s){
+    boolean ready(World w,OnlineSession s){
         w.art.refresh(w,now());
-        if(w.art.gates.isEmpty()||w.online&&(!s.healthy||s.streaming||s.readyRegions.size()<s.side*s.side))return;
-        int result=w.art.travel(w);
+        return !w.art.gates.isEmpty()&&(!w.online||s!=null&&s.healthy&&!s.streaming&&s.readyRegions.size()==s.side*s.side);
+    }
+    boolean cross(World w,float vx,float vy,float vz){
+        int result=w.art.travel(w,vx,vy,vz);
         if(result<0)view.message("Portalausgang blockiert");
-        if(result>0){view.velocityY=0;view.grounded=false;view.clearInput();flash=System.currentTimeMillis()+360;sound();view.message("Portal · "+World.NAMES[result]);}
+        if(result<=0)return false;
+        view.velocityY=w.art.exitY;
+        view.pushY=w.flying?w.art.exitY:0;
+        view.pushX=w.art.exitX;view.pushZ=w.art.exitZ;
+        view.grounded=false;view.clearInput();
+        flash=System.currentTimeMillis()+360;sound();view.message("Portal · "+World.NAMES[result]);
+        return true;
     }
 }
