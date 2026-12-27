@@ -2,7 +2,9 @@
 
 Eigenständiges Klötzchenspiel für Android ab 8.0, mit nativer 3D-Welt, eigener Grafik und lokal gespeicherten Welten. Offline ohne Anmeldung, Werbung oder Käufe. Optional gemeinsam online bauen: Firebase speichert dafür eine anonyme Geräte-ID, Weltänderungen und Mitspielerpositionen.
 
-**[APK herunterladen](https://github.com/pehab/MeiCraft/releases/latest)** · Version 1.5.0
+**[APK herunterladen](https://github.com/pehab/MeiCraft/releases/latest)** · Version 1.5.1
+
+[1.5.1 · Freie Sicht und leichterer Einstieg in die Achterbahn](docs/RELEASE-1.5.1.md)
 
 [1.5.0 · Schienen und Achterbahn](docs/RELEASE-1.5.0.md) – verlege Kurven, Steigungen, Weichen und Sprungschanzen.
 
