@@ -67,7 +67,7 @@ final class Mechanics {
         for(Block source:current.values())for(int n=1;n<=link.distance;n++){int x=source.x+d[0]*n*sign,y=source.y+d[1]*n*sign,z=source.z+d[2]*n*sign;String key=x+"_"+y+"_"+z;if(!space.inside(x,y,z)||space.occupied(x,y,z)||space.get(x,y,z)!=0&&!current.containsKey(key))throw new IllegalArgumentException("Der Weg ist versperrt");if(n==link.distance)result.put(key,new Block(x,y,z,source.type));}
         return new ArrayList<>(result.values());
     }
-    static Space space(World w){return new Space(){public int get(int x,int y,int z){return w.get(x,y,z);}public boolean inside(int x,int y,int z){return y>0&&w.contains(x,y,z);}public boolean occupied(int x,int y,int z){return w.overlapsPlayer(x,y,z);}};}
+    static Space space(World w){return new Space(){public int get(int x,int y,int z){return w.get(x,y,z);}public boolean inside(int x,int y,int z){return y>0&&w.contains(x,y,z);}public boolean occupied(int x,int y,int z){return w.overlapsPlayer(x,y,z)||w.machines.occupied(w,x,y,z);}};}
     Link at(World w,int x,int y,int z){for(Link link:links.values())for(Block b:link.buttons)if(b.x==x&&b.y==y&&b.z==z&&w.get(x,y,z)==b.type)return link;return null;}
     static boolean onPlate(Block b,float x,float y,float z){return x>=b.x&&x<b.x+1&&z>=b.z&&z<b.z+1&&Math.abs((y-1.6f)-(b.y+1))<=.12f;}
     static boolean pressed(Link link,Space space,float x,float y,float z){for(Block b:link.buttons)if(space.get(b.x,b.y,b.z)==b.type&&onPlate(b,x,y,z))return true;return false;}

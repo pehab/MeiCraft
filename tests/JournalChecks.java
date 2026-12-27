@@ -166,6 +166,27 @@ final class JournalChecks {
             Backend.put(backend.root,v(a).base+"/live/players/parent",JSONObject.NULL);int beforeDelay=backend.writes;m.toggleNow(delayed,true);check(backend.writes==beforeDelay&&w.get(81,44,80)==7,"release does not write or close before the configured countdown");Thread.sleep(2100);m.toggleNow(delayed,true);test.onGl(game,()->{});check(w.get(80,44,80)==7&&w.get(81,44,80)==0,"online return occurs after the configured delay");
             v(a).checkpoints.lease();v(a).checkpoints.save(true);
             JSONObject saved=backend.firestore.docs.get(a.base()+"/sync/checkpoint").getJSONObject("fields");boolean marker=false;for(String id:OnlineV5.keys(OnlineV5.fields(saved,"chunks"))){String version=FirebaseRest.string(OnlineV5.fields(saved,"chunks"),id);JSONObject cells=OnlineV5.fields(backend.firestore.docs.get(a.base()+"/saved/"+version).getJSONObject("fields"),"cells");for(String key:OnlineV5.keys(cells))if(FirebaseRest.string(cells,key).contains("mech_"))marker=true;}check(marker,"checkpoint retains mechanism definition with its switch cell");
+            // Run a real control commit through the fixture, then advance both clocks without writes.
+            Mechanics.Block motorButton=new Mechanics.Block(44,44,60,14);
+            Mechanics.Block[] moving={new Mechanics.Block(49,44,60,7),new Mechanics.Block(50,44,60,9)};
+            for(Mechanics.Block block:new Mechanics.Block[]{motorButton,moving[0],moving[1]}){
+                OnlineChange event=new OnlineChange(v(a).sequence+1,0,block.x,block.y,block.z,block.type,false,OnlineWorld.randomId(),"","parent","user");
+                v(a).commit(a.inventory,event);v(a).readSync();v(a).syncVisible(false);test.onGl(game,()->{});
+            }
+            Machines.Rig motor=new Machines.Rig(new Mechanics.Block[]{motorButton},moving,Machines.Y,2,0,0,1000,true);
+            ready(a);v(a).drive(null,motor,null);drain(a,game);
+            v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
+            int beforeMotion=backend.writes;
+            for(World world:new World[]{a.world,b.world}){
+                synchronized(world){
+                    world.machines.step(world,4000);
+                    Machines.Rig remote=world.machines.button(44,44,60);
+                    check(remote!=null&&Math.abs(remote.pz[1]-59.5f)<.01f,"shared motor phase on both devices");
+                }
+            }
+            check(beforeMotion==backend.writes,"rendering motion does not write journal events");
+            v(a).drive(motor,null,null);drain(a,game);v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
+            check(b.world.machines.rigs.isEmpty(),"removal reaches peer");
             Story peer=OnlineInventory.copy(b.inventory);
             ready(a);a.progressAction(Story.TEST_SUPPLIES);drain(a,game);
             v(b).readSync();check(OnlineInventory.same(peer,b.inventory),"test supplies stay personal");

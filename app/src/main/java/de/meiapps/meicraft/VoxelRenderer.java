@@ -84,6 +84,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         if(world!=view.renderedWorld){for(Mesh m:meshes)m.dirty=true;view.renderedWorld=world;lampTimer=0;}
         synchronized(world){
             if(!view.activity.paused)view.tick(dt);
+            if(world.machines.meshDirty){for(Mesh m:meshes)m.dirty=true;world.machines.meshDirty=false;}
             long changed=world.online?0:world.nature.takeDirtyChunks();for(int i=0;i<meshes.length&&i<64;i++)if((changed&(1L<<i))!=0)meshes[i].dirty=true;
             float daylight=world.story&&!world.online?world.survival.daylight():1;float skyR=.025f+.505f*daylight*daylight,skyG=.035f+.725f*daylight*daylight,skyB=.09f+.77f*daylight*daylight;GLES20.glClearColor(skyR,skyG,skyB,1);GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
             float dx=-(float)Math.sin(world.yaw)*(float)Math.cos(world.pitch),dy=(float)Math.sin(world.pitch),dz=-(float)Math.cos(world.yaw)*(float)Math.cos(world.pitch);
@@ -251,6 +252,31 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             float phase=(time*.55f+c.x*.17f+c.z*.31f)%1f;if(c.type==15){particle(bx+.10f,by+.18f+phase*.8f,bz+.1f,.10f+phase*.08f,.10f,.10f+phase*.08f,3);if(phase<.3f)particle(bx+.16f,by+.12f,bz+.14f,.04f,.04f,.04f,24);}else if(c.type==20)particle(bx+.13f,by+.34f+(float)Math.sin(time*2+c.x)*.08f,bz+.08f,.045f,.045f,.045f,35);
         }
     }
+    void drawMachines(){
+        for(Machines.Rig r:world.machines.rigs.values()){
+            if(!r.active)continue;
+            for(int i=0;i<r.parts.length;i++){
+                float x=r.px[i],y=r.py[i],z=r.pz[i];
+                if(Math.abs(x-world.x)>55||Math.abs(z-world.z)>55)continue;
+                int type=r.parts[i].type;
+                for(int face=0;face<6;face++){
+                    int tile=type==1?(face==2?1:face==3?2:13):type==5&&face>=2&&face<=3?14:Materials.tile(type);
+                    for(int corner:ORDER){
+                        float[] f=F[face];int k=corner*3;
+                        float dx=f[k]-.5f,dy=f[k+1]-.5f,dz=f[k+2]-.5f;
+                        creatures.add(x+r.rx(dx,dy,dz),y+r.ry(dx,dy,dz),z+r.rz(dx,dy,dz),
+                            (tile*32+(corner<2?.5f:31.5f))/2048f,(corner==0||corner==3?31.5f:.5f)/32,
+                            Materials.luminous(type)?1.2f:SHADE[face]);
+                    }
+                }
+            }
+            for(Mechanics.Block b:r.buttons){
+                if(Math.abs(b.x-world.x)>35||Math.abs(b.z-world.z)>35)continue;
+                int light=r.moving(world.machines.now)?35:11;
+                cube(b.x-.01f,b.y+.72f,b.z-.01f,1.02f,.09f,1.02f,light);
+            }
+        }
+    }
     void drawMobs(){
         creatures.size=0;particleCount=0;
         if(world.story)for(Survival.Mob m:world.survival.mobs){float feet=m.y-1.6f,swing=(float)Math.sin(world.survival.time*5+m.x)*.1f;
@@ -272,6 +298,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         drawLavaAtmosphere();
         drawMaterialEffects();
         drawMiningDebris();
+        drawMachines();
         drawPlayers();
         if(creatures.size==0)return;
         if(creatures.size>creatureBuffer.capacity())creatureBuffer=ByteBuffer.allocateDirect(Math.max(creatures.size,creatureBuffer.capacity()*2)*4).order(ByteOrder.nativeOrder()).asFloatBuffer();

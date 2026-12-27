@@ -26,12 +26,13 @@ final class VoxelMesher {
     private void buildMode(World world,int cx,int cz,int mode){
         if(cx<0||cz<0||(cx+1)*16>world.width||(cz+1)*16>world.depth)throw new IllegalArgumentException("Invalid mesh chunk");
         size=0;visited=0;neighborChecks=0;heatLookups=0;
+        final java.util.BitSet hidden=world.machines.hidden.isEmpty()?null:world.machines.hidden;
         final byte[] blocks=world.blocks;final int width=world.width,depth=world.depth,layer=width*depth;
         final int x0=cx*16,z0=cz*16;
         for(int y=0;y<World.H;y++)for(int z=z0;z<z0+16;z++){
             int index=(y*depth+z)*width+x0;
             for(int x=x0;x<x0+16;x++,index++){
-                visited++;int block=blocks[index]&255;if(block==0||(mode==1&&!Materials.glass(block))||(mode==0&&Materials.glass(block)))continue;
+                visited++;int block=blocks[index]&255;if(block==0||hidden!=null&&hidden.get(index)||(mode==1&&!Materials.glass(block))||(mode==0&&Materials.glass(block)))continue;
                 int exposed=0;
                 for(int face=0;face<6;face++){
                     if(y==0&&face==3)continue;
@@ -45,6 +46,7 @@ final class VoxelMesher {
                         case 4:neighbor=z+1<depth?blocks[index+width]&255:0;break;
                         default:neighbor=z>0?blocks[index-width]&255:0;
                     }
+                    if(hidden!=null&&neighbor!=0&&hidden.get(index+N[face][0]+N[face][1]*layer+N[face][2]*width))neighbor=0;
                     if(neighbor==0||((neighbor==10||neighbor==15||(mode!=-1&&Materials.glass(neighbor)))&&block!=neighbor))exposed|=1<<face;
                 }
                 if(exposed==0)continue;

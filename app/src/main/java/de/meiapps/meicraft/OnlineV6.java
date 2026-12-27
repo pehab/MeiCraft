@@ -134,8 +134,10 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
         String key=x+"_"+y+"_"+z;if(tag.isEmpty())r.tags.remove(key);else r.tags.put(key,tag);
         World world=s.world;if(world==null)return;int gx=r.id%s.side*World.W+x,gz=r.id/s.side*World.D+z;
         synchronized(world){
-            boolean art=WorldArt.special(tag);
-            world.mechanics.update(world,gx,y,gz,type,art?"":tag);
+            boolean art=WorldArt.special(tag),machine=Machines.tag(tag);
+            if(machine||!world.machines.rigs.isEmpty())
+                world.machines.update(world,new Mechanics.Block(gx,y,gz,type),tag);
+            world.mechanics.update(world,gx,y,gz,type,art||machine?"":tag);
             world.art.update(world,gx,y,gz,type,tag);
             if(!portalNetwork&&art&&world.art.marks.get(world.idx(gx,y,gz)).gate()){
                 portalNetwork=true;s.requestRealtimeSync();
@@ -164,6 +166,26 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
     String designation(int type,int x,int y,int z){if(type!=6)return "user";World w=s.world;boolean single=w!=null&&w.get(x+1,y,z)!=6&&w.get(x-1,y,z)!=6&&w.get(x,y,z+1)!=6&&w.get(x,y,z-1)!=6&&w.get(x,y+1,z)!=6;return single&&(w.get(x,y-1,z)==1||w.get(x,y-1,z)==2)?"tree_0_"+day()+"_"+(System.currentTimeMillis()+db.serverOffset):"decor";}
     // A portal is attached to the address stone. A single journal operation
     // charges the water and publishes the mechanism without creating a source.
+    void drive(Machines.Rig old,Machines.Rig next,OnlineMechanics.Completion done){
+        mechanisms.submit(()->{
+            Mechanics.Block b=(old==null?next:old).buttons[0];
+            int id=OnlineWorld.sectorAt(b.x,b.z,s.side),x=b.x%World.W,z=b.z%World.D;
+            OnlineSession.Region region=s.regions.get(id);
+            if(region==null||!region.generated)throw new IllegalArgumentException("Schalter noch nicht geladen");
+            String key=x+"_"+b.y+"_"+z,prior=region.tags.getOrDefault(key,"");
+            if(old==null?!(prior.isEmpty()||prior.equals("user")):!old.encode().equals(prior))
+                throw new IllegalArgumentException("Schalter belegt oder inzwischen geändert");
+            synchronized(s.world){
+                if(s.world.get(b.x,b.y,b.z)!=b.type||region.types.getOrDefault(key,b.type)!=b.type)
+                    throw new IllegalArgumentException("Schalter verändert");
+                if(old==null)s.world.machines.validate(s.world,next);
+            }
+            OnlineChange c=new OnlineChange(sequence+1,id,x,b.y,z,b.type,false,OnlineWorld.randomId(),
+                OnlineChange.nonce(region.versions.getOrDefault(key,"")),f.uid,next==null?"user":next.encode());
+            commit(s.inventory,c,"Antrieb");
+            mechanisms.refresh();
+        },done);
+    }
     void mark(WorldArt.Mark m,boolean add){
         if(!s.beginAction())return;
         long started=s.actionStarted;

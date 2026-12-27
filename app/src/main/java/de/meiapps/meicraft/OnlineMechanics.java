@@ -99,10 +99,11 @@ final class OnlineMechanics {
         public int get(int x,int y,int z){if(!inside(x,y,z))return 0;String raw=cells.get(key(x,y,z));if(raw!=null)return Integer.parseInt(raw.split(":",2)[0]);int r=OnlineWorld.sectorAt(x,z,s.side);World tile=terrain.get(r);return tile==null?0:tile.get(x%World.W,y,z%World.D);}
         public boolean inside(int x,int y,int z){return y>0&&y<World.H&&x>=0&&z>=0&&x<s.side*World.W&&z<s.side*World.D&&chunks.contains(chunk(x,y,z));}
         boolean pressed(Mechanics.Link link){
+            synchronized(s.world){if(s.world.machines.docked(link))return true;}
             JSONObject players=JournalHead.object(presence,"players");for(String uid:OnlineV5.keys(players)){JSONObject p=players.optJSONObject(uid);if(p==null||p.optLong("t")<System.currentTimeMillis()+v.db.serverOffset-8000)continue;int region=p.optInt("sector",-1);if(region<0||region>=s.side*s.side)continue;
                 if(Mechanics.pressed(link,this,(float)p.optDouble("x")+region%s.side*World.W,(float)p.optDouble("y"),(float)p.optDouble("z")+region/s.side*World.D))return true;}
             return false;
         }
-        public boolean occupied(int x,int y,int z){if(x+1>s.px-.28f&&x<s.px+.28f&&y+1>s.py-1.6f&&y<s.py+.15f&&z+1>s.pz-.28f&&z<s.pz+.28f)return true;JSONObject players=JournalHead.object(presence,"players");for(String uid:OnlineV5.keys(players)){JSONObject p=players.optJSONObject(uid);if(p==null||p.optLong("t")<System.currentTimeMillis()+v.db.serverOffset-10000)continue;float px=(float)p.optDouble("x")+p.optInt("sector")%s.side*World.W,py=(float)p.optDouble("y"),pz=(float)p.optDouble("z")+p.optInt("sector")/s.side*World.D;if(x+1>px-.28f&&x<px+.28f&&y+1>py-1.6f&&y<py+.15f&&z+1>pz-.28f&&z<pz+.28f)return true;}return false;}
+        public boolean occupied(int x,int y,int z){synchronized(s.world){if(s.world.machines.occupied(s.world,x,y,z))return true;}if(x+1>s.px-.28f&&x<s.px+.28f&&y+1>s.py-1.6f&&y<s.py+.15f&&z+1>s.pz-.28f&&z<s.pz+.28f)return true;JSONObject players=JournalHead.object(presence,"players");for(String uid:OnlineV5.keys(players)){JSONObject p=players.optJSONObject(uid);if(p==null||p.optLong("t")<System.currentTimeMillis()+v.db.serverOffset-10000)continue;float px=(float)p.optDouble("x")+p.optInt("sector")%s.side*World.W,py=(float)p.optDouble("y"),pz=(float)p.optDouble("z")+p.optInt("sector")/s.side*World.D;if(x+1>px-.28f&&x<px+.28f&&y+1>py-1.6f&&y<py+.15f&&z+1>pz-.28f&&z<pz+.28f)return true;}return false;}
     }
 }
