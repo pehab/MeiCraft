@@ -72,7 +72,7 @@ final class MachineControls {
     }
     synchronized void begin(int mode){
         if(game.lookOnly){game.message("Zum Einrichten in den Baumodus wechseln");return;}
-        cancel();game.mechanics.cancel();game.art.spraying=false;axis=mode;draft=game.world;preview();
+        cancel();game.mechanics.cancel();game.art.spraying=false;game.rail.tool=-1;axis=mode;draft=game.world;preview();
     }
     void preview(){
         List<int[]> marks=new ArrayList<>();

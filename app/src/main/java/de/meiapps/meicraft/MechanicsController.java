@@ -16,14 +16,14 @@ final class MechanicsController {
     synchronized boolean capture(World w,int[] hit){
         if(stage==0)return false;if(editing!=w){cancel();return true;}if(saving){activity.game.message("Einrichtung wird gespeichert …");return true;}
         if(hit==null){activity.game.message("Näher an einen Block herangehen");return true;}
-        try{Mechanics.Block b=new Mechanics.Block(hit[0],hit[1],hit[2],w.get(hit[0],hit[1],hit[2]));Mechanics.valid(b);if(w.machines.occupied(w,b.x,b.y,b.z))throw new IllegalArgumentException("Für einen Antrieb reserviert");
+        try{Mechanics.Block b=new Mechanics.Block(hit[0],hit[1],hit[2],w.get(hit[0],hit[1],hit[2]));Mechanics.valid(b);if(w.tracks.get(w,b.x,b.y,b.z)!=null)throw new IllegalArgumentException("Erst die Schiene entfernen");if(w.machines.occupied(w,b.x,b.y,b.z))throw new IllegalArgumentException("Für einen Antrieb reserviert");
             if(stage==3){addCaptured(w,b);return true;}
             if(stage==1){if(w.mechanics.at(w,b.x,b.y,b.z)!=null)throw new IllegalArgumentException("Hier gibt es bereits einen Schalter. Bitte in der Verwaltung auswählen.");button=b;stage=2;}
             else{if(b.key().equals(button.key()))throw new IllegalArgumentException("Der Schalter bleibt stehen");int found=-1;for(int i=0;i<blocks.size();i++)if(blocks.get(i).key().equals(b.key()))found=i;if(found>=0)blocks.remove(found);else{if(blocks.size()==Mechanics.MAX_BLOCKS)throw new IllegalArgumentException("Höchstens neun Blöcke");blocks.add(b);}}
             List<int[]> marks=new ArrayList<>();marks.add(new int[]{button.x,button.y,button.z});for(Mechanics.Block c:blocks)marks.add(new int[]{c.x,c.y,c.z});highlights=marks;highlightUntil=Long.MAX_VALUE;activity.game.message(blocks.size()+" / 9 Blöcke · ⚙ zum Fertigstellen");
         }catch(IllegalArgumentException e){activity.game.message(e.getMessage());}return true;
     }
-    void open(){if(activity.game.drives.editing()){activity.game.drives.menu();return;}World w=activity.world;if(w==null)return;if(saving){activity.game.message("Einrichtung wird gespeichert …");return;}activity.paused=true;activity.game.clearInput();
+    void open(){activity.game.rail.tool=-1;if(activity.game.drives.editing()){activity.game.drives.menu();return;}World w=activity.world;if(w==null)return;if(saving){activity.game.message("Einrichtung wird gespeichert …");return;}activity.paused=true;activity.game.clearInput();
         if(stage==2&&editing==w){direction();return;}
         new AlertDialog.Builder(activity).setTitle("Mechanik").setMessage("Schalter und bewegliche Blöcke auswählen. Erst nach bestätigtem Speichern ist die Verbindung fertig. Auslöser: Antippen oder Draufstehen. Weitere Schalter lassen sich anschließend in der Verwaltung verbinden.")
             .setPositiveButton("Neue Mechanik",(d,n)->activity.handler.post(()->nameDraft(w)))
