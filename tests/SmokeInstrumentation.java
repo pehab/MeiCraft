@@ -141,6 +141,12 @@ public final class SmokeInstrumentation extends Instrumentation {
    onGlAfterFrame(game,()->checkGl("lift and motor rendering"));
    phase="roller coaster";
    onGl(game,()->{
+    for(int x=12;x<36;x++)for(int z=24;z<36;z++)w.set(x,18,z,x<24?10:1);
+    w.x=23;w.y=21;w.z=26;w.wildlife.tick(w,1234);
+    check(w.wildlife.nearby.size()>=2,"wildlife on water and grass");
+   });
+   onGlAfterFrame(game,()->checkGl("wildlife rendering"));
+   onGl(game,()->{
     for(int x=20;x<=32;x++){
      w.set(x,18,20,3);
      game.rail.tool=x==20||x==32?Tracks.STATION:x<24?Tracks.POWER:x>28?Tracks.BRAKE:Tracks.RAIL;
