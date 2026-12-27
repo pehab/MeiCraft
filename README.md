@@ -8,9 +8,15 @@ Eigenständiges Klötzchenspiel für Android ab 8.0, mit nativer 3D-Welt, eigene
 
 [1.7.0 · Holzschiffe](docs/RELEASE-1.7.0.md)
 
+[1.6.1 · Ladebildschirm für Online-Welten](docs/RELEASE-1.6.1.md)
+
 [1.6.0 · Tiere](docs/RELEASE-1.6.0.md)
 
+[1.5.1 · Freie Sicht und leichterer Einstieg in die Achterbahn](docs/RELEASE-1.5.1.md)
+
 [1.5.0 · Schienen und Achterbahn](docs/RELEASE-1.5.0.md) – verlege Kurven, Steigungen, Weichen und Sprungschanzen.
+
+[1.4.2 · Aufzugssteuerung und variable Portale](docs/RELEASE-1.4.2.md)
 
 [1.4.1 · Riesenrad mit Gondeln](docs/RELEASE-1.4.1.md) – bestehende X- und Z-Motoren nachrüsten und mitfahren.
 
@@ -22,7 +28,14 @@ Eigenständiges Klötzchenspiel für Android ab 8.0, mit nativer 3D-Welt, eigene
 
 ## [1.3.0 · Portale und Graffiti](docs/RELEASE-1.3.0.md)
 
-Zwei Kohlerahmen mit gleichem Adressstein verbinden sich nach dem Einsetzen von Wasser. Die Sprühdose im Spielmenü hinterlässt deinen Namen in Wunschfarbe für 24 Stunden.
+Zwei Kohlerahmen mit gleichem Adressstein verbinden sich nach dem Einsetzen von Wasser. Die Öffnungen dürfen unterschiedlich groß sein.
+
+- Baue ein freies Rechteck mit 1 bis 10 Blöcken pro Seite und mindestens zwei Feldern. Ein Portal mit 10 × 10 freien Feldern braucht außen 12 × 12 Blöcke.
+- Schließe den Kohlerahmen einschließlich der Ecken. Ersetze einen Block zwischen den Ecken oben durch den Adressstein. Bei liegenden Portalen kannst du jede Seite wählen.
+- Setze einmal Wasser in die Öffnung. Ein aufrechtes Portal mit nur einem Block Höhe löst beim Herantreten auf Höhe der Füße aus.
+- Vor der Nutzung neuer Maße in gemeinsamen Welten bitte alle Geräte aktualisieren. Bestehende 3 × 3-Portale bleiben erhalten.
+
+Die Sprühdose im Spielmenü hinterlässt deinen Namen in Wunschfarbe für 24 Stunden.
 
 [1.0.2 macht Glas besser sichtbar und ergänzt Glanz](docs/RELEASE-1.0.2.md). Die Texturkorrektur aus 1.0.1 bleibt enthalten; Weltdaten bleiben unverändert.
 

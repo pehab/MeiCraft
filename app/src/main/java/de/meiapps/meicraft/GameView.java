@@ -27,7 +27,7 @@ final class GameView {
     void playMode(){activity.paused=true;clearInput();new android.app.AlertDialog.Builder(activity).setTitle("Spielmodus").setSingleChoiceItems(new String[]{"Bauen · Blöcke setzen und abbauen","Umschauen · nur bewegen, Mechaniken aktiv"},lookOnly?1:0,(d,n)->{setLookOnly(n==1);d.dismiss();}).setNegativeButton("Zurück",null).setOnDismissListener(d->activity.resumePlay()).show();}
     void setPlayerHints(boolean enabled){showPlayerHints=enabled;renderer.playerLabels=java.util.Collections.emptyList();activity.getSharedPreferences("play-settings",0).edit().putBoolean("showPlayerHints",enabled).apply();message(enabled?"Karte und Spielernamen sichtbar":"Versteckspiel · Karte und Spielernamen ausgeblendet");}
     void visibilitySettings(){activity.paused=true;clearInput();new android.app.AlertDialog.Builder(activity).setTitle("Anzeigehilfen").setSingleChoiceItems(new String[]{"Anzeigen · Weltkarte und Spielernamen","Ausblenden · Versteckspielen"},showPlayerHints?0:1,(d,n)->{setPlayerHints(n==0);d.dismiss();}).setNegativeButton("Zurück",null).setOnDismissListener(d->activity.resumePlay()).show();}
-    void replace(World next){rail.tool=-1;drives.cancel();art.spraying=false;mechanics.cancel();hud.bar.selected=-1;clearInput();world=next;resetMotion();target=null;}
+    void replace(World next){renderer.afterFirstFrame=null;rail.tool=-1;drives.cancel();art.spraying=false;mechanics.cancel();hud.bar.selected=-1;clearInput();world=next;resetMotion();target=null;}
     void clearInput(){synchronized(inputLock){forward=strafe=vertical=turnX=turnY=miningProgress=0;mineHeld=false;hud.barId=-1;moveId=lookId=verticalId=mineId=-1;knobX=knobY=0;}endMining();}
     void endMining(){mineHeld=false;miningProgress=0;gl.queueEvent(()->{mineTime=0;miningTarget=null;});}
     void message(String text){status=text==null||text.isEmpty()?"Aktion konnte nicht ausgeführt werden":text;statusUntil=System.currentTimeMillis()+1800;}
@@ -62,7 +62,12 @@ final class GameView {
         if(!w.boat.active){message(w.boat.notice);resetMotion();clearInput();}
         return true;
     }
-    void tick(float dt){World w=world;OnlineSession online=activity.online==null?null:activity.online.session;if(w.online&&(online==null||online.loading))return;float tx,ty;synchronized(inputLock){tx=turnX;ty=turnY;turnX=turnY=0;}w.yaw-=tx*.004f;if(w.online)w.yaw=(float)Math.IEEEremainder(w.yaw,Math.PI*2);w.pitch=Math.max(-1.48f,Math.min(1.48f,w.pitch-ty*.004f));
+    void tick(float dt){World w=world;OnlineSession online=activity.online==null?null:activity.online.session;if(w.online&&(online==null||online.loading))return;float tx,ty;synchronized(inputLock){tx=turnX;ty=turnY;turnX=turnY=0;}
+        if(w.tracks.ride.active()){
+            if(tx!=0||ty!=0)w.tracks.ride.look(w,-tx*.004f,-ty*.004f);
+        }else{
+            w.yaw-=tx*.004f;if(w.online)w.yaw=(float)Math.IEEEremainder(w.yaw,Math.PI*2);w.pitch=Math.max(-1.48f,Math.min(1.48f,w.pitch-ty*.004f));
+        }
         float fw=forward,st=strafe,len=(float)Math.sqrt(fw*fw+st*st);if(len>1){fw/=len;st/=len;}
         float speed=w.flying?7:4.3f;float dx=(- (float)Math.sin(w.yaw)*fw+(float)Math.cos(w.yaw)*st)*speed;float dz=(- (float)Math.cos(w.yaw)*fw-(float)Math.sin(w.yaw)*st)*speed;
 
@@ -142,12 +147,23 @@ final class GameView {
                 center(c,"⚙ Schiff starten",designW/2,designH/2+45,16,0xffffdb76);
             if(w.tracks.ride.active()){
                 box(c,designW/2-145,designH-76,290,48,0xe6153d42);
+                box(c,designW/2-75,designH-137,150,49,0xffffdb76);
+                center(c,"Geradeaus",designW/2,designH-106,17,0xff153d42);
                 center(c,Math.round(w.tracks.ride.speed*3.6f)+" km/h   ·   ⚙ Aussteigen",designW/2,designH-46,18,0xffffdb76);
                 c.restore();return;
+            }
+            if(rail.nearby(w)!=null){
+                box(c,designW-170,actionY-94,145,52,0xffffdb76);
+                center(c,"Einsteigen",designW-97,actionY-62,18,0xff153d42);
             }
             joystick(c,joyX,joyY,knobX,knobY,"BEWEGEN");
             if(!lookOnly||drives.editing()||mechanics.stage>0){button(c,mineX,actionY,"−",rail.tool>=0?"ENTFERNEN":drives.editing()?"ZURÜCK":art.spraying?"LÖSCHEN":w.story&&w.survival.aimed(w)!=null?"ANGRIFF":hit!=null&&Nature.liquid(w.get(hit[0],hit[1],hit[2]))?"EIMER":"ABBAUEN");button(c,placeX,actionY,"+",rail.tool>=0?"VERLEGEN":drives.editing()?"WÄHLEN":art.spraying?"SPRÜHEN":"SETZEN");}else{box(c,mineX-35,actionY-25,placeX-mineX+70,50,0xbb153d42);center(c,"UMSCHAUEN",(mineX+placeX)/2,actionY+5,13,0xffffdb76);}
             button(c,upX,flyY,"↑",w.flying?"HOCH":"SPRUNG");if(w.flying)button(c,downX,flyY,"↓","RUNTER");
+            Machines.Rig lift=drives.cabin(w);
+            if(lift!=null){
+                liftButton(c,lift,mineX,-1);
+                liftButton(c,lift,placeX,1);
+            }
             if(w.story&&miningProgress>0){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);p.setColor(0xffffd26b);rect.set(cx-18,cy-18,cx+18,cy+18);c.drawArc(rect,-90,360*miningProgress,false,p);p.setStyle(Paint.Style.FILL);}
             if(bar.selected!=w.selected)bar.reveal(w.selected);c.save();c.clipRect(barX,barY,barX+448,barY+54);for(int b=1;b<World.NAMES.length;b++){float xx=barX+(b-1)*56-bar.offset;if(xx+49<barX||xx>barX+448)continue;box(c,xx,barY,49,52,b==w.selected?0xfff6d16c:0xbb193c43);if(atlas!=null){int t=(b>=17?Materials.tile(b):b==16?21:b==13?16:b==14?17:b==15?18:b==1?13:b);tile.set(t*32,0,t*32+32,32);icon.set(xx+8,barY+6,xx+41,barY+35);p.setFilterBitmap(false);c.drawBitmap(atlas,tile,icon,p);}else box(c,xx+9,barY+8,31,27,COLORS[b]);center(c,""+(w.story?w.progress.inventory[b]:b),xx+24.5f,barY+45,10,b==w.selected?0xff193c43:Color.WHITE);}
             c.restore();if(bar.offset>0)center(c,"‹",barX+4,barY+33,22,Color.WHITE);if(bar.offset<bar.max())center(c,"›",barX+444,barY+33,22,Color.WHITE);
@@ -180,6 +196,20 @@ final class GameView {
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);p.setColor(0x88ffffff);c.drawCircle(x,y,68,p);p.setStyle(Paint.Style.FILL);p.setColor(0x55122d34);c.drawCircle(x,y,66,p);p.setColor(0x99ffffff);c.drawCircle(x+dx,y+dy,27,p);center(c,label,x,y+90,10,0xffe1eeee);
         }
         void button(Canvas c,float x,float y,String symbol,String label){box(c,x-29,y-29,58,58,0xaa173b43);center(c,symbol,x,y+10,31,Color.WHITE);center(c,label,x,y+44,9,Color.WHITE);}
+        void liftButton(Canvas c,Machines.Rig lift,float x,int direction){
+            float y=actionY-68;
+            boolean enabled=!world.flying&&!drives.saving&&!lift.moving(world.machines.now)&&lift.adjacentStop(direction)>=0;
+            box(c,x-31,y-26,62,52,enabled?0xffffdb76:0xcc153d42);
+            int ink=enabled?0xff153d42:0xffccd8da;
+            center(c,direction>0?"↑":"↓",x,y+3,25,ink);
+            center(c,direction>0?"AUF":"AB",x,y+19,12,ink);
+        }
+        boolean liftTouch(float x,float y){
+            if(Math.abs(y-(actionY-68))>26)return false;
+            if(Math.abs(x-mineX)<=31)return drives.travel(-1);
+            if(Math.abs(x-placeX)<=31)return drives.travel(1);
+            return false;
+        }
         boolean at(float x,float y,float a,float b,float radius){return Math.abs(x-a)<radius&&Math.abs(y-b)<radius;}
         @Override public boolean onTouchEvent(MotionEvent event){
             layoutHud();float s=scale,ox=offsetX,oy=offsetY;
@@ -188,7 +218,18 @@ final class GameView {
             if(activity.paused){clearInput();return true;}
             if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
                 if(x>=designW-180&&x<=designW-108&&y>=18&&y<67){if(!boatAction()&&!rail.use()&&!drives.use())mechanics.use();return true;}
-                if(world.tracks.ride.active()){if(x>designW-100&&y<78)activity.menu();return true;}
+                if(world.tracks.ride.active()){
+                    if(x>designW-100&&y<78)activity.menu();
+                    else if(Math.abs(x-designW/2)<=75&&y>=designH-137&&y<=designH-88){
+                        World w=world;
+                        synchronized(w){
+                            if(w.tracks.ride.active()){
+                                clearInput();w.tracks.ride.pan=w.tracks.ride.tilt=0;w.tracks.ride.camera(w);
+                            }
+                        }
+                    }else if(lookId<0){lookId=id;lookX=x;lookY=y;}
+                    return true;
+                }
                 if(world.boat.active){
                     if(at(x,y,mineX,actionY,33)||at(x,y,placeX,actionY,33)){
                         synchronized(world){world.boat.shift(world,x<(mineX+placeX)/2?-1:1);}
@@ -199,8 +240,10 @@ final class GameView {
                     else if(lookId<0){lookId=id;lookX=x;lookY=y;}
                     return true;
                 }
+                if(x>=designW-170&&x<=designW-25&&Math.abs(y-actionY+68)<=26&&rail.boardNearby())return true;
                 if(x>=250&&x<=330&&y>=18&&y<67){clearInput();if(world.online&&activity.online!=null)activity.online.workbench();else if(world.story)activity.storyMenu();else activity.chooseMode();return true;}
                 if(x>designW-100&&y<78){clearInput();activity.menu();return true;}
+                if(liftTouch(x,y))return true;
                 if(y>=barY&&y<=barY+58&&x>=barX&&x<barX+448&&barId<0){if(bar.selected!=world.selected)bar.reveal(world.selected);barId=id;bar.down(x-barX);return true;}
                 if(x>=paletteX&&x<=paletteX+49&&y>=barY){clearInput();activity.palette();return true;}
                 if(at(x,y,mineX,actionY,33)){if(world.story&&rail.tool<0&&!drives.editing()&&!art.spraying&&mechanics.stage==0){mineId=id;mineHeld=true;}else edit(false);return true;}if(at(x,y,placeX,actionY,33)){edit(true);return true;}
