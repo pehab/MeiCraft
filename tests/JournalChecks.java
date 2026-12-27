@@ -187,6 +187,14 @@ final class JournalChecks {
             check(beforeMotion==backend.writes,"rendering motion does not write journal events");
             v(a).drive(motor,null,null);drain(a,game);v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
             check(b.world.machines.rigs.isEmpty(),"removal reaches peer");
+            Tracks.Node station=new Tracks.Node(44,44,60,Tracks.STATION,0);
+            ready(a);v(a).rail(null,station,14);drain(a,game);
+            v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
+            Tracks.Node remoteStation=b.world.tracks.get(b.world,44,44,60);
+            check(remoteStation!=null&&remoteStation.kind==Tracks.STATION,"station reaches peer");
+            ready(a);v(a).rail(station,null,14);drain(a,game);
+            v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
+            check(b.world.tracks.nodes.isEmpty()&&b.world.get(44,44,60)==14,"rail removed without mining support");
             Story peer=OnlineInventory.copy(b.inventory);
             ready(a);a.progressAction(Story.TEST_SUPPLIES);drain(a,game);
             v(b).readSync();check(OnlineInventory.same(peer,b.inventory),"test supplies stay personal");

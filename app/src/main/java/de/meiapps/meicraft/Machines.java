@@ -206,7 +206,7 @@ final class Machines {
     Set<Integer> validate(World w,Rig r){
         Set<Integer> own=new HashSet<>(),path=new HashSet<>();
         for(Block[] group:new Block[][]{r.buttons,r.parts})for(Block b:group){
-            if(w.get(b.x,b.y,b.z)!=b.type||w.mechanics.at(w,b.x,b.y,b.z)!=null||w.art.marks.containsKey(key(w,b))||w.art.reserved(b.x,b.y,b.z))
+            if(w.get(b.x,b.y,b.z)!=b.type||w.mechanics.at(w,b.x,b.y,b.z)!=null||w.tracks.get(w,b.x,b.y,b.z)!=null||w.art.marks.containsKey(key(w,b))||w.art.reserved(b.x,b.y,b.z))
                 throw new IllegalArgumentException("Block verändert oder bereits belegt");
             if(group==r.parts)own.add(key(w,b));
         }
