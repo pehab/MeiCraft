@@ -88,6 +88,41 @@ public final class SmokeInstrumentation extends Instrumentation {
    onGl(game,()->{fixture.set(51,34,46,0);game.mechanics.nextPlateScan=0;game.mechanics.plateRetry.clear();game.mechanics.tick(fixture,.25f);});check(fixture.get(51,34,46)==7&&fixture.get(52,34,46)==0,"pressure door returns after its blocked path becomes free");
   }finally{runOnMainSync(()->{game.setLookOnly(oldMode);game.setPlayerHints(oldHints);activity.paused=true;});onGl(game,()->{activity.world=original;game.replace(original);game.mechanics.plateRetry.clear();});runOnMainSync(()->activity.paused=oldPaused);}
  }
+ void testDrives(MainActivity activity,GameView game)throws Exception{
+  phase="moving platforms";World original=game.world,w=World.emptyOnlineTile(777);
+  w.online=false;w.story=false;w.flying=false;
+  boolean paused=activity.paused,look=game.lookOnly;
+  try{
+   runOnMainSync(()->activity.paused=true);
+   onGl(game,()->{
+    activity.world=w;game.replace(w);game.lookOnly=false;
+    MachineControls controls=game.drives;
+    w.x=48.5f;w.z=48.5f;w.y=22.61f;
+    for(int x=47;x<=49;x++)for(int z=47;z<=49;z++)w.set(x,20,z,9);
+    w.set(46,21,48,14);w.set(46,27,48,14);
+    controls.begin(0);
+    for(int[] hit:new int[][]{{47,20,47},{49,20,49},{46,21,48},{46,27,48}})controls.capture(w,hit,true);
+    controls.finish();Machines.Rig lift=w.machines.riding(w);
+    check(lift!=null&&lift.parts.length==9,"select platform corners and two buttons");
+    controls.change(lift,1,2,true);
+    for(int i=0;i<45;i++)game.tick(.05f);
+    check(Math.abs(w.y-28.61f)<.1f,"player rides to upper stop under gravity");
+    controls.begin(Machines.Y);
+    for(int[] hit:new int[][]{{48,27,42},{49,27,42},{50,27,42}}){
+     w.set(hit[0],hit[1],hit[2],7);controls.capture(w,hit,true);
+    }
+    controls.choosingSwitch=true;w.set(44,27,42,14);controls.capture(w,new int[]{44,27,42},true);
+    controls.finish();Machines.Rig motor=w.machines.button(44,27,42);
+    check(motor!=null&&!motor.lift(),"configure motor");controls.change(motor,0,2,true);
+    for(int i=0;i<20;i++)game.tick(.05f);
+    check(w.machines.button(44,27,42).pose>.5f,"motor turns on the game clock");
+   });
+   onGlAfterFrame(game,()->checkGl("lift and motor rendering"));
+  }finally{
+   onGl(game,()->{activity.world=original;game.replace(original);game.lookOnly=look;});
+   runOnMainSync(()->activity.paused=paused);
+  }
+ }
  void testArt(MainActivity activity,GameView game)throws Exception{
   phase="graffiti and portal rendering";
   World original=game.world,w=World.emptyOnlineTile(777);w.online=false;w.story=false;
@@ -820,7 +855,7 @@ public final class SmokeInstrumentation extends Instrumentation {
   check(java.util.Arrays.asList(context.getPackageManager().getPackageInfo(context.getPackageName(),android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions).contains("android.permission.INTERNET"),"update permission present");
   runOnMainSync(()->{synchronized(game.world){World w=game.world;w.yaw=.55f;w.pitch=-.38f;w.y=26;w.x=48.5f;w.z=48.5f;}activity.paused=false;});
   testStory(activity,game);onGlAfterFrame(game,()->checkGl("after testStory"));
-  testMechanicsEditor(activity,game);testPlayMode(activity,game);testArt(activity,game);
+  testMechanicsEditor(activity,game);testPlayMode(activity,game);testArt(activity,game);testDrives(activity,game);
   testSurvival(activity,game);onGlAfterFrame(game,()->checkGl("after testSurvival"));
    testNature(activity,game);onGlAfterFrame(game,()->checkGl("after testNature"));
    testForge(activity,game);onGlAfterFrame(game,()->checkGl("after testForge"));

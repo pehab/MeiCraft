@@ -16,14 +16,14 @@ final class MechanicsController {
     synchronized boolean capture(World w,int[] hit){
         if(stage==0)return false;if(editing!=w){cancel();return true;}if(saving){activity.game.message("Einrichtung wird gespeichert …");return true;}
         if(hit==null){activity.game.message("Näher an einen Block herangehen");return true;}
-        try{Mechanics.Block b=new Mechanics.Block(hit[0],hit[1],hit[2],w.get(hit[0],hit[1],hit[2]));Mechanics.valid(b);
+        try{Mechanics.Block b=new Mechanics.Block(hit[0],hit[1],hit[2],w.get(hit[0],hit[1],hit[2]));Mechanics.valid(b);if(w.machines.occupied(w,b.x,b.y,b.z))throw new IllegalArgumentException("Für einen Antrieb reserviert");
             if(stage==3){addCaptured(w,b);return true;}
             if(stage==1){if(w.mechanics.at(w,b.x,b.y,b.z)!=null)throw new IllegalArgumentException("Hier gibt es bereits einen Schalter. Bitte in der Verwaltung auswählen.");button=b;stage=2;}
             else{if(b.key().equals(button.key()))throw new IllegalArgumentException("Der Schalter bleibt stehen");int found=-1;for(int i=0;i<blocks.size();i++)if(blocks.get(i).key().equals(b.key()))found=i;if(found>=0)blocks.remove(found);else{if(blocks.size()==Mechanics.MAX_BLOCKS)throw new IllegalArgumentException("Höchstens neun Blöcke");blocks.add(b);}}
             List<int[]> marks=new ArrayList<>();marks.add(new int[]{button.x,button.y,button.z});for(Mechanics.Block c:blocks)marks.add(new int[]{c.x,c.y,c.z});highlights=marks;highlightUntil=Long.MAX_VALUE;activity.game.message(blocks.size()+" / 9 Blöcke · ⚙ zum Fertigstellen");
         }catch(IllegalArgumentException e){activity.game.message(e.getMessage());}return true;
     }
-    void open(){World w=activity.world;if(w==null)return;if(saving){activity.game.message("Einrichtung wird gespeichert …");return;}activity.paused=true;activity.game.clearInput();
+    void open(){if(activity.game.drives.editing()){activity.game.drives.menu();return;}World w=activity.world;if(w==null)return;if(saving){activity.game.message("Einrichtung wird gespeichert …");return;}activity.paused=true;activity.game.clearInput();
         if(stage==2&&editing==w){direction();return;}
         new AlertDialog.Builder(activity).setTitle("Mechanik").setMessage("Schalter und bewegliche Blöcke auswählen. Erst nach bestätigtem Speichern ist die Verbindung fertig. Auslöser: Antippen oder Draufstehen. Weitere Schalter lassen sich anschließend in der Verwaltung verbinden.")
             .setPositiveButton("Neue Mechanik",(d,n)->activity.handler.post(()->nameDraft(w)))
@@ -74,9 +74,9 @@ final class MechanicsController {
         else{synchronized(w){Mechanics.Link current=w.mechanics.links.get(w.idx(expected.button.x,expected.button.y,expected.button.z));if(current==null||!current.encode().equals(expected.encode()))throw new IllegalArgumentException("Schalter inzwischen geändert");for(Mechanics.Block b:next.buttons)if(w.get(b.x,b.y,b.z)!=b.type)throw new IllegalArgumentException("Schalter verändert");w.mechanics.links.put(w.idx(next.button.x,next.button.y,next.button.z),next);w.revision++;}saving=false;if(stage==3)cancel();activity.game.message("Auslöser gespeichert");}
         }catch(Exception e){saving=false;activity.game.message(e.getMessage());}});}
     void tick(World w,float dt){if(platesWorld!=w){platesWorld=w;plateRetry.clear();plateSignature.clear();nextPlateScan=0;}long now=System.nanoTime();if(now<nextPlateScan)return;nextPlateScan=now+250000000L;
-        for(Mechanics.Link link:new ArrayList<>(w.mechanics.links.values())){if(!link.pressure)continue;int key=w.idx(link.button.x,link.button.y,link.button.z);if(now<plateRetry.getOrDefault(key,0L))continue;boolean pressed=!w.online&&Mechanics.pressed(link,Mechanics.space(w),w.x,w.y,w.z);
+        for(Mechanics.Link link:new ArrayList<>(w.mechanics.links.values())){if(!link.pressure)continue;int key=w.idx(link.button.x,link.button.y,link.button.z);if(now<plateRetry.getOrDefault(key,0L))continue;boolean pressed=w.machines.docked(link)||!w.online&&Mechanics.pressed(link,Mechanics.space(w),w.x,w.y,w.z);
             if(w.online){OnlineSession session=activity.online==null?null:activity.online.session;if(session==null||!session.foreground||session.loading||!(session.modern instanceof OnlineV6))continue;
-                long serverNow=System.currentTimeMillis()+((OnlineV6)session.modern).db.serverOffset;long signature=31L*w.revision+link.encode().hashCode();
+                long serverNow=System.currentTimeMillis()+((OnlineV6)session.modern).db.serverOffset;long signature=31L*w.revision+link.encode().hashCode()+(pressed?1:0);
                 List<OnlineSession.Player> occupants=new ArrayList<>(session.players);OnlineSession.Player self=session.realtime==null?null:session.realtime.confirmedSelf;if(self!=null)occupants.add(self);
                 for(OnlineSession.Player player:occupants)if(serverNow-player.serverTime<10000){long age=serverNow-player.serverTime;signature+=(age<8000?11:23)+31L*player.uid.hashCode()+17L*player.sector+Float.floatToIntBits(player.x)+3L*Float.floatToIntBits(player.y)+7L*Float.floatToIntBits(player.z);if(age<8000&&Mechanics.pressed(link,Mechanics.space(w),player.x+player.sector%session.side*World.W,player.y,player.z+player.sector/session.side*World.D))pressed=true;}
                 boolean desired=w.mechanics.pressureTimer.desired(link,pressed,now/1000000L);if(desired!=link.moved){long stamp=signature;if(plateSignature.getOrDefault(key,Long.MIN_VALUE)==stamp)continue;plateRetry.put(key,now+1000000000L);plateSignature.put(key,stamp);if(!online().pressure(link,()->plateSignature.remove(key,stamp)))plateSignature.remove(key,stamp);}else plateSignature.remove(key);
