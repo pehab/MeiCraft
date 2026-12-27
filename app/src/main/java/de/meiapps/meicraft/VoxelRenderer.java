@@ -12,6 +12,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
     // without derivatives, extra vertex attributes or imprecise world-coordinate fractions.
     static final String FRAGMENT_SHADER="precision mediump float;uniform sampler2D uTex;uniform vec3 uFog;uniform float uAmbient;uniform float uGlassPass;uniform vec3 uGlassEye;uniform float uLiquidTime;uniform vec4 uLamps[8];varying vec3 vWorld;varying vec2 vUv;varying float vLight;varying float vDistance;void main(){float brightness=uAmbient;if(uAmbient<1.0){for(int i=0;i<8;i++){brightness=max(brightness,uLamps[i].w*max(0.0,1.0-distance(vWorld,uLamps[i].xyz)/6.0));}}vec3 c=texture2D(uTex,vUv).rgb*min(vLight,1.0)*(vLight>1.1?1.0:brightness);float tile=floor(vUv.x*64.0);float liquid=step(9.5,tile)*step(tile,10.5)+step(17.5,tile)*step(tile,18.5);float shimmer=sin(vWorld.x*2.3+vWorld.z*1.7+uLiquidTime*2.1)*sin(vWorld.y*2.7-uLiquidTime*1.4);c*=1.0+liquid*step(0.001,uLiquidTime)*0.075*shimmer;float fogStart=27.0;float fogEnd=55.0;float haze=step(0.001,uLiquidTime)*(0.75+0.25*sin(uLiquidTime*0.11+vWorld.x*0.035+vWorld.z*0.045));float f=smoothstep(fogStart,fogEnd,vDistance);f=clamp(f+haze*0.045*smoothstep(18.0,48.0,vDistance),0.0,1.0);float alpha=1.0;if(uGlassPass>0.5){float ax=min(abs(vLight-0.82),abs(vLight-0.66));float ay=min(abs(vLight-1.0),abs(vLight-0.49));float az=min(abs(vLight-0.88),abs(vLight-0.73));vec3 n=vec3(0.0,0.0,1.0);if(ax<ay&&ax<az)n=vec3(1.0,0.0,0.0);else if(ay<az)n=vec3(0.0,1.0,0.0);vec3 eye=uGlassEye-vWorld;vec3 viewDir=eye/max(length(eye),0.001);float rim=1.0-clamp(abs(dot(n,viewDir)),0.0,1.0);rim=rim*rim*rim;vec3 reflected=reflect(-viewDir,n);vec3 environment=mix(vec3(0.20,0.25,0.24),uFog*1.1+vec3(0.05),smoothstep(-0.4,0.6,reflected.y))*brightness;float shine=pow(max(dot(reflect(-normalize(vec3(-0.4,0.85,0.25)),n),viewDir),0.0),24.0);c=mix(c,environment,0.10+rim*0.30)+vec3(shine*0.12*brightness);alpha=0.34+rim*0.20;}gl_FragColor=vec4(mix(c,uFog,f),alpha);}";
     final GameView view;
+    final ArtRenderer art=new ArtRenderer();
     World world;
     int program,texture,pos,uv,light,mvp,camera,fog,ambient,glassPass,glassEye,liquidTime,lamps,sampler,terrainElements;
     final float[] lampData=new float[32],lampDistances=new float[8];float lampTimer;
@@ -36,6 +37,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
     VoxelRenderer(GameView view){this.view=view;}
     static int shader(int type,String source){int s=GLES20.glCreateShader(type);GLES20.glShaderSource(s,source);GLES20.glCompileShader(s);int[] ok=new int[1];GLES20.glGetShaderiv(s,GLES20.GL_COMPILE_STATUS,ok,0);if(ok[0]==0)throw new IllegalStateException(GLES20.glGetShaderInfoLog(s));return s;}
     @Override public void onSurfaceCreated(GL10 unused,EGLConfig config){
+        art.init();
         String vs="uniform mat4 uM;uniform vec3 uCamera;attribute vec3 aPos;attribute vec2 aUv;attribute float aLight;varying vec2 vUv;varying float vLight;varying float vDistance;varying vec3 vWorld;void main(){vWorld=aPos;gl_Position=uM*vec4(aPos,1.0);vUv=aUv;vLight=aLight;vDistance=distance(aPos,uCamera);}";
         String fs=FRAGMENT_SHADER;
         program=GLES20.glCreateProgram();GLES20.glAttachShader(program,shader(GLES20.GL_VERTEX_SHADER,vs));GLES20.glAttachShader(program,shader(GLES20.GL_FRAGMENT_SHADER,fs));GLES20.glLinkProgram(program);int[] linked=new int[1];GLES20.glGetProgramiv(program,GLES20.GL_LINK_STATUS,linked,0);if(linked[0]==0)throw new IllegalStateException(GLES20.glGetProgramInfoLog(program));
@@ -119,7 +121,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             }
             GLES20.glUniform1f(glassPass,0f);GLES20.glDepthMask(true);GLES20.glDisable(GLES20.GL_BLEND);
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,0);GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER,0);
-            drawMobs();view.target=world.ray(6);if(world.survival.aimed(world)==null)outline(view.target);if(view.mechanics.highlightUntil>System.currentTimeMillis())for(int[] selected:view.mechanics.highlights)outline(selected);view.hud.postInvalidate();
+            drawMobs();view.target=world.ray(6);if(world.survival.aimed(world)==null)outline(view.target);if(view.mechanics.highlightUntil>System.currentTimeMillis())for(int[] selected:view.mechanics.highlights)outline(selected);art.draw(world,matrix);view.hud.postInvalidate();
             if(sample)metrics.frame(System.nanoTime()-now,interval,drawn,culled);
         }
     }
@@ -137,7 +139,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         for(int face=0;face<6;face++)for(int corner:ORDER){float[] f=F[face];float u=(tile*32+((corner==0||corner==1)?.5f:31.5f))/2048f,v=(corner==0||corner==3)?31.5f/32:.5f/32;
             creatures.add(x+f[corner*3]*sx,y+f[corner*3+1]*sy,z+f[corner*3+2]*sz,u,v,tile==24||tile==35||tile==36?1.2f:SHADE[face]);}
     }
-    static final class PlayerLabel {final String name;final float x,y;PlayerLabel(String name,float x,float y){this.name=name;this.x=x;this.y=y;}}
+    static final class PlayerLabel {final String name;final int color;final float x,y;PlayerLabel(String name,float x,float y,int color){this.color=color;this.name=name;this.x=x;this.y=y;}}
     volatile java.util.List<PlayerLabel> playerLabels=java.util.Collections.emptyList();
     final java.util.Map<String,OnlinePose> avatarPositions=new java.util.HashMap<>();
     void actorPart(float cx,float feet,float cz,float yaw,float ox,float oy,float oz,float sx,float sy,float sz,int tile){
@@ -165,7 +167,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             actorPart(x,feet,z,yaw,-.25f,.65f,-.15f,.5f,.55f,.3f,shirt);actorPart(x,feet,z,yaw,-.22f,1.2f,-.22f,.44f,.44f,.44f,25);
             actorPart(x,feet,z,yaw,-.24f,0,-.14f+swing,.19f,.65f,.28f,26);actorPart(x,feet,z,yaw,.05f,0,-.14f-swing,.19f,.65f,.28f,26);
             actorPart(x,feet,z,yaw,-.4f,.6f,-.13f-swing,.15f,.6f,.26f,-25);actorPart(x,feet,z,yaw,.25f,.6f,-.13f+swing,.15f,.6f,.26f,-25);
-            float[] screen=playerScreen;if(view.showPlayerHints&&GLU.gluProject(x,feet+1.85f,z,look,0,projection,0,viewport,0,screen,0)==1&&screen[2]>0&&screen[2]<1&&world.clearLine(world.x,world.y,world.z,x,feet+1.6f,z))labels.add(new PlayerLabel(player.name,screen[0],height-screen[1]));
+            float[] screen=playerScreen;if(view.showPlayerHints&&GLU.gluProject(x,feet+1.85f,z,look,0,projection,0,viewport,0,screen,0)==1&&screen[2]>0&&screen[2]<1&&world.clearLine(world.x,world.y,world.z,x,feet+1.6f,z))labels.add(new PlayerLabel(player.name,screen[0],height-screen[1],player.color));
         }
         avatarPositions.keySet().retainAll(seen);playerLabels=java.util.Collections.unmodifiableList(labels);
     }

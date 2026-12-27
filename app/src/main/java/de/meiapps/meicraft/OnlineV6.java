@@ -83,9 +83,10 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
         JournalHead next=!journalConnected||s.inventoryUncertain||latest.isEmpty()?fetchHead():new JournalHead(new JSONObject(latest));accept(next);
     }
     @Override void heartbeat()throws Exception{if(!activated)super.heartbeat();}
+    boolean portalNetwork;
     @Override void syncVisible(boolean initial)throws Exception{
         if(!activated){super.syncVisible(initial);return;}World target=s.world;if(target==null)return;
-        try{for(int id:OnlineWorld.visibleSectors(s.px,s.pz,s.side,82)){
+        try{for(int id:OnlineWorld.visibleSectors(s.px,s.pz,s.side,portalNetwork?420:82)){
             if(s.closed)return;OnlineSession.Region r=s.regions.get(id);if(r==null){r=new OnlineSession.Region(id);s.regions.put(id,r);OnlineRegionCache.Snapshot cache=s.regionCache==null?null:s.regionCache.load(id);if(cache!=null){r.versions.putAll(cache.versions);r.types.putAll(cache.types);r.renewable.putAll(cache.renewable);r.heads.putAll(cache.heads);r.tags.putAll(cache.tags);r.revision=cache.revision;r.complete=true;FirebaseRest.DIAGNOSTICS.cacheRestored(cache.types.size());}}
             long announced=head.region(id);if(r.revision>announced)throw new IOException("Weltstand zurückgesetzt. Bitte erneut beitreten.");World tile=r.generated?null:OnlineTerrain.region(s.seed,id,s.side,s.terrainVersion);if(tile!=null){s.streaming=true;for(String key:r.types.keySet()){String[] xyz=key.split("_");int x=Integer.parseInt(xyz[0]),y=Integer.parseInt(xyz[1]),z=Integer.parseInt(xyz[2]);tile.set(x,y,z,r.types.get(key));metadata(r,x,y,z,r.types.get(key),r.tags.getOrDefault(key,""));}}
             boolean changed=announced!=r.revision||!r.complete;List<OnlineChange> delta=r.complete?OnlineChange.reconcile(id,r.revision,announced,r.heads,r.versions,r.own,tail):null;
@@ -109,7 +110,14 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
     void metadata(OnlineSession.Region r,int x,int y,int z,int type,String tag)throws Exception{
         String key=x+"_"+y+"_"+z;if(tag.isEmpty())r.tags.remove(key);else r.tags.put(key,tag);
         World world=s.world;if(world==null)return;int gx=r.id%s.side*World.W+x,gz=r.id/s.side*World.D+z;
-        synchronized(world){world.mechanics.update(world,gx,y,gz,type,tag);}
+        synchronized(world){
+            boolean art=WorldArt.special(tag);
+            world.mechanics.update(world,gx,y,gz,type,art?"":tag);
+            world.art.update(world,gx,y,gz,type,tag);
+            if(!portalNetwork&&art&&world.art.marks.get(world.idx(gx,y,gz)).gate()){
+                portalNetwork=true;s.requestRealtimeSync();
+            }
+        }
     }
     void cell(OnlineSession.Region r,World tile,int x,int y,int z,int type,boolean water,String token,String tag)throws Exception{
         super.cell(r,tile,x,y,z,type,water,token);metadata(r,x,y,z,type,tag);
@@ -131,6 +139,43 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
     }
     long day(){return Math.floorDiv(System.currentTimeMillis()+db.serverOffset,TreeGrowth.DAY);}
     String designation(int type,int x,int y,int z){if(type!=6)return "user";World w=s.world;boolean single=w!=null&&w.get(x+1,y,z)!=6&&w.get(x-1,y,z)!=6&&w.get(x,y,z+1)!=6&&w.get(x,y,z-1)!=6&&w.get(x,y+1,z)!=6;return single&&(w.get(x,y-1,z)==1||w.get(x,y-1,z)==2)?"tree_0_"+day()+"_"+(System.currentTimeMillis()+db.serverOffset):"decor";}
+    // A portal is attached to the address stone. A single journal operation
+    // charges the water and publishes the mechanism without creating a source.
+    void mark(WorldArt.Mark m,boolean add){
+        if(!s.beginAction())return;
+        long started=s.actionStarted;
+        s.worker.execute(()->{
+            try{
+                int id=OnlineWorld.sectorAt(m.x,m.z,s.side),x=m.x%World.W,z=m.z%World.D;
+                OnlineSession.Region region=s.regions.get(id);
+                if(region==null||!region.generated)return;
+                String key=x+"_"+m.y+"_"+z;
+                String previous=region.tags.getOrDefault(key,"");
+                synchronized(s.world){
+                    WorldArt.Mark old=s.world.art.marks.get(s.world.idx(m.x,m.y,m.z));
+                    if(!m.valid(s.world)||region.types.getOrDefault(key,m.type)!=m.type||
+                       old!=null&&(old.gate()||old.owner!=m.owner)||!add&&old==null||
+                       !(previous.isEmpty()||previous.equals("user")||WorldArt.special(previous))){
+                        s.activity.game.message("Block belegt oder inzwischen verändert");return;
+                    }
+                }
+                Story next=OnlineInventory.copy(s.inventory);
+                if(m.gate()){
+                    String problem=OnlineInventory.place(next,10);
+                    if(!problem.isEmpty()){s.activity.game.message(problem);return;}
+                }
+                OnlineChange c=new OnlineChange(sequence+1,id,x,m.y,z,m.type,false,OnlineWorld.randomId(),
+                    OnlineChange.nonce(region.versions.getOrDefault(key,"")),f.uid,add?m.encode():"user");
+                commit(next,c,m.gate()?"Portal aktivieren":"Graffiti");
+                region.versions.put(key,c.token);region.types.put(key,c.type);region.renewable.put(key,false);
+                region.own.add(c);region.ownChanges++;metadata(region,x,m.y,z,c.type,c.nature);
+                sequence++;revision++;s.inventory=next;s.inventoryVersion=Long.toString(revision);
+                s.applyInventory(next,started);
+                if(m.gate())s.activity.game.art.sound();
+                s.activity.game.message(m.gate()?"Portal · "+World.NAMES[m.type]:add?"Graffiti · 24 Stunden":"Graffiti entfernt");
+            }catch(Exception e){s.mutationFailed(e);}finally{s.pending=false;}
+        });
+    }
     @Override void edit(int x,int y,int z,int type){
         if(!activated){super.edit(x,y,z,type);return;}World target=s.world;if(target==null||!target.contains(x,y,z)||y==0||type<0||type>=World.NAMES.length||!s.beginAction())return;int r=OnlineWorld.sectorAt(x,z,s.side),lx=x-r%s.side*World.W,lz=z-r/s.side*World.D,expected=target.get(x,y,z);long started=s.actionStarted;
         s.worker.execute(()->{try{OnlineSession.Region data=s.regions.get(r);if(data==null||!data.generated)return;String key=lx+"_"+y+"_"+lz;if(data.types.containsKey(key)&&data.types.get(key)!=expected||type!=0&&expected!=0){s.activity.game.message("Der Block wurde inzwischen geändert. Bitte erneut versuchen.");return;}

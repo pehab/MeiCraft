@@ -92,7 +92,7 @@ final class OnlineRealtime implements AutoCloseable {
             long revision=outgoing.get();if(revision>0){db.request("PUT",base+"/live/signals/"+s.firebase.uid,new JSONObject().put("rev",revision).put("t",timestamp()));outgoing.compareAndSet(revision,0);}
             long now=System.nanoTime();float px=s.px,py=s.py,pz=s.pz,a=s.angle;
             if(OnlinePose.send(now,lastSend,px,py,pz,a,x,y,z,yaw)){
-                int cell=OnlineWorld.sectorAt(px,pz,s.side);JSONObject position=new JSONObject().put("name",s.playerName).put("sector",cell).put("x",px-cell%s.side*World.W).put("y",py).put("z",pz-cell/s.side*World.D).put("yaw",a).put("t",timestamp());
+                int cell=OnlineWorld.sectorAt(px,pz,s.side);JSONObject position=new JSONObject().put("name",s.coloredName()).put("sector",cell).put("x",px-cell%s.side*World.W).put("y",py).put("z",pz-cell/s.side*World.D).put("yaw",a).put("t",timestamp());
                 position(position,!hadPosition||px!=x||py!=y||pz!=z);lastSend=now;x=px;y=py;z=pz;yaw=a;hadPosition=true;
             }
             synchronized(tree){consume();}
