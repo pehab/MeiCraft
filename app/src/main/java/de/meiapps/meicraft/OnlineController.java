@@ -28,11 +28,12 @@ final class OnlineController {
     }
     LinearLayout form(){LinearLayout form=new LinearLayout(activity);form.setOrientation(LinearLayout.VERTICAL);int pad=Math.round(20*activity.getResources().getDisplayMetrics().density);form.setPadding(pad,0,pad,0);return form;}
     EditText input(LinearLayout form,String hint,String value,int limit){EditText input=new EditText(activity);input.setSingleLine();input.setHint(hint);input.setText(value);input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(limit)});form.addView(input);return input;}
+    ScrollView scrollForm(LinearLayout form){ScrollView scroll=new ScrollView(activity);scroll.addView(form);return scroll;}
     String savedName(){return activity.getSharedPreferences("online-worlds",0).getString("player","");}
     void createForm(){
         LinearLayout form=form();EditText worldName=input(form,"Name der Online-Welt","Familienwelt",48),player=input(form,"Dein Spielername",savedName(),24);
         ArtTools.palette(activity,form,player);Spinner size=new Spinner(activity);size.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,new String[]{"192 × 192 Blöcke · zusammenhängend","288 × 288 Blöcke · zusammenhängend"}));form.addView(size);
-        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Neue Online-Bauwelt").setView(form).setPositiveButton("Erstellen",null).setNegativeButton("Abbrechen",null).create();dialog.show();
+        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Neue Online-Bauwelt").setView(scrollForm(form)).setPositiveButton("Erstellen",null).setNegativeButton("Abbrechen",null).create();dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{OnlineWorld.playerName(player.getText().toString());if(worldName.getText().toString().trim().isEmpty())throw new IllegalArgumentException("Bitte einen Weltnamen eingeben.");dialog.dismiss();connect(new OnlineWorld(OnlineWorld.randomId(),OnlineWorld.randomId()),player.getText().toString(),true,worldName.getText().toString(),size.getSelectedItemPosition()+2);}catch(IllegalArgumentException e){player.setError(e.getMessage());}});
     }
     void joinMenu(){
@@ -44,7 +45,7 @@ final class OnlineController {
     void scan(){activity.startActivityForResult(new Intent(activity,OnlineInviteActivity.class),OnlineInviteActivity.REQUEST);}
     void joinForm(OnlineWorld supplied){
         LinearLayout form=form();EditText player=input(form,"Dein Spielername",savedName(),24),invite=supplied==null?input(form,"Einladungstext","",128):null;
-        ArtTools.palette(activity,form,player);AlertDialog.Builder builder=new AlertDialog.Builder(activity).setTitle("Online-Welt betreten").setView(form).setPositiveButton("Verbinden",null).setNegativeButton("Abbrechen",null);
+        ArtTools.palette(activity,form,player);AlertDialog.Builder builder=new AlertDialog.Builder(activity).setTitle("Online-Welt betreten").setView(scrollForm(form)).setPositiveButton("Verbinden",null).setNegativeButton("Abbrechen",null);
         if(supplied!=null)builder.setNeutralButton("Aus Liste entfernen",(d,n)->forgetWorld(supplied.id));
         AlertDialog dialog=builder.create();dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{OnlineWorld parsed=supplied!=null?supplied:OnlineWorld.decode(invite.getText().toString().trim());String name=OnlineWorld.playerName(player.getText().toString());dialog.dismiss();connect(parsed,name,false,"",2);}catch(IllegalArgumentException e){if(invite!=null)invite.setError(e.getMessage());else player.setError(e.getMessage());}});

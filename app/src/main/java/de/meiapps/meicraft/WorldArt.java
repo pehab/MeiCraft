@@ -18,6 +18,12 @@ final class WorldArt {
         }
         boolean gate(){return face<0;}
         boolean alongX(){return face==-1;}
+        boolean onRing(int a,int b,int c){
+            int i=alongX()?a-x:c-z,j=y-b;
+            return (alongX()?c==z:a==x)&&j>=0&&j<=4&&Math.abs(i)<=2&&
+                (Math.abs(i)==2||j==0||j==4);
+        }
+        Mark bound(long stamp){return new Mark(x,y,z,type,face,time,stamp,name,color);}
         boolean valid(World w){
             if(w.get(x,y,z)!=type)return false;
             if(!gate())return true;
@@ -42,6 +48,7 @@ final class WorldArt {
     int checked=-1;
     boolean dirty=true,locked;
     long expiry=Long.MAX_VALUE;
+    // Marker versions 5 and 6 use the same bounded journal field as switches (1–4).
     static boolean special(String tag){return tag.startsWith("mech_Bg")||tag.startsWith("mech_Bf");}
     void update(World w,int x,int y,int z,int type,String tag)throws IOException{
         int k=w.idx(x,y,z);
@@ -66,13 +73,17 @@ final class WorldArt {
         }
         return null;
     }
+    boolean reserved(int x,int y,int z){
+        for(Mark gate:gates)if(gate.onRing(x,y,z))return true;
+        return false;
+    }
     void changed(World w,int x,int y,int z){
         if(marks.isEmpty())return;
         if(marks.remove(w.idx(x,y,z))!=null)dirty=true;
         if(marks.values().removeIf(m->m.gate()&&Math.abs(x-m.x)<=2&&Math.abs(z-m.z)<=2&&y<=m.y&&y>=m.y-4&&!m.valid(w)))dirty=true;
     }
     void refresh(World w,long now){
-        if(!dirty&&now<expiry&&(checked==w.revision||marks.isEmpty()))return;
+        if(!dirty&&now<expiry&&(checked==w.revision||marks.isEmpty()||!w.online))return;
         checked=w.revision;dirty=false;expiry=Long.MAX_VALUE;
         gates.clear();pairs.clear();
         Iterator<Mark> it=marks.values().iterator();

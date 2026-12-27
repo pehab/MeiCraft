@@ -84,6 +84,29 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
     }
     @Override void heartbeat()throws Exception{if(!activated)super.heartbeat();}
     boolean portalNetwork;
+    // The address stone holds the marker. Bind it to these particular frame
+    // blocks so repairing an older ring cannot steal an established connection.
+    long frameStamp(WorldArt.Mark gate){
+        long stamp=1;
+        for(int i=-2;i<=2;i++)for(int j=0;j<=4;j++){
+            if(i==0&&j==0||Math.abs(i)!=2&&j!=0&&j!=4)continue;
+            int x=gate.x+(gate.alongX()?i:0),z=gate.z+(gate.alongX()?0:i);
+            OnlineSession.Region region=s.regions.get(OnlineWorld.sectorAt(x,z,s.side));
+            if(region==null||!region.generated)return 0;
+            String key=(x%World.W)+"_"+(gate.y-j)+"_"+(z%World.D);
+            stamp=31*stamp+region.versions.getOrDefault(key,"").hashCode();
+        }
+        return stamp==0?1:stamp;
+    }
+    void checkFrames(World world){
+        synchronized(world){
+            if(world.art.marks.values().removeIf(m->{
+                if(!m.gate())return false;
+                long stamp=frameStamp(m);
+                return stamp!=0&&stamp!=m.owner;
+            }))world.art.dirty=true;
+        }
+    }
     @Override void syncVisible(boolean initial)throws Exception{
         if(!activated){super.syncVisible(initial);return;}World target=s.world;if(target==null)return;
         try{for(int id:OnlineWorld.visibleSectors(s.px,s.pz,s.side,portalNetwork?420:82)){
@@ -95,7 +118,7 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
             r.revision=head.region(id);r.ownChanges=0;r.own.clear();r.complete=true;r.heads.clear();r.heads.putAll(head.heads);
             if((changed||!cachePrimed)&&s.regionCache!=null)s.regionCache.offer(id,new OnlineRegionCache.Snapshot(r.revision,java.time.Instant.EPOCH.toString(),r.versions,r.types,r.renewable,r.heads,r.tags));
             if(tile!=null){r.generated=true;if(initial){OnlineInventory.install(target,tile,id,s.side);s.markReady(id);}else s.activity.game.gl.queueEvent(()->{if(!s.closed&&s.world==target){synchronized(target){OnlineInventory.install(target,tile,id,s.side);}for(int x=id%s.side*World.W;x<(id%s.side+1)*World.W;x+=16)for(int z=id/s.side*World.D;z<(id/s.side+1)*World.D;z+=16)s.activity.game.renderer.dirty(x,z);s.markReady(id);}});}
-        }cachePrimed=true;}finally{s.streaming=false;}
+        }if(portalNetwork)checkFrames(target);cachePrimed=true;}finally{s.streaming=false;}
     }
     void loadRegion(OnlineSession.Region region,World tile)throws Exception{
         for(int attempt=0;attempt<5;attempt++){
@@ -164,8 +187,11 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
                     String problem=OnlineInventory.place(next,10);
                     if(!problem.isEmpty()){s.activity.game.message(problem);return;}
                 }
+                long stamp=m.gate()?frameStamp(m):0;
+                if(m.gate()&&stamp==0){s.activity.game.message("Umgebung wird nachgeladen …");return;}
+                WorldArt.Mark published=m.gate()?m.bound(stamp):m;
                 OnlineChange c=new OnlineChange(sequence+1,id,x,m.y,z,m.type,false,OnlineWorld.randomId(),
-                    OnlineChange.nonce(region.versions.getOrDefault(key,"")),f.uid,add?m.encode():"user");
+                    OnlineChange.nonce(region.versions.getOrDefault(key,"")),f.uid,add?published.encode():"user");
                 commit(next,c,m.gate()?"Portal aktivieren":"Graffiti");
                 region.versions.put(key,c.token);region.types.put(key,c.type);region.renewable.put(key,false);
                 region.own.add(c);region.ownChanges++;metadata(region,x,m.y,z,c.type,c.nature);

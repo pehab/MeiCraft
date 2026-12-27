@@ -30,7 +30,7 @@ final class ArtTools {
                 int i=row*8+col;
                 Button b=buttons[i]=new Button(a);b.setPadding(0,0,0,0);b.setMinWidth(0);
                 b.setBackgroundColor(WorldArt.COLORS[i]);b.setTextColor(i==15?0xffffffff:0xff16232c);
-                b.setText(i==selected?"✓":"");b.setContentDescription("Farbe "+(i+1));
+                b.setText(i==selected?"✓":"");b.setContentDescription(a.getString(R.string.spray_color,i+1));
                 strip.addView(b,new LinearLayout.LayoutParams(0,(int)(34*a.getResources().getDisplayMetrics().density),1));
                 b.setOnClickListener(v->{for(Button other:buttons)other.setText("");b.setText("✓");
                     input.setTextColor(WorldArt.COLORS[i]);p.edit().putInt("ink",i).apply();});
@@ -42,7 +42,7 @@ final class ArtTools {
         LinearLayout form=new LinearLayout(a);form.setOrientation(LinearLayout.VERTICAL);
         EditText input=new EditText(a);input.setSingleLine();input.setHint("Dein Spielername");
         input.setText(prefs.getString("player",""));form.addView(input);palette(a,form,input);
-        TextView hint=new TextView(a);hint.setText("＋ sprüht deinen Namen für 24 Stunden.  − entfernt ihn.\nEin Baumaterial antippen beendet das Sprühen.");
+        TextView hint=new TextView(a);hint.setText(R.string.spray_instructions);
         form.addView(hint);
         ScrollView scroll=new ScrollView(a);scroll.addView(form);
         AlertDialog d=new AlertDialog.Builder(a).setTitle("Sprühdose · Name und Farbe").setView(scroll)
@@ -71,7 +71,7 @@ final class ArtTools {
         if(face<0||!w.solid(x,y,z)||y==0){view.message("Eine feste Blockseite anvisieren");return;}
         int key=w.idx(x,y,z);
         WorldArt.Mark old=w.art.marks.get(key);
-        if(w.mechanics.at(w,x,y,z)!=null||old!=null&&(old.gate()||old.owner!=owner)){view.message("Dieser Block ist schon belegt");return;}
+        if(w.online&&w.art.reserved(x,y,z)||w.mechanics.at(w,x,y,z)!=null||old!=null&&(old.gate()||old.owner!=owner)){view.message("Dieser Block ist schon belegt");return;}
         if(!add&&(old==null||old.face!=face)){view.message("Hier ist kein eigenes Graffiti");return;}
         WorldArt.Mark m=new WorldArt.Mark(x,y,z,w.get(x,y,z),face,now(),owner,name,color);
         if(w.online){submit(m,add);return;}

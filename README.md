@@ -2,7 +2,11 @@
 
 Eigenständiges Klötzchenspiel für Android ab 8.0, mit nativer 3D-Welt, eigener Grafik und lokal gespeicherten Welten. Offline ohne Anmeldung, Werbung oder Käufe. Optional gemeinsam online bauen: Firebase speichert dafür eine anonyme Geräte-ID, Weltänderungen und Mitspielerpositionen.
 
-**[APK herunterladen](https://github.com/pehab/MeiCraft/releases/latest)** · Version 1.0.6
+**[APK herunterladen](https://github.com/pehab/MeiCraft/releases/latest)** · Version 1.3.0
+
+## [1.3.0 · Portale und Graffiti](docs/RELEASE-1.3.0.md)
+
+Zwei Kohlerahmen mit gleichem Adressstein verbinden sich nach dem Einsetzen von Wasser. Die Sprühdose im Spielmenü hinterlässt deinen Namen in Wunschfarbe für 24 Stunden.
 
 [1.0.2 macht Glas besser sichtbar und ergänzt Glanz](docs/RELEASE-1.0.2.md). Die Texturkorrektur aus 1.0.1 bleibt enthalten; Weltdaten bleiben unverändert.
 
@@ -134,7 +138,7 @@ Die Release-Pipeline erzeugt Prüfsumme und Update-Manifest aus der geprüften A
 
 ## Bauen und prüfen
 
-JDK 17, Android SDK Platform 37.0 und Build Tools 36.0.0. Für den QR-Codec wird ZXing Core 3.5.4 verwendet; der direkte Build lädt die feste Version von Maven Central und prüft ihren SHA-256-Wert. Die App benötigt diese Verbindung nicht zum Teilen oder Spielen. [Fremdkomponenten](docs/THIRD-PARTY.md).
+JDK 17, Android SDK Platform 37.0 und Build Tools 36.0.0. Für den QR-Codec wird ZXing Core 3.6.0 verwendet; der direkte Build lädt die feste Version von Maven Central und prüft ihren SHA-256-Wert. Die App benötigt diese Verbindung nicht zum Teilen oder Spielen. [Fremdkomponenten](docs/THIRD-PARTY.md).
 
 ```sh
 export ANDROID_SDK_ROOT=/pfad/zum/android-sdk

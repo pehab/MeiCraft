@@ -88,6 +88,37 @@ public final class SmokeInstrumentation extends Instrumentation {
    onGl(game,()->{fixture.set(51,34,46,0);game.mechanics.nextPlateScan=0;game.mechanics.plateRetry.clear();game.mechanics.tick(fixture,.25f);});check(fixture.get(51,34,46)==7&&fixture.get(52,34,46)==0,"pressure door returns after its blocked path becomes free");
   }finally{runOnMainSync(()->{game.setLookOnly(oldMode);game.setPlayerHints(oldHints);activity.paused=true;});onGl(game,()->{activity.world=original;game.replace(original);game.mechanics.plateRetry.clear();});runOnMainSync(()->activity.paused=oldPaused);}
  }
+ void testArt(MainActivity activity,GameView game)throws Exception{
+  phase="graffiti and portal rendering";
+  World original=game.world,w=World.emptyOnlineTile(777);w.online=false;w.story=false;
+  boolean paused=activity.paused;String previous=game.art.name;
+  try{
+   runOnMainSync(()->activity.paused=true);
+   onGl(game,()->{
+    activity.world=w;game.replace(w);w.x=48.5f;w.z=46.5f;w.y=38.61f;w.yaw=0;w.pitch=0;
+    for(int center:new int[]{48,60}){
+     for(int i=-2;i<=2;i++)for(int j=0;j<=4;j++)
+      if(Math.abs(i)==2||j==0||j==4)w.set(center+i,40-j,40,i==0&&j==0?20:18);
+     check(game.art.water(w,center,37,40),"one water placement fills the opening");
+    }
+    w.set(60,36,39,3);w.set(45,38,40,9);game.art.name="Mia";
+    game.art.paint(w,new int[]{45,38,40,45,38,41},true);
+    w.art.refresh(w,System.currentTimeMillis());
+    check(w.art.pairs.size()==2&&w.art.marks.size()==3,"two connected portals and one tag");
+   });
+   onGlAfterFrame(game,()->{
+    checkGl("graffiti texture and water shader");
+    check(!game.renderer.art.textures.isEmpty(),"tag texture created");
+    w.z=40.7f;game.art.tick(w,null);
+    check(w.x==60.5f&&w.z==39.5f,"portal exit with safe floor");
+    game.art.paint(w,new int[]{45,38,40,45,38,41},false);
+    check(w.art.marks.size()==2&&w.get(45,38,40)==9,"eraser preserves block");
+   });
+  }finally{
+   onGl(game,()->{activity.world=original;game.replace(original);game.art.name=previous;game.art.flash=0;});
+   runOnMainSync(()->activity.paused=paused);
+  }
+ }
  void testStory(MainActivity activity,GameView game)throws Exception{
   runOnMainSync(()->{activity.getPreferences(0).edit().putBoolean("storyIntroduced",true).apply();activity.switchMode(1);});awaitSlot(activity,1);
   check(!game.world.flying&&game.world.progress.tool()==0,"new story starts walking without tools");check(game.world.get(30,30,30)!=11,"story does not reuse creative blocks");
@@ -777,7 +808,7 @@ public final class SmokeInstrumentation extends Instrumentation {
   check(java.util.Arrays.asList(context.getPackageManager().getPackageInfo(context.getPackageName(),android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions).contains("android.permission.INTERNET"),"update permission present");
   runOnMainSync(()->{synchronized(game.world){World w=game.world;w.yaw=.55f;w.pitch=-.38f;w.y=26;w.x=48.5f;w.z=48.5f;}activity.paused=false;});
   testStory(activity,game);onGlAfterFrame(game,()->checkGl("after testStory"));
-  testMechanicsEditor(activity,game);testPlayMode(activity,game);
+  testMechanicsEditor(activity,game);testPlayMode(activity,game);testArt(activity,game);
   testSurvival(activity,game);onGlAfterFrame(game,()->checkGl("after testSurvival"));
    testNature(activity,game);onGlAfterFrame(game,()->checkGl("after testNature"));
    testForge(activity,game);onGlAfterFrame(game,()->checkGl("after testForge"));
