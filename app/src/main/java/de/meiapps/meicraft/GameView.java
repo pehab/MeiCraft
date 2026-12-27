@@ -123,6 +123,16 @@ final class GameView {
             float cx=(getWidth()/2f-offsetX)/scale,cy=(getHeight()/2f-offsetY)/scale;p.setColor(0xddffffff);p.setStrokeWidth(2);c.drawLine(cx-10,cy,cx-3,cy,p);c.drawLine(cx+3,cy,cx+10,cy,p);c.drawLine(cx,cy-10,cx,cy-3,p);c.drawLine(cx,cy+3,cx,cy+10,p);
             if(w.boat.active){
                 joystick(c,joyX,joyY,knobX,knobY,"STEUERN");
+                int capacity=w.boat.capacity(w);
+                button(c,mineX,actionY,"−","LANGSAMER");
+                button(c,placeX,actionY,"+","SCHNELLER");
+                float engineX=(mineX+placeX)/2;
+                box(c,engineX-80,actionY-86,160,40,0xdd153d42);
+                center(c,capacity==0?"Lava sammeln":"Lava "+w.boat.power+" / "+capacity,engineX,actionY-68,14,0xffffdb76);
+                for(int level=1;level<=4;level++){
+                    int color=level<=w.boat.power?0xffff8126:level<=capacity?0xffcbc7a8:0xff415762;
+                    box(c,engineX-68+(level-1)*35,actionY-61,31,8,color);
+                }
                 box(c,designW/2-180,designH-76,360,48,0xe6153d42);
                 String state=w.boat.notice.isEmpty()?Math.round(Math.abs(w.boat.speed)*3.6f)+" km/h":w.boat.notice;
                 center(c,state+"   ·   ⚙ Aussteigen",designW/2,designH-46,17,0xffffdb76);
@@ -180,6 +190,10 @@ final class GameView {
                 if(x>=designW-180&&x<=designW-108&&y>=18&&y<67){if(!boatAction()&&!rail.use()&&!drives.use())mechanics.use();return true;}
                 if(world.tracks.ride.active()){if(x>designW-100&&y<78)activity.menu();return true;}
                 if(world.boat.active){
+                    if(at(x,y,mineX,actionY,33)||at(x,y,placeX,actionY,33)){
+                        synchronized(world){world.boat.shift(world,x<(mineX+placeX)/2?-1:1);}
+                        return true;
+                    }
                     if(x>designW-100&&y<78){clearInput();activity.menu();return true;}
                     if(x<240&&y>(designH==540?250:designH/2)&&moveId<0){moveId=id;updateMove(x,y);}
                     else if(lookId<0){lookId=id;lookX=x;lookY=y;}

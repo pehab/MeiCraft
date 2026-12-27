@@ -26,6 +26,21 @@ public final class BoatTests {
         check(!World.decode(w.encode()).boat.active,"transient trip");
         w.set((int)w.x,12,(int)w.z,0);boat.tick(w,.05f,1,0);
         check(!boat.active,"lost water");
+        for(int fuel=0;fuel<=5;fuel++){
+            World lake=river();lake.story=true;lake.progress.inventory[15]=fuel;
+            Boat ship=lake.boat;ship.launch(lake,24,12,60);ship.shift(lake,4);
+            for(int i=0;i<40;i++)ship.tick(lake,.05f,1,0);
+            check(ship.speed==5+3*Math.min(4,fuel),"power limit");
+            check(lake.progress.inventory[15]==fuel,"retains lava");
+            lake.set(24,13,22,3);
+            ship.tick(lake,6,1,0);
+            check(lake.z>=24.32f&&ship.speed==0,"avoid tunneling at full speed");
+            lake.progress.inventory[15]=0;ship.tick(lake,.05f,0,0);
+            check(ship.power==0,"inventory update");
+        }
+        World creative=river();creative.boat.launch(creative,24,12,60);
+        creative.boat.shift(creative,4);check(creative.boat.power==4,"creative");
+        creative.boat.shift(creative,-1);check(creative.boat.power==3,"shift down");
         System.out.println("Boat tests passed");
     }
 }

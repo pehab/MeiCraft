@@ -10,13 +10,16 @@ import java.util.concurrent.*;
 final class OnlineSession implements AutoCloseable {
     interface Listener { void loaded(World world,String name); void problem(String text,boolean fatal); }
     static final class Player {
-        boolean sailing;
+        boolean sailing;int engine;
         int color=0xffffffff;final String uid,name;final int sector;final float x,y,z,yaw;final boolean banned;final long serverTime,receivedAt;
         Player(String uid,JSONObject d)throws JSONException{serverTime=0;receivedAt=System.nanoTime();this.uid=uid;name=FirebaseRest.string(d,"name");sector=FirebaseRest.integer(d,"sector");x=(float)FirebaseRest.number(d,"x");y=(float)FirebaseRest.number(d,"y");z=(float)FirebaseRest.number(d,"z");yaw=(float)FirebaseRest.number(d,"yaw");banned=d.getJSONObject("banned").getBoolean("booleanValue");}
         Player(String uid,String name,int sector,float x,float y,float z,float yaw,long serverTime,long receivedAt){this.uid=uid;
             int ink=name.isEmpty()?-1:name.charAt(name.length()-1)-0xfe00;
             if(ink>=0&&ink<16){color=WorldArt.COLORS[ink];name=name.substring(0,name.length()-1);}
-            sailing=name.endsWith("\u2063");
+            // One optional invisible marker, also used by 1.7 for an unpowered boat.
+            int marker=name.isEmpty()?-1:name.charAt(name.length()-1);
+            sailing=marker==0x2063||marker>=0x2060&&marker<=0x2062||marker==0x2064;
+            if(sailing&&marker!=0x2063)engine=marker==0x2064?4:marker-0x205f;
             if(sailing)name=name.substring(0,name.length()-1);
             this.name=name;this.sector=sector;this.x=x;this.y=y;this.z=z;this.yaw=yaw;this.serverTime=serverTime;this.receivedAt=receivedAt;banned=false;}
     }
@@ -27,7 +30,10 @@ final class OnlineSession implements AutoCloseable {
     String coloredName(){
         String n=playerName;
         World current=world;
-        if(current!=null&&current.boat.active&&n.length()<24)n+="\u2063";
+        if(current!=null&&current.boat.active&&n.length()<24){
+            int power=current.boat.power;
+            n+=(char)(power==0?0x2063:power==4?0x2064:0x205f+power);
+        }
         int color=activity.getSharedPreferences("online-worlds",0).getInt("ink",0);
         return n.length()==24?n:n+(char)(0xfe00+color);
     }

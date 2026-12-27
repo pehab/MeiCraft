@@ -146,6 +146,14 @@ public final class SmokeInstrumentation extends Instrumentation {
     check(w.z<32&&w.boat.active,"sail with joystick");
    });
    onGlAfterFrame(game,()->checkGl("wooden hull"));
+   phase="lava drive";
+   onGl(game,()->{
+    w.boat.shift(w,4);game.tick(.05f);
+    check(w.boat.power==4&&w.boat.speed>5,"creative motor");
+    OnlineSession.Player peer=new OnlineSession.Player("peer","Mia\u2064\ufe02",0,17,21,30,0,0,0);
+    check(peer.sailing&&peer.engine==4&&peer.name.equals("Mia")&&peer.color==WorldArt.COLORS[2],"remote ship and name color");
+   });
+   onGlAfterFrame(game,()->checkGl("lava drive rendering"));
    onGl(game,()->{
     check(game.boatAction()&&!w.boat.active,"leave boat");
    });
