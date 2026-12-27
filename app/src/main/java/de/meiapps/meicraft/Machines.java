@@ -53,6 +53,16 @@ final class Machines {
         }
         boolean lift(){return axis==0;}
         int floor(int i){return buttons[i].y-buttons[0].y;}
+        // Stops are stored in construction order, which can differ from height order.
+        int adjacentStop(int direction){
+            int best=-1;
+            float distance=Float.POSITIVE_INFINITY;
+            for(int i=0;i<buttons.length;i++){
+                float gap=(floor(i)-pose)*direction;
+                if(gap>.001f&&gap<distance){best=i;distance=gap;}
+            }
+            return best;
+        }
         float position(long now){
             if(!running)return start;
             double seconds=Math.max(0,now-epoch)/1000d;

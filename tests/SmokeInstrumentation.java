@@ -107,6 +107,15 @@ public final class SmokeInstrumentation extends Instrumentation {
     controls.change(lift,1,2,true);
     for(int i=0;i<45;i++)game.tick(.05f);
     check(Math.abs(w.y-28.61f)<.1f,"player rides to upper stop under gravity");
+    w.yaw=(float)Math.PI/2;w.pitch=-.5f;
+    check(w.ray(6)!=null&&w.ray(6)[0]==46,"looking at upper call button");
+    check(game.hud.liftTouch(game.hud.mineX,game.hud.actionY-68),"use down inside cabin");
+    game.hud.liftTouch(game.hud.placeX,game.hud.actionY-68);
+    for(int i=0;i<45;i++)game.tick(.05f);
+    check(Math.abs(w.y-22.61f)<.1f,"return without aiming and ignore input during travel");
+    check(game.hud.liftTouch(game.hud.placeX,game.hud.actionY-68),"use up inside cabin");
+    for(int i=0;i<45;i++)game.tick(.05f);
+    check(Math.abs(w.y-28.61f)<.1f,"ride back up");
     controls.begin(Machines.Y);
     for(int[] hit:new int[][]{{48,27,42},{49,27,42},{50,27,42}}){
      w.set(hit[0],hit[1],hit[2],7);controls.capture(w,hit,true);
