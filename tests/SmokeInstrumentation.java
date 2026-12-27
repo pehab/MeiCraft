@@ -101,22 +101,30 @@ public final class SmokeInstrumentation extends Instrumentation {
       if(Math.abs(i)==2||j==0||j==4)w.set(center+i,40-j,40,i==0&&j==0?20:18);
      check(game.art.water(w,center,37,40),"one water placement fills the opening");
     }
+    for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)
+     if(Math.max(Math.abs(i),Math.abs(j))==2)w.set(48+i,35,45+j,i==2&&j==0?19:18);
+    check(game.art.water(w,49,35,45),"horizontal frame accepts water");
     w.set(45,38,40,9);game.art.name="Mia";
     game.art.paint(w,new int[]{45,38,40,45,38,41},true);
     w.art.refresh(w,System.currentTimeMillis());
-    check(w.art.pairs.size()==2&&w.art.marks.size()==3,"two connected portals and one tag");
+    check(w.art.pairs.size()==2&&w.art.marks.size()==4,"two connected portals, one horizontal frame and one tag");
    });
    onGlAfterFrame(game,()->{
     checkGl("graffiti texture and water shader");
     check(!game.renderer.art.textures.isEmpty(),"tag texture created");
     for(boolean flight:new boolean[]{false,true}){
-     w.flying=flight;w.x=48.5f;w.y=38.61f;w.z=40.7f;game.art.tick(w,null);
+     w.flying=flight;w.x=48.5f;w.y=38.61f;w.z=40.7f;game.art.cross(w,0,0,0);
      check(w.x==60.5f&&w.z==39.5f,"portal exit without ground");
      float height=w.y;game.tick(.05f);
      check(flight?w.y==height:w.y<height,"flying stays level and walking falls");
     }
+    w.set(48,40,40,19);check(game.art.water(w,48,37,40),"mixed pair activation");
+    w.x=48.5f;w.y=37.3f;w.z=45.5f;w.flying=false;game.velocityY=-17;
+    game.tick(.05f);
+    check(w.z==39.5f&&game.pushZ < -16,"fast fall launches through wall");
+    game.tick(.05f);check(w.z<39,"launch continues after arrival");
     game.art.paint(w,new int[]{45,38,40,45,38,41},false);
-    check(w.art.marks.size()==2&&w.get(45,38,40)==9,"eraser preserves block");
+    check(w.art.marks.size()==3&&w.get(45,38,40)==9,"eraser preserves block");
    });
   }finally{
    onGl(game,()->{activity.world=original;game.replace(original);game.art.name=previous;game.art.flash=0;});

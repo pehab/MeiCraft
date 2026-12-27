@@ -15,7 +15,8 @@ final class GameView {
     volatile float forward,strafe,vertical;
     volatile float turnX,turnY,miningProgress;volatile boolean mineHeld;
     final Object inputLock=new Object();
-    float velocityY;boolean grounded;
+    float velocityY,pushX,pushY,pushZ;boolean grounded;
+    void resetMotion(){velocityY=pushX=pushY=pushZ=0;grounded=false;}
     int moveId=-1,lookId=-1,verticalId=-1,mineId=-1;float lookX,lookY,knobX,knobY,mineTime;int[] miningTarget;volatile String status="";volatile long statusUntil;
     static final int[] COLORS={0,0xff79b94f,0xff986a45,0xff8c9397,0xffdfcd91,0xff9c7246,0xff47944d,0xffbd6954,0xffb9e1e8,0xffbf955f,0xff3c9dbd,0xffffdb76,0xffe8f4f7,0xffaa8b77,0xffbac4ca,0xffff6624,0xff634a42,0xff6c7077,0xff242832,0xff474c57,0xff69d8e8,0xfff4a54a,0xffb9b4f5,0xff626d83};
     GameView(MainActivity activity,World world){this.activity=activity;art=new ArtTools(this);mechanics=new MechanicsController(activity);root=new FrameLayout(activity);this.world=world;lookOnly=activity.getSharedPreferences("play-settings",0).getBoolean("lookOnly",false);showPlayerHints=activity.getSharedPreferences("play-settings",0).getBoolean("showPlayerHints",true);
@@ -26,7 +27,7 @@ final class GameView {
     void playMode(){activity.paused=true;clearInput();new android.app.AlertDialog.Builder(activity).setTitle("Spielmodus").setSingleChoiceItems(new String[]{"Bauen · Blöcke setzen und abbauen","Umschauen · nur bewegen, Mechaniken aktiv"},lookOnly?1:0,(d,n)->{setLookOnly(n==1);d.dismiss();}).setNegativeButton("Zurück",null).setOnDismissListener(d->activity.resumePlay()).show();}
     void setPlayerHints(boolean enabled){showPlayerHints=enabled;renderer.playerLabels=java.util.Collections.emptyList();activity.getSharedPreferences("play-settings",0).edit().putBoolean("showPlayerHints",enabled).apply();message(enabled?"Karte und Spielernamen sichtbar":"Versteckspiel · Karte und Spielernamen ausgeblendet");}
     void visibilitySettings(){activity.paused=true;clearInput();new android.app.AlertDialog.Builder(activity).setTitle("Anzeigehilfen").setSingleChoiceItems(new String[]{"Anzeigen · Weltkarte und Spielernamen","Ausblenden · Versteckspielen"},showPlayerHints?0:1,(d,n)->{setPlayerHints(n==0);d.dismiss();}).setNegativeButton("Zurück",null).setOnDismissListener(d->activity.resumePlay()).show();}
-    void replace(World next){art.spraying=false;mechanics.cancel();hud.bar.selected=-1;clearInput();world=next;velocityY=0;target=null;}
+    void replace(World next){art.spraying=false;mechanics.cancel();hud.bar.selected=-1;clearInput();world=next;resetMotion();target=null;}
     void clearInput(){synchronized(inputLock){forward=strafe=vertical=turnX=turnY=miningProgress=0;mineHeld=false;hud.barId=-1;moveId=lookId=verticalId=mineId=-1;knobX=knobY=0;}endMining();}
     void endMining(){mineHeld=false;miningProgress=0;gl.queueEvent(()->{mineTime=0;miningTarget=null;});}
     void message(String text){status=text==null||text.isEmpty()?"Aktion konnte nicht ausgeführt werden":text;statusUntil=System.currentTimeMillis()+1800;}
@@ -42,16 +43,27 @@ final class GameView {
 
         if(w.online&&online!=null&&(!online.canMove(w.x+dx*dt,w.z)||!online.canMove(w.x,w.z+dz*dt))&&statusUntil<System.currentTimeMillis())message("Umgebung wird nachgeladen …");
         int steps=Math.max(1,(int)Math.ceil(dt/.012f));float step=dt/steps;
+        boolean portals=art.ready(w,online);
         for(int i=0;i<steps;i++){
-            if((!w.online||online!=null&&online.canMove(w.x+dx*step,w.z))&&!w.collides(w.x+dx*step,w.y,w.z))w.x+=dx*step;
-            if((!w.online||online!=null&&online.canMove(w.x,w.z+dz*step))&&!w.collides(w.x,w.y,w.z+dz*step))w.z+=dz*step;
+            float vx=dx+pushX,vz=dz+pushZ;
+            if((!w.online||online.canMove(w.x+vx*step,w.z))&&!w.collides(w.x+vx*step,w.y,w.z))w.x+=vx*step;
+            else vx=pushX=0;
+            if((!w.online||online.canMove(w.x,w.z+vz*step))&&!w.collides(w.x,w.y,w.z+vz*step))w.z+=vz*step;
+            else vz=pushZ=0;
             boolean swimming=w.get((int)Math.floor(w.x),(int)Math.floor(w.y-1.55f),(int)Math.floor(w.z))==10;
-            if(w.flying){velocityY=vertical*5.5f;}else if(swimming){velocityY=vertical>0?7:Math.max(-1.8f,velocityY-3*step);}else{if(vertical>0&&grounded){velocityY=7;grounded=false;}velocityY=Math.max(-20,velocityY-20*step);}
-            float yy=w.y+velocityY*step;if(!w.collides(w.x,yy,w.z)){w.y=yy;grounded=false;}else{grounded=velocityY<0;velocityY=0;}
+            if(w.flying){velocityY=vertical*5.5f+pushY;}else if(swimming){velocityY=vertical>0?7:Math.max(-1.8f,velocityY-3*step);}else{if(vertical>0&&grounded){velocityY=7;grounded=false;}velocityY=Math.max(-20,velocityY-20*step);}
+            float yy=w.y+velocityY*step;if(!w.collides(w.x,yy,w.z)){w.y=yy;grounded=false;}else{grounded=velocityY<0;velocityY=pushY=0;}
+            if(portals&&art.cross(w,vx,velocityY,vz))break;
+            // Keep the launch in midair, brake quickly when landing or swimming.
+            float drag=Math.max(0,1-step*(grounded||swimming?9f:w.flying?3f:.65f));
+            pushX*=drag;pushZ*=drag;pushY*=drag;
+            if(Math.abs(pushX)<.01f)pushX=0;
+            if(Math.abs(pushY)<.01f)pushY=0;
+            if(Math.abs(pushZ)<.01f)pushZ=0;
         }
         if(!w.online)w.nature.tick(w,dt);
-        art.tick(w,online);if(online!=null&&w.online)online.position(w);
-        if(w.survival.tick(w,dt)){velocityY=0;clearInput();}
+        if(online!=null&&w.online)online.position(w);
+        if(w.survival.tick(w,dt)){resetMotion();clearInput();}
         mining(dt);mechanics.tick(w,dt);
         if(!w.forge.notice.isEmpty()){message(w.forge.notice);w.forge.notice="";}
         if(!w.survival.notice.isEmpty()){message(w.survival.notice);w.survival.notice="";}
