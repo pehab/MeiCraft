@@ -64,6 +64,7 @@ final class GameView {
             if(Math.abs(pushZ)<.01f)pushZ=0;
         }
         if(!w.online)w.nature.tick(w,dt);
+        w.wildlife.tick(w,art.now());
         if(online!=null&&w.online)online.position(w);
         if(w.survival.tick(w,dt)){if(w.tracks.ride.active())w.tracks.ride.stop("");resetMotion();clearInput();}
         mining(dt);mechanics.tick(w,dt);

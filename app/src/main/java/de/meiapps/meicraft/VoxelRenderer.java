@@ -309,6 +309,33 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         }
         actorPart(x,y,z,yaw,-.45f,1.57f,-.65f,.9f,.08f,.12f,11);
     }
+    void drawWildlife(){
+        for(Wildlife.Animal a:world.wildlife.nearby){
+            float x=a.px,y=a.py,z=a.pz,r=a.yaw;
+            if((x-world.x)*(x-world.x)+(z-world.z)*(z-world.z)>22*22||Math.abs(y-world.y)>18)continue;
+            boolean duck=a.kind==Wildlife.DUCK,hare=a.kind==Wildlife.HARE;
+            float scale=hare?.63f:duck?.72f:1;
+            int coat=hare?2:12;
+            float head=y+(duck?.20f:0)-a.graze*.36f*scale;
+            actorPart(x,y,z,r,-.32f*scale,.24f*scale,-.45f*scale,.64f*scale,.56f*scale,.9f*scale,coat);
+            actorPart(x,head,z,r,-.22f*scale,.45f*scale,-.72f*scale,.44f*scale,.45f*scale,.4f*scale,duck?1:hare?2:5);
+            actorPart(x,head,z,r,-.15f*scale,.47f*scale,-.84f*scale,.30f*scale,.12f*scale,.15f*scale,duck?11:hare?12:25);
+            actorPart(x,y,z,r,-.12f*scale,.42f*scale,.41f*scale,.24f*scale,.24f*scale,.2f*scale,12);
+            for(int side=-1;side<=1;side+=2){
+                actorPart(x,head,z,r,(side*.14f-.045f)*scale,.7f*scale,-.74f*scale,.09f*scale,.09f*scale,.04f*scale,33);
+                if(duck){
+                    actorPart(x,y,z,r,side*.23f-.035f,.25f,-.21f,.07f,.2f,.47f,9);
+                    continue;
+                }
+                actorPart(x,head,z,r,(side*(hare?.13f:.24f)-.055f)*scale,(hare?.86f:.76f)*scale,-.54f*scale,
+                    .11f*scale,(hare?.51f:.13f)*scale,.13f*scale,coat);
+                for(int end=-1;end<=1;end+=2){
+                    float swing=hare?0:side*end*a.stride*.1f;
+                    actorPart(x,y,z,r,(side*.2f-.07f)*scale,0,(end*.31f-.08f+swing)*scale,.14f*scale,.29f*scale,.16f*scale,5);
+                }
+            }
+        }
+    }
     void drawTracks(){
         Tracks tracks=world.tracks;
         tracks.link(world);
@@ -387,6 +414,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         drawMiningDebris();
         drawMachines();
         drawTracks();
+        drawWildlife();
         drawPlayers();
         if(creatures.size==0)return;
         if(creatures.size>creatureBuffer.capacity())creatureBuffer=ByteBuffer.allocateDirect(Math.max(creatures.size,creatureBuffer.capacity()*2)*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
