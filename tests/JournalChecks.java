@@ -81,9 +81,9 @@ final class JournalChecks {
             check(FirebaseRest.integer(backend.firestore.docs.get(a.base()).getJSONObject("fields"),"protocol")==6&&!backend.firestore.docs.get(a.base()).getJSONObject("fields").has("migration"),"v6 migration freezes old writers and clears its marker only after verification");
             // A replacement coal block has the same material but a new journal token.
             OnlineSession.Region regionForGate=a.regions.get(0);
-            String frameKey="46_44_48";
+            String frameKey="38_37_48";
             World stampWorld=World.onlineSpace(33,2);
-            WorldArt.Mark gate=new WorldArt.Mark(48,44,48,20,-1,1000,0,"",0);
+            WorldArt.Mark gate=new WorldArt.Mark(48,44,48,20,-1,1000,0,"",0,10,6,9);
             WorldArt.Mark bound=gate.bound(v(a).frameStamp(gate));
             stampWorld.art.update(stampWorld,48,44,48,20,bound.encode());
             v(a).checkFrames(stampWorld);

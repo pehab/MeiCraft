@@ -15,7 +15,7 @@ public final class WorldArtTests {
             w.set(x+i,y,40+j,i==ax&&j==az?20:rim?18:0);
         }
         WorldArt.Mark m=w.art.frame(w,x+1,y,39,time);
-        check(m!=null&&m.face==-3-edge&&m.cx()==x&&m.cz()==40&&m.onRing(x+ax,y,40+az));
+        check(m!=null&&m.face==-3-edge&&m.centerX()==x+.5f&&m.centerZ()==40.5f&&m.onRing(x+ax,y,40+az));
         check(!m.onRing(x,y,40));w.art.put(w,m);return m;
     }
     static void horizontal(long now)throws Exception{
@@ -47,9 +47,52 @@ public final class WorldArtTests {
         for(int x=9;x<=11;x++)for(int z=39;z<=41;z++)w.set(x,41,z,3);
         w.y=22;check(w.art.travel(w,0,-12,0)==-1&&w.y==22);
     }
+    static WorldArt.Mark rectangle(World w,int x,int face,int width,int height,int left,long now){
+        WorldArt.Mark shape=new WorldArt.Mark(x,30,40,20,face,now,0,"",0,width,height,left);
+        for(int i=-left-1;i<=width-left;i++)for(int j=0;j<=height+1;j++)
+            w.set(shape.atX(i,j),shape.atY(j),shape.atZ(i,j),i==0&&j==0?20:shape.rim(i,j)?18:0);
+        return w.art.frame(w,shape.atX(-left,height),shape.atY(height),shape.atZ(-left,height),now);
+    }
+    static void sizes(long now)throws Exception{
+        World w=World.emptyOnlineTile(777);
+        for(int face=-1;face>=-6;face--)for(int width=1;width<=10;width++)for(int height=1;height<=10;height++){
+            if(width*height<2)continue;
+            java.util.Arrays.fill(w.blocks,(byte)0);
+            int left=width-1;
+            WorldArt.Mark m=rectangle(w,40,face,width,height,left,now);
+            check(m!=null&&m.face==face&&m.width==width&&m.height==height&&m.left==left);
+            check(m.onRing(m.atX(-width,height+1),m.atY(height+1),m.atZ(-width,height+1)));
+            check(!m.onRing(m.atX(0,1),m.atY(1),m.atZ(0,1)));
+            String tag=m.bound(123).encode();
+            check(WorldArt.special(tag));
+            w.art.update(w,40,30,40,20,tag);
+            WorldArt.Mark restored=w.art.marks.get(w.idx(40,30,40));
+            check(restored.valid(w)&&restored.owner==123&&restored.encode().equals(tag));
+        }
+        w=World.emptyOnlineTile(123);w.online=false;
+        WorldArt.Mark small=rectangle(w,15,-1,2,1,0,now);
+        WorldArt.Mark big=rectangle(w,50,-3,10,10,4,now+1);
+        w.art.put(w,small);w.art.put(w,big);w.art.refresh(w,now);
+        check(w.art.pairs.get(small)==big);
+        World copy=World.decode(w.encode());check(copy.art.pairs.size()==2);
+        for(int x=46;x<=55;x++)for(int z=41;z<=50;z++)if(x!=46||z!=50)w.set(x,29,z,3);
+        w.x=16.5f;w.y=30.61f;w.z=41.29f;
+        check(!w.collides(w.x,w.y,w.z)&&w.art.travel(w,0,0,-5)==20);
+        check(w.x==46.5f&&w.z==50.5f&&w.art.exitY==-5);
+        check(w.art.travel(w)==0);
+        w.y=31.5f;check(w.art.travel(w,0,-13,0)==20&&w.art.exitZ==-13);
+        w.set(45,30,51,0);w.art.refresh(w,now);
+        check(w.art.gates.size()==1&&w.art.pairs.isEmpty());
+        for(int size:new int[]{1,11}){
+            w=World.emptyOnlineTile(99);
+            for(int i=0;i<size+2;i++)for(int j=0;j<3;j++)
+                if(i==0||j==0||i==size+1||j==2)w.set(20+i,30-j,40,i==1&&j==0?20:18);
+            check(w.art.frame(w,21,29,40,now)==null);
+        }
+    }
     public static void main(String[] args)throws Exception{
         World w=new World(22);long now=System.currentTimeMillis();
-        horizontal(now);
+        sizes(now);horizontal(now);
         WorldArt.Mark a=gate(w,10,true,now),b=gate(w,30,false,now+1),c=gate(w,50,true,now+2),d=gate(w,70,true,now+3);
         w.art.refresh(w,now);check(w.art.pairs.get(a)==b&&!w.art.pairs.containsKey(c)&&!w.art.pairs.containsKey(d));
         w.x=10.5f;w.z=40.7f;w.y=38.61f;

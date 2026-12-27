@@ -181,7 +181,13 @@ public final class SmokeInstrumentation extends Instrumentation {
     game.tick(.05f);check(w.z<39,"launch continues after arrival");
     game.art.paint(w,new int[]{45,38,40,45,38,41},false);
     check(w.art.marks.size()==3&&w.get(45,38,40)==9,"eraser preserves block");
+    for(int i=0;i<12;i++)for(int j=0;j<8;j++)
+     if(i==0||j==0||i==11||j==7)w.set(41+i,42-j,31,i==10&&j==0?20:18);
+    check(game.art.water(w,42,36,31),"wide portal with offset address");
+    w.art.refresh(w,System.currentTimeMillis());
+    check(w.art.pairs.size()==4,"pair wide portal with original size");
    });
+   onGlAfterFrame(game,()->checkGl("wide portal rendering"));
   }finally{
    onGl(game,()->{activity.world=original;game.replace(original);game.art.name=previous;game.art.flash=0;});
    runOnMainSync(()->activity.paused=paused);
