@@ -61,5 +61,31 @@ public final class MachineTests {
         for(int i=0;i<25;i++)ring[i]=block(w,35+i%5,22,35+i/5);
         apply(w,new Rig(new Block[]{block(w,27,22,35)},ring,2,3,0,0,0,true));
     }
-    public static void main(String[] args)throws Exception{elevator();motors();System.out.println("PASS: "+checks+" lift and motor checks");}
+    static void wheels()throws Exception{
+        for(int axis:new int[]{Machines.X,Machines.Z})for(int count:new int[]{4,-6,8}){
+            World w=empty();Block p=block(w,30,22,30),b=block(w,23,20,23);
+            Rig motor=new Rig(new Block[]{b},new Block[]{p,block(w,30,17,30)},axis,2,0,0,0,false);
+            apply(w,motor);
+            Rig wheel=motor.retrofit(count,0);
+            w.machines.validateReplacement(w,w.machines.button(b.x,b.y,b.z),wheel);
+            apply(w,wheel.command(0,0,2,true));
+            Gondolas g=w.machines.rigs.get(w.idx(b.x,b.y,b.z)).cabins;
+            w.x=g.x[0];w.y=g.y[0]+1.61f;w.z=g.z[0];
+            float x=w.x,y=w.y,z=w.z;
+            w.machines.step(w,3900);check(w.y==y,"boarding stop");
+            int end=24000+4000*Math.abs(count);
+            for(int t=4000;t<=end;t+=50){
+                w.machines.step(w,t);
+                if(w.machines.riding(w)==null||w.collides(w.x,w.y,w.z))throw new AssertionError("rider at "+t);
+            }
+            check(Math.abs(w.x-x)+Math.abs(w.y-y)+Math.abs(w.z-z)<.002,"full revolution");
+            World copy=World.decode(w.encode());check(copy.machines.riding(copy).layout==count,"cabin save");
+            Rig running=wheel.command(0,0,2,true);
+            Rig reverse=running.command(5200,0,-2,true);
+            check(Math.abs(reverse.position(5200)-running.position(5200))<.001,"smooth reversal");
+            check(Math.abs(reverse.position(5250))<Math.abs(reverse.position(5200)),"reverse direction");
+            check(motor.encode().equals(wheel.retrofit(0,0).encode()),"old motor format retained");
+        }
+    }
+    public static void main(String[] args)throws Exception{elevator();motors();wheels();System.out.println("PASS: "+checks+" lift and motor checks");}
 }

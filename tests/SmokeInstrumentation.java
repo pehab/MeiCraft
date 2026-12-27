@@ -116,6 +116,18 @@ public final class SmokeInstrumentation extends Instrumentation {
     check(motor!=null&&!motor.lift(),"configure motor");controls.change(motor,0,2,true);
     for(int i=0;i<20;i++)game.tick(.05f);
     check(w.machines.button(44,27,42).pose>.5f,"motor turns on the game clock");
+    controls.begin(Machines.Z);
+    for(int[] hit:new int[][]{{40,27,32},{40,24,32}}){
+     w.set(hit[0],hit[1],hit[2],7);controls.capture(w,hit,true);
+    }
+    controls.choosingSwitch=true;w.set(35,27,32,14);controls.capture(w,new int[]{35,27,32},true);
+    controls.finish();controls.retrofit(w.machines.button(35,27,32),4);
+    Machines.Rig wheel=w.machines.button(35,27,32);
+    check(wheel.cabins!=null,"retrofit upright wheel");
+    w.x=wheel.cabins.x[0];w.y=wheel.cabins.y[0]+1.61f;w.z=wheel.cabins.z[0];game.resetMotion();
+    controls.change(wheel,0,2,true);
+    for(int i=0;i<140;i++)game.tick(.05f);
+    check(w.y>24&&w.machines.riding(w)!=null,"ride a level cabin with gravity active");
    });
    onGlAfterFrame(game,()->checkGl("lift and motor rendering"));
   }finally{

@@ -252,9 +252,55 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             float phase=(time*.55f+c.x*.17f+c.z*.31f)%1f;if(c.type==15){particle(bx+.10f,by+.18f+phase*.8f,bz+.1f,.10f+phase*.08f,.10f,.10f+phase*.08f,3);if(phase<.3f)particle(bx+.16f,by+.12f,bz+.14f,.04f,.04f,.04f,24);}else if(c.type==20)particle(bx+.13f,by+.34f+(float)Math.sin(time*2+c.x)*.08f,bz+.08f,.045f,.045f,.045f,35);
         }
     }
+    // Orthonormal basis along a segment, with the same atlas and depth test as blocks.
+    void beam(float ax,float ay,float az,float bx,float by,float bz,float width,int tile){
+        float x=bx-ax,y=by-ay,z=bz-az,len=(float)Math.sqrt(x*x+y*y+z*z);
+        if(len<.0001f)return;
+        float h=(float)Math.hypot(x,z),ux=h<.0001f?width:z/h*width,uz=h<.0001f?0:-x/h*width;
+        float vx=y*uz/len,vy=(z*ux-x*uz)/len,vz=-y*ux/len;
+        for(int face=0;face<6;face++)for(int corner:ORDER){
+            float[] f=F[face];int k=corner*3;float t=f[k],u=f[k+1]-.5f,v=f[k+2]-.5f;
+            creatures.add(ax+x*t+ux*u+vx*v,ay+y*t+vy*v,az+z*t+uz*u+vz*v,
+                (tile*32+(corner<2?.5f:31.5f))/2048f,(corner==0||corner==3?31.5f:.5f)/32,
+                tile==11?1.2f:SHADE[face]);
+        }
+    }
+    void wheel(Machines.Rig r){
+        Gondolas g=r.cabins;
+        float cx=r.px[0],cy=r.py[0],cz=r.pz[0];
+        if(Math.abs(cx-world.x)>55||Math.abs(cz-world.z)>55)return;
+        int segments=g.count*6;
+        float lastX=0,lastY=0,lastZ=0;
+        for(int i=0;i<=segments;i++){
+            double t=r.pose+i*Machines.TAU/(double)segments;
+            float offset=g.radius*(float)Math.sin(t);
+            float x=cx+(g.alongX?0:offset),y=cy-g.radius*(float)Math.cos(t),z=cz-(g.alongX?offset:0);
+            if(i>0)beam(lastX,lastY,lastZ,x,y,z,.14f,17);
+            if(i%6==0&&i<segments){
+                beam(cx,cy,cz,x,y,z,.09f,17);
+                beam(x,y,z,g.x[i/6],y,g.z[i/6],.14f,11);
+            }
+            lastX=x;lastY=y;lastZ=z;
+        }
+        for(int i=0;i<g.count;i++){
+            float x=g.x[i],y=g.y[i],z=g.z[i],h=Gondolas.HALF;
+            int color=27+i%5;
+            cube(x-h,y-.16f,z-h,h*2,.16f,h*2,9);
+            cube(x-h,y+Gondolas.HEIGHT,z-h,h*2,.16f,h*2,color);
+            cube(x-.07f,y+2.2f,z-.07f,.14f,.34f,.14f,17);
+            for(int j=-1;j<=1;j+=2){
+                for(int k=-1;k<=1;k+=2)cube(x+j*.85f-.05f,y,z+k*.85f-.05f,.1f,2.1f,.1f,17);
+                if(g.alongX)cube(x-h,y,z+j*.86f-.06f,2*h,.78f,.12f,color);
+                else cube(x+j*.86f-.06f,y,z-h,.12f,.78f,2*h,color);
+            }
+            if(g.alongX)cube(x-.86f*g.side-.06f,y,z-h,.12f,.78f,2*h,color);
+            else cube(x-h,y,z-.86f*g.side-.06f,2*h,.78f,.12f,color);
+        }
+    }
     void drawMachines(){
         for(Machines.Rig r:world.machines.rigs.values()){
             if(!r.active)continue;
+            if(r.cabins!=null)wheel(r);
             for(int i=0;i<r.parts.length;i++){
                 float x=r.px[i],y=r.py[i],z=r.pz[i];
                 if(Math.abs(x-world.x)>55||Math.abs(z-world.z)>55)continue;

@@ -178,7 +178,7 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
             synchronized(s.world){
                 if(s.world.get(b.x,b.y,b.z)!=b.type||region.types.getOrDefault(key,b.type)!=b.type)
                     throw new IllegalArgumentException("Schalter verändert");
-                if(old==null)s.world.machines.validate(s.world,next);
+                if(old==null)s.world.machines.validate(s.world,next);else s.world.machines.validateReplacement(s.world,old,next);
             }
             OnlineChange c=new OnlineChange(sequence+1,id,x,b.y,z,b.type,false,OnlineWorld.randomId(),
                 OnlineChange.nonce(region.versions.getOrDefault(key,"")),f.uid,next==null?"user":next.encode());
