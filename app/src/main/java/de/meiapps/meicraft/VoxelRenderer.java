@@ -297,6 +297,47 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             else cube(x-h,y,z-.86f*g.side-.06f,2*h,.78f,.12f,color);
         }
     }
+    void cart(float x,float y,float z,float yaw){
+        actorPart(x,y,z,yaw,-.45f,.13f,-.53f,.9f,.15f,1.06f,34);
+        actorPart(x,y,z,yaw,-.45f,.28f,.38f,.9f,.87f,.13f,7);
+        for(int side=-1;side<=1;side+=2){
+            actorPart(x,y,z,yaw,side*.4f-.05f,.28f,-.52f,.1f,.53f,.96f,7);
+            actorPart(x,y,z,yaw,side*.4f-.04f,.81f,-.51f,.08f,.06f,.94f,11);
+            for(int end=-1;end<=1;end+=2)
+                actorPart(x,y,z,yaw,side*.27f-.07f,.02f,end*.32f-.12f,.14f,.22f,.24f,33);
+            actorPart(x,y,z,yaw,side*.4f-.04f,.7f,-.61f,.08f,.91f,.1f,17);
+        }
+        actorPart(x,y,z,yaw,-.45f,1.57f,-.65f,.9f,.08f,.12f,11);
+    }
+    void drawTracks(){
+        Tracks tracks=world.tracks;
+        tracks.link(world);
+        for(Tracks.Node n:tracks.nodes.values()){
+            float x=n.x-world.x,y=n.y-world.y,z=n.z-world.z,d=x*x+y*y+z*z;
+            if(d>1024)continue;
+            int accent=Tracks.TILES[n.kind];
+            if(d>400){
+                beam(n.x(0),n.y(0),n.z(0),n.x(1),n.y(1),n.z(1),.18f,accent);
+                continue;
+            }
+            int parts=n.ax==-n.bx&&n.az==-n.bz?1:4;
+            for(int i=0;i<parts;i++){
+                float a=(float)i/parts,b=(float)(i+1)/parts;
+                float r=.27f/(float)Math.hypot(n.dx(a),n.dz(a)),s=.27f/(float)Math.hypot(n.dx(b),n.dz(b));
+                for(int side=-1;side<=1;side+=2)
+                    beam(n.x(a)+side*r*n.dz(a),n.y(a),n.z(a)-side*r*n.dx(a),
+                         n.x(b)+side*s*n.dz(b),n.y(b),n.z(b)-side*s*n.dx(b),.085f,17);
+                if(n.kind!=Tracks.RAIL)
+                    beam(n.x(a),n.y(a),n.z(a),n.x(b),n.y(b),n.z(b),.135f,accent);
+            }
+            for(float t=.25f;t<1;t+=.5f){
+                float scale=.43f/(float)Math.hypot(n.dx(t),n.dz(t)),u=n.dz(t)*scale,v=-n.dx(t)*scale;
+                beam(n.x(t)-u,n.y(t)-.075f,n.z(t)-v,n.x(t)+u,n.y(t)-.075f,n.z(t)+v,.12f,5);
+            }
+            if(n.kind==Tracks.STATION&&tracks.ride.node!=n)cart(n.x(.5f),n.y(.5f),n.z(.5f),n.yaw(.5f,-1));
+        }
+        if(tracks.ride.active())cart(world.x,world.y-Tracks.EYE,world.z,world.yaw);
+    }
     void drawMachines(){
         for(Machines.Rig r:world.machines.rigs.values()){
             if(!r.active)continue;
@@ -345,6 +386,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         drawMaterialEffects();
         drawMiningDebris();
         drawMachines();
+        drawTracks();
         drawPlayers();
         if(creatures.size==0)return;
         if(creatures.size>creatureBuffer.capacity())creatureBuffer=ByteBuffer.allocateDirect(Math.max(creatures.size,creatureBuffer.capacity()*2)*4).order(ByteOrder.nativeOrder()).asFloatBuffer();

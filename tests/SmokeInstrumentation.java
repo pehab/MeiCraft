@@ -139,6 +139,22 @@ public final class SmokeInstrumentation extends Instrumentation {
     check(w.y>24&&w.machines.riding(w)!=null,"ride a level cabin with gravity active");
    });
    onGlAfterFrame(game,()->checkGl("lift and motor rendering"));
+   phase="roller coaster";
+   onGl(game,()->{
+    for(int x=20;x<=32;x++){
+     w.set(x,18,20,3);
+     game.rail.tool=x==20||x==32?Tracks.STATION:x<24?Tracks.POWER:x>28?Tracks.BRAKE:Tracks.RAIL;
+     game.rail.edit(w,new int[]{x,18,20},true);
+    }
+    game.rail.start(w,w.tracks.get(w,20,18,20),-1);
+    game.tick(.05f);
+    check(w.tracks.ride.active()&&w.x>20.5f,"board and depart");
+   });
+   onGlAfterFrame(game,()->checkGl("rails and cart"));
+   onGl(game,()->{
+    for(int i=0;i<100&&w.tracks.ride.active();i++)game.tick(.05f);
+    check(!w.tracks.ride.active()&&Math.abs(w.x-32.5f)<.01f,"stop at destination");
+   });
   }finally{
    onGl(game,()->{activity.world=original;game.replace(original);game.lookOnly=look;});
    runOnMainSync(()->activity.paused=paused);
