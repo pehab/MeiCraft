@@ -70,8 +70,8 @@ final class ArtRenderer {
             int rgb=GameView.COLORS[m.type];
             glUniform3f(tint,Color.red(rgb)/255f,Color.green(rgb)/255f,Color.blue(rgb)/255f);
             glUniform1f(mode,w.art.pairs.containsKey(m)?2:1);
-            if(m.flat())quad(m.cx()+.5f,m.y+.5f,m.cz()+.5f,1,0,1,1.5f,1.5f);
-            else quad(m.x+.5f,m.y-1.5f,m.z+.5f,m.alongX()?1:0,m.alongX()?0:1,0,1.5f,1.5f);
+            if(m.flat())quad(m.centerX(),m.y+.5f,m.centerZ(),1,0,1,m.spanX()*.5f,m.spanZ()*.5f);
+            else quad(m.centerX(),m.y-m.height*.5f,m.centerZ(),m.alongX()?1:0,m.alongX()?0:1,0,m.width*.5f,m.height*.5f);
         }
         glEnable(GL_CULL_FACE);glDepthMask(true);glDisable(GL_BLEND);
     }

@@ -88,8 +88,8 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
     // blocks so repairing an older ring cannot steal an established connection.
     long frameStamp(WorldArt.Mark gate){
         long stamp=1;
-        for(int i=-2;i<=2;i++)for(int j=0;j<=4;j++){
-            if(i==0&&j==0||Math.abs(i)!=2&&j!=0&&j!=4)continue;
+        for(int i=-gate.left-1;i<=gate.right();i++)for(int j=0;j<=gate.height+1;j++){
+            if(i==0&&j==0||!gate.rim(i,j))continue;
             int x=gate.atX(i,j),z=gate.atZ(i,j);
             OnlineSession.Region region=s.regions.get(OnlineWorld.sectorAt(x,z,s.side));
             if(region==null||!region.generated)return 0;
