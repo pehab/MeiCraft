@@ -8,7 +8,16 @@ import java.util.concurrent.*;
 
 /** One serial network worker; all world changes are applied on the rendering thread. */
 final class OnlineSession implements AutoCloseable {
-    interface Listener { void loaded(World world,String name); void problem(String text,boolean fatal); }
+    interface Listener {
+        void loaded(World world,String name);
+        void problem(String text,boolean fatal);
+        default void progress(String phase,int done,int total){}
+    }
+    void report(String phase,int done,int total){
+        if(!closed&&loading)activity.runOnUiThread(()->{
+            if(!closed)listener.progress(phase,done,total);
+        });
+    }
     static final class Player {
         int color=0xffffffff;final String uid,name;final int sector;final float x,y,z,yaw;final boolean banned;final long serverTime,receivedAt;
         Player(String uid,JSONObject d)throws JSONException{serverTime=0;receivedAt=System.nanoTime();this.uid=uid;name=FirebaseRest.string(d,"name");sector=FirebaseRest.integer(d,"sector");x=(float)FirebaseRest.number(d,"x");y=(float)FirebaseRest.number(d,"y");z=(float)FirebaseRest.number(d,"z");yaw=(float)FirebaseRest.number(d,"yaw");banned=d.getJSONObject("banned").getBoolean("booleanValue");}
@@ -67,7 +76,7 @@ final class OnlineSession implements AutoCloseable {
     }
     void start(boolean create,String worldName,int size){
         worker.execute(()->{try{
-            firebase.authenticate();modern=firebase.realtimeEligible?new OnlineV6(this):new OnlineV5(this);modern.start(create,worldName,size);
+            firebase.authenticate();report("Spielstand wird synchronisiert …",0,0);modern=firebase.realtimeEligible?new OnlineV6(this):new OnlineV5(this);modern.start(create,worldName,size);
             if(closed)return;healthy=true;loading=false;
             activity.runOnUiThread(()->{if(!closed)listener.loaded(world,name);});
             if(firebase.realtimeEligible){realtime=new OnlineRealtime(this);realtime.start();}scheduleNextPoll();

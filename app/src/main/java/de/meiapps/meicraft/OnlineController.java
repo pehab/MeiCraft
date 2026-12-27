@@ -60,13 +60,41 @@ final class OnlineController {
         activity.busy=true;activity.paused=true;
         try{
             FirebaseRest firebase=new FirebaseRest(activity);
+            LinearLayout panel=new LinearLayout(activity);
+            panel.setOrientation(LinearLayout.VERTICAL);
+            int pad=Math.round(24*activity.getResources().getDisplayMetrics().density);
+            panel.setPadding(pad,pad/2,pad,pad/2);
+            TextView detail=new TextView(activity);
+            detail.setText("Gerät wird angemeldet …");
+            ProgressBar bar=new ProgressBar(activity,null,android.R.attr.progressBarStyleHorizontal);
+            bar.setIndeterminate(true);
+            panel.addView(detail);
+            panel.addView(bar,new LinearLayout.LayoutParams(-1,-2));
             OnlineSession next=new OnlineSession(activity,firebase,invitation,player,new OnlineSession.Listener(){
+                public void progress(String phase,int done,int total){
+                    detail.setText(total>0&&done<total?phase+" · Bereich "+(done+1)+" von "+total:phase);
+                    bar.setIndeterminate(total==0);
+                    if(total>0){bar.setMax(total);bar.setProgress(done);}
+                }
                 public void loaded(World world,String worldName){
                     OnlineSession current=session;if(current==null||current.closed)return;
-                    activity.game.gl.queueEvent(()->{if(session!=current||current.closed)return;activity.game.replace(world);activity.runOnUiThread(()->{
+                    progress("Welt wird gezeichnet …",0,0);
+                    activity.game.gl.queueEvent(()->{
                         if(session!=current||current.closed)return;
-                        activity.world=world;activity.file=null;activity.active=null;activity.busy=false;activity.hideHome();activity.paused=false;dismissProgress();activity.toast(worldName+" · "+(current.side*World.W)+" × "+(current.side*World.D)+" Blöcke");
-                    });});activity.game.gl.requestRender();
+                        synchronized(world){
+                            activity.game.replace(world);
+                            activity.game.drives.step(world,0);
+                            world.tracks.link(world);
+                            world.art.refresh(world,activity.game.art.now());
+                        }
+                        activity.game.renderer.afterFirstFrame=()->{
+                            if(session!=current||current.closed)return;
+                            activity.world=world;activity.file=null;activity.active=null;
+                            activity.busy=false;activity.hideHome();activity.paused=false;
+                            dismissProgress();activity.toast(worldName+" · "+(current.side*World.W)+" × "+(current.side*World.D)+" Blöcke");
+                        };
+                        activity.game.gl.requestRender();
+                    });
                 }
                 public void problem(String message,boolean fatal){
                     if(fatal&&session!=null&&session.deletionOnly&&session.owner()){
@@ -78,7 +106,7 @@ final class OnlineController {
                     else activity.game.message(message);
                 }
             });session=next;
-            progress=new AlertDialog.Builder(activity).setTitle("Online-Welt wird geladen").setMessage("Gerät anmelden und Welt synchronisieren …").setCancelable(false).setNegativeButton("Abbrechen",(d,n)->leave()).show();
+            progress=new AlertDialog.Builder(activity).setTitle("Online-Welt wird geladen").setView(panel).setCancelable(false).setNegativeButton("Abbrechen",(d,n)->leave()).show();
             next.start(create,name,side);
         }catch(Exception e){leave();activity.toast("Firebase-Konfiguration konnte nicht geladen werden.");}
     }

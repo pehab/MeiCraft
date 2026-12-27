@@ -114,8 +114,37 @@ final class JournalChecks {
             check(backend.firestore.commits.size()>fsCommits&&backend.firestore.writes<40,"Many builds are coalesced into a small number of checkpoint writes");
         }finally{finish(a);finish(b);}
         OnlineSession warm=session(activity,backend,invite,"parent");try{v(warm).start(false,"",2);ready(warm);check(warm.world.get(45,44,10)==2&&warm.inventory.inventory[2]==78,"Restart restores durable peer builds and the private inventory after a host change");}finally{finish(warm);}
-        mechanics(activity,game);deleteRecovery(activity,backend,invite);largeUpload(activity);resumeMigration(activity,game);nature(activity,game);materials(activity,game);resources(activity,game);
+        portalJoin(activity);mechanics(activity,game);deleteRecovery(activity,backend,invite);largeUpload(activity);resumeMigration(activity,game);nature(activity,game);materials(activity,game);resources(activity,game);
         System.out.println("JOURNAL CHECKS: migration, zero-write builds, lost replies, ring gaps, coherent checkpoints, host takeover and warm restart verified");
+    }
+    void portalJoin(MainActivity activity)throws Exception{
+        Backend backend=new Backend();
+        OnlineWorld invite=new OnlineWorld(OnlineWorld.randomId(),OnlineWorld.randomId());
+        OnlineSession host=session(activity,backend,invite,"parent"),guest=session(activity,backend,invite,"child");
+        try{
+            OnlineV6 engine=v(host);
+            engine.start(true,"Portalwelt",3);
+            check(!host.readyRegions.contains(8),"ordinary spawn loads only its surroundings");
+            for(int id:new int[]{0,8}){
+                long stamp=1;
+                // Same ring order as frameStamp. Include explicit air so terrain cannot obstruct the opening.
+                for(int i=-1;i<=1;i++)for(int j=0;j<=3;j++){
+                    if(i==0&&j==0)continue;
+                    boolean rim=i!=0||j==3;
+                    String token=OnlineWorld.randomId();
+                    if(rim)stamp=31*stamp+token.hashCode();
+                    engine.commit(host.inventory,new OnlineChange(engine.sequence+1,id,40+i,46-j,40,rim?18:0,false,token,"","parent","user"));
+                    engine.readSync();
+                }
+                WorldArt.Mark gate=new WorldArt.Mark(40,46,40,20,-1,1000+id,stamp==0?1:stamp,"",0,1,2,0);
+                engine.commit(host.inventory,new OnlineChange(engine.sequence+1,id,40,46,40,20,false,OnlineWorld.randomId(),"","parent",gate.encode()));
+                engine.readSync();
+            }
+            v(guest).start(false,"",3);
+            check(guest.readyRegions.size()==9&&!guest.streaming,"remote sectors installed before join returns");
+            guest.world.art.refresh(guest.world,System.currentTimeMillis());
+            check(guest.world.art.pairs.size()==2,"distant portal pair ready without walking or polling");
+        }finally{finish(guest);finish(host);}
     }
     void mechanics(MainActivity activity,GameView game)throws Exception{
         Backend backend=new Backend();OnlineWorld invite=new OnlineWorld(OnlineWorld.randomId(),OnlineWorld.randomId());OnlineSession a=session(activity,backend,invite,"parent"),b=session(activity,backend,invite,"child");

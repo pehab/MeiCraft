@@ -42,8 +42,13 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
         JSONObject control=remote(storage()+"/control");if(!control.getString("phase").equals("ready"))throw new IOException("Migration noch nicht abgeschlossen.");epoch=control.getString("epoch");
         activated=true;readSync();
         if(s.world!=null)cachePrimed=false;if(s.regionCache!=null)s.regionCache.close();s.regionCache=new OnlineRegionCache(new File(s.activity.getCacheDir(),"online-regions-v6-"+epoch+"-t"+s.terrainVersion),s.invitation.id,s.seed,s.side);
-        boolean fresh=s.world==null;if(fresh){s.world=World.onlineSpace(s.seed,s.side,s.terrainVersion);World origin=OnlineTerrain.region(s.seed,0,s.side,s.terrainVersion);s.world.x=origin.x;s.world.y=origin.y;s.world.z=origin.z;s.px=origin.x;s.py=origin.y;s.pz=origin.z;}
-        OnlineInventory.apply(s.world.progress,s.inventory);syncVisible(fresh);s.remember();
+        if(s.world==null){s.world=World.onlineSpace(s.seed,s.side,s.terrainVersion);World origin=OnlineTerrain.region(s.seed,0,s.side,s.terrainVersion);s.world.x=origin.x;s.world.y=origin.y;s.world.z=origin.z;s.px=origin.x;s.py=origin.y;s.pz=origin.z;}
+        OnlineInventory.apply(s.world.progress,s.inventory);
+        syncVisible(true);
+        if(s.closed)return;
+        if(portalNetwork&&s.readyRegions.size()!=s.side*s.side)
+            throw new IOException("Portalziele konnten nicht vollständig geladen werden.");
+        s.remember();
         nature=new OnlineNature(this);resources=new OnlineResources(this);if(services){resources.start();nature.join();}checkpoints=new OnlineCheckpoint(this);if(services){checkpoints.start();journalReader.execute(this::listen);}
     }
     void listen(){java.util.concurrent.atomic.AtomicInteger failures=new java.util.concurrent.atomic.AtomicInteger();RealtimeTree tree=new RealtimeTree();
@@ -109,7 +114,13 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
     }
     @Override void syncVisible(boolean initial)throws Exception{
         if(!activated){super.syncVisible(initial);return;}World target=s.world;if(target==null)return;
-        try{for(int id:OnlineWorld.visibleSectors(s.px,s.pz,s.side,portalNetwork?420:82)){
+        // A portal may first appear while replaying the cache or the journal.
+        // Extend the current join before exposing the world to the player.
+        List<Integer> ids=new ArrayList<>();
+        for(int id:OnlineWorld.visibleSectors(s.px,s.pz,s.side,portalNetwork?420:82))ids.add(id);
+        try{for(int index=0;index<ids.size();index++){
+            int id=ids.get(index);
+            if(initial)s.report(portalNetwork?"Portalziele und Bauwerke":"Startumgebung",index,ids.size());
             if(s.closed)return;OnlineSession.Region r=s.regions.get(id);if(r==null){r=new OnlineSession.Region(id);s.regions.put(id,r);OnlineRegionCache.Snapshot cache=s.regionCache==null?null:s.regionCache.load(id);if(cache!=null){r.versions.putAll(cache.versions);r.types.putAll(cache.types);r.renewable.putAll(cache.renewable);r.heads.putAll(cache.heads);r.tags.putAll(cache.tags);r.revision=cache.revision;r.complete=true;FirebaseRest.DIAGNOSTICS.cacheRestored(cache.types.size());}}
             long announced=head.region(id);if(r.revision>announced)throw new IOException("Weltstand zurückgesetzt. Bitte erneut beitreten.");World tile=r.generated?null:OnlineTerrain.region(s.seed,id,s.side,s.terrainVersion);if(tile!=null){s.streaming=true;for(String key:r.types.keySet()){String[] xyz=key.split("_");int x=Integer.parseInt(xyz[0]),y=Integer.parseInt(xyz[1]),z=Integer.parseInt(xyz[2]);tile.set(x,y,z,r.types.get(key));metadata(r,x,y,z,r.types.get(key),r.tags.getOrDefault(key,""));}}
             boolean changed=announced!=r.revision||!r.complete;List<OnlineChange> delta=r.complete?OnlineChange.reconcile(id,r.revision,announced,r.heads,r.versions,r.own,tail):null;
@@ -118,7 +129,14 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
             r.revision=head.region(id);r.ownChanges=0;r.own.clear();r.complete=true;r.heads.clear();r.heads.putAll(head.heads);
             if((changed||!cachePrimed)&&s.regionCache!=null)s.regionCache.offer(id,new OnlineRegionCache.Snapshot(r.revision,java.time.Instant.EPOCH.toString(),r.versions,r.types,r.renewable,r.heads,r.tags));
             if(tile!=null){r.generated=true;if(initial){OnlineInventory.install(target,tile,id,s.side);s.markReady(id);}else s.activity.game.gl.queueEvent(()->{if(!s.closed&&s.world==target){synchronized(target){OnlineInventory.install(target,tile,id,s.side);}for(int x=id%s.side*World.W;x<(id%s.side+1)*World.W;x+=16)for(int z=id/s.side*World.D;z<(id/s.side+1)*World.D;z+=16)s.activity.game.renderer.dirty(x,z);s.markReady(id);}});}
-        }if(portalNetwork)checkFrames(target);cachePrimed=true;}finally{s.streaming=false;}
+            if(initial&&portalNetwork&&ids.size()<s.side*s.side){
+                for(int extra=0;extra<s.side*s.side;extra++)if(!ids.contains(extra))ids.add(extra);
+            }
+        }
+        if(initial)s.report("Portale und Mechaniken werden vorbereitet …",ids.size(),ids.size());
+        if(portalNetwork)checkFrames(target);
+        cachePrimed=true;
+        }finally{s.streaming=false;}
     }
     void loadRegion(OnlineSession.Region region,World tile)throws Exception{
         for(int attempt=0;attempt<5;attempt++){
@@ -141,7 +159,7 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
             world.mechanics.update(world,gx,y,gz,type,art||machine||Tracks.tag(tag)?"":tag);
             world.art.update(world,gx,y,gz,type,tag);
             if(!portalNetwork&&art&&world.art.marks.get(world.idx(gx,y,gz)).gate()){
-                portalNetwork=true;s.requestRealtimeSync();
+                portalNetwork=true;if(!s.loading)s.requestRealtimeSync();
             }
         }
     }
