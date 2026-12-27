@@ -76,6 +76,8 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,mesh.glassBuffer);GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER,terrainMesher.size*4,terrainBuffer,GLES20.GL_STATIC_DRAW);mesh.glassCount=terrainMesher.size/6;mesh.dirty=false;
         metrics.mesh(System.nanoTime()-started);
     }
+    // Owned by the GL thread. The lobby stays modal until the new scene is drawn.
+    Runnable afterFirstFrame;
     @Override public void onDrawFrame(GL10 gl){
         long now=System.nanoTime(),interval=now-last;float dt=Math.min(.05f,interval*1e-9f);last=now;
         boolean sample=measuring&&!view.activity.paused;measuring=!view.activity.paused;
@@ -124,6 +126,10 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,0);GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER,0);
             drawMobs();view.target=world.ray(6);if(world.survival.aimed(world)==null)outline(view.target);if(view.mechanics.highlightUntil>System.currentTimeMillis())for(int[] selected:view.mechanics.highlights)outline(selected);art.draw(world,matrix);view.hud.postInvalidate();
             if(sample)metrics.frame(System.nanoTime()-now,interval,drawn,culled);
+            if(afterFirstFrame!=null){
+                Runnable done=afterFirstFrame;afterFirstFrame=null;
+                view.activity.runOnUiThread(done);
+            }
         }
     }
     void findLamps(){
@@ -384,7 +390,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             }
             if(n.kind==Tracks.STATION&&tracks.ride.node!=n)cart(n.x(.5f),n.y(.5f),n.z(.5f),n.yaw(.5f,-1));
         }
-        if(tracks.ride.active())cart(world.x,world.y-Tracks.EYE,world.z,world.yaw);
+        if(tracks.ride.active())cart(world.x,world.y-Tracks.EYE,world.z,tracks.ride.heading);
     }
     void drawMachines(){
         for(Machines.Rig r:world.machines.rigs.values()){

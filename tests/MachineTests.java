@@ -20,6 +20,12 @@ public final class MachineTests {
         for(int i=0;i<25;i++)parts[i]=block(w,20+i%5,10,20+i/5);
         for(int i=0;i<6;i++)stops[i]=block(w,19,11+4*i,20);
         Rig lift=new Rig(stops,parts,0,2,0,0,0,false);
+        Rig mixed=new Rig(new Block[]{stops[2],stops[5],stops[0],stops[3],stops[1],stops[4]},parts,0,2,0,0,0,false);
+        check(mixed.adjacentStop(-1)==4&&mixed.adjacentStop(1)==3,"adjacent stops by height");
+        mixed.setPose(mixed.floor(1));
+        check(mixed.adjacentStop(1)==-1&&mixed.adjacentStop(-1)==5,"highest stop");
+        mixed.setPose(mixed.floor(2));
+        check(mixed.adjacentStop(-1)==-1&&mixed.adjacentStop(1)==4,"lowest stop");
         w.set(24,22,24,3);
         try{w.machines.validate(w,lift);throw new AssertionError("blocked shaft");}catch(IllegalArgumentException expected){}
         w.set(24,22,24,0);w.machines.validate(w,lift);

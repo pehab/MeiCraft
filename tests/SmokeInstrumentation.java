@@ -107,6 +107,15 @@ public final class SmokeInstrumentation extends Instrumentation {
     controls.change(lift,1,2,true);
     for(int i=0;i<45;i++)game.tick(.05f);
     check(Math.abs(w.y-28.61f)<.1f,"player rides to upper stop under gravity");
+    w.yaw=(float)Math.PI/2;w.pitch=-.5f;
+    check(w.ray(6)!=null&&w.ray(6)[0]==46,"looking at upper call button");
+    check(game.hud.liftTouch(game.hud.mineX,game.hud.actionY-68),"use down inside cabin");
+    game.hud.liftTouch(game.hud.placeX,game.hud.actionY-68);
+    for(int i=0;i<45;i++)game.tick(.05f);
+    check(Math.abs(w.y-22.61f)<.1f,"return without aiming and ignore input during travel");
+    check(game.hud.liftTouch(game.hud.placeX,game.hud.actionY-68),"use up inside cabin");
+    for(int i=0;i<45;i++)game.tick(.05f);
+    check(Math.abs(w.y-28.61f)<.1f,"ride back up");
     controls.begin(Machines.Y);
     for(int[] hit:new int[][]{{48,27,42},{49,27,42},{50,27,42}}){
      w.set(hit[0],hit[1],hit[2],7);controls.capture(w,hit,true);
@@ -155,9 +164,12 @@ public final class SmokeInstrumentation extends Instrumentation {
      game.rail.tool=x==20||x==32?Tracks.STATION:x<24?Tracks.POWER:x>28?Tracks.BRAKE:Tracks.RAIL;
      game.rail.edit(w,new int[]{x,18,20},true);
     }
-    game.rail.start(w,w.tracks.get(w,20,18,20),-1);
+    w.x=20.5f;w.y=20.61f;w.z=23.5f;w.yaw=3.14f;w.pitch=0;
+    check(game.rail.use(),"board three blocks away facing away from station");
+    game.turnX=250;game.turnY=-100;
     game.tick(.05f);
     check(w.tracks.ride.active()&&w.x>20.5f,"board and depart");
+    check(Math.abs(w.yaw-w.tracks.ride.heading+1)<.01f&&w.pitch>.2f,"pan and tilt independently");
    });
    onGlAfterFrame(game,()->checkGl("rails and cart"));
    onGl(game,()->{
@@ -206,7 +218,13 @@ public final class SmokeInstrumentation extends Instrumentation {
     game.tick(.05f);check(w.z<39,"launch continues after arrival");
     game.art.paint(w,new int[]{45,38,40,45,38,41},false);
     check(w.art.marks.size()==3&&w.get(45,38,40)==9,"eraser preserves block");
+    for(int i=0;i<12;i++)for(int j=0;j<8;j++)
+     if(i==0||j==0||i==11||j==7)w.set(41+i,42-j,31,i==10&&j==0?20:18);
+    check(game.art.water(w,42,36,31),"wide portal with offset address");
+    w.art.refresh(w,System.currentTimeMillis());
+    check(w.art.pairs.size()==4,"pair wide portal with original size");
    });
+   onGlAfterFrame(game,()->checkGl("wide portal rendering"));
   }finally{
    onGl(game,()->{activity.world=original;game.replace(original);game.art.name=previous;game.art.flash=0;});
    runOnMainSync(()->activity.paused=paused);

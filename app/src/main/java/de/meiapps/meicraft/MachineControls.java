@@ -67,7 +67,7 @@ final class MachineControls {
         new AlertDialog.Builder(a).setTitle("Bauen und fahren").setMessage(
             "Aufzug\nBaue eine feste Plattform bis 5 × 5. Markiere mit + zwei gegenüberliegende Ecken. Für einen einzigen Block wähle ihn zweimal. Wähle 2 bis 6 feste Rufschalter neben dem Schacht. Der erste gehört zur Starthöhe, die anderen sitzen entsprechend höher oder tiefer. Lass zwei Blöcke Kopffreiheit. Eine Druckplatte direkt unter dem Rufschalter öffnet bei Ankunft deine Tür.\n\n"+
             "Drehmotor\nWähle die Achse, dann mit + den Drehpunkt und bis zu 24 weitere Blöcke. Halte den ganzen Drehkreis frei. Bei X und Z kannst du danach im Menü Gondeln anbauen. Mit ⚙ geht es zum festen Schalter neben dem Drehkreis.\n\n"+
-            "Mit − nimmst du die letzte Auswahl zurück. ⚙ speichert die Auswahl. Danach den Schalter anvisieren und ⚙ drücken. Auf dem Aufzug öffnet ⚙ die Etagenwahl. Zum Mitfahren den Flugmodus ausschalten.")
+            "Mit − nimmst du die letzte Auswahl zurück. ⚙ speichert die Auswahl. Danach den Schalter anvisieren und ⚙ drücken. Auf dem Aufzug fahren ↓ und ↑ zur nächsten Etage. Für die Etagenwahl vom Schalter wegschauen und ⚙ drücken. Zum Mitfahren den Flugmodus ausschalten.")
             .setPositiveButton("Verstanden",null).setOnDismissListener(d->a.resumePlay()).show();
     }
     synchronized void begin(int mode){
@@ -133,6 +133,24 @@ final class MachineControls {
             Rig rig=new Rig(buttons.toArray(new Block[0]),parts.toArray(new Block[0]),axis,2,0,0,0,false);
             save(w,null,rig);
         }catch(IllegalArgumentException e){game.message(e.getMessage());}
+    }
+    Rig cabin(World w){
+        if(editing()||game.mechanics.stage!=0)return null;
+        Rig r=w.machines.riding(w);
+        return r!=null&&r.lift()?r:null;
+    }
+    boolean travel(int direction){
+        World w=game.world;
+        synchronized(w){
+            Rig r=cabin(w);
+            if(r==null)return false;
+            if(w.flying){game.message("Zum Mitfahren den Flugmodus ausschalten");return true;}
+            if(saving||r.moving(w.machines.now)){game.message("Bitte bis zum Halt warten");return true;}
+            int next=r.adjacentStop(direction);
+            if(next<0)game.message(direction>0?"Oberste Etage":"Unterste Etage");
+            else change(r,next,r.rate,true);
+            return true;
+        }
     }
     boolean use(){
         if(editing()){menu();return true;}
