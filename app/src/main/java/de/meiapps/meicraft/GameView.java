@@ -37,7 +37,12 @@ final class GameView {
         mineTime+=dt;float duration=w.progress.seconds(w.get(hit[0],hit[1],hit[2]));miningProgress=Math.min(1,mineTime/duration);
         if(mineTime>=duration){if(w.online){OnlineSession session=activity.online==null?null:activity.online.session;if(session!=null)session.edit(hit[0],hit[1],hit[2],0);}else{int minedBlock=w.get(hit[0],hit[1],hit[2]);if(w.mine(hit[0],hit[1],hit[2])){renderer.dirty(hit[0],hit[2]);renderer.miningDebris(hit[0],hit[1],hit[2],minedBlock);}else message("Dein Vorrat ist voll");}mineTime=0;miningProgress=0;miningTarget=null;}
     }
-    void tick(float dt){World w=world;OnlineSession online=activity.online==null?null:activity.online.session;if(w.online&&(online==null||online.loading))return;float tx,ty;synchronized(inputLock){tx=turnX;ty=turnY;turnX=turnY=0;}w.yaw-=tx*.004f;if(w.online)w.yaw=(float)Math.IEEEremainder(w.yaw,Math.PI*2);w.pitch=Math.max(-1.48f,Math.min(1.48f,w.pitch-ty*.004f));
+    void tick(float dt){World w=world;OnlineSession online=activity.online==null?null:activity.online.session;if(w.online&&(online==null||online.loading))return;float tx,ty;synchronized(inputLock){tx=turnX;ty=turnY;turnX=turnY=0;}
+        if(w.tracks.ride.active()){
+            if(tx!=0||ty!=0)w.tracks.ride.look(w,-tx*.004f,-ty*.004f);
+        }else{
+            w.yaw-=tx*.004f;if(w.online)w.yaw=(float)Math.IEEEremainder(w.yaw,Math.PI*2);w.pitch=Math.max(-1.48f,Math.min(1.48f,w.pitch-ty*.004f));
+        }
         float fw=forward,st=strafe,len=(float)Math.sqrt(fw*fw+st*st);if(len>1){fw/=len;st/=len;}
         float speed=w.flying?7:4.3f;float dx=(- (float)Math.sin(w.yaw)*fw+(float)Math.cos(w.yaw)*st)*speed;float dz=(- (float)Math.cos(w.yaw)*fw-(float)Math.sin(w.yaw)*st)*speed;
 
@@ -97,8 +102,14 @@ final class GameView {
             float cx=(getWidth()/2f-offsetX)/scale,cy=(getHeight()/2f-offsetY)/scale;p.setColor(0xddffffff);p.setStrokeWidth(2);c.drawLine(cx-10,cy,cx-3,cy,p);c.drawLine(cx+3,cy,cx+10,cy,p);c.drawLine(cx,cy-10,cx,cy-3,p);c.drawLine(cx,cy+3,cx,cy+10,p);
             if(w.tracks.ride.active()){
                 box(c,designW/2-145,designH-76,290,48,0xe6153d42);
+                box(c,designW/2-75,designH-137,150,49,0xffffdb76);
+                center(c,"Geradeaus",designW/2,designH-106,17,0xff153d42);
                 center(c,Math.round(w.tracks.ride.speed*3.6f)+" km/h   ·   ⚙ Aussteigen",designW/2,designH-46,18,0xffffdb76);
                 c.restore();return;
+            }
+            if(rail.nearby(w)!=null){
+                box(c,designW-170,actionY-94,145,52,0xffffdb76);
+                center(c,"Einsteigen",designW-97,actionY-62,18,0xff153d42);
             }
             joystick(c,joyX,joyY,knobX,knobY,"BEWEGEN");
             if(!lookOnly||drives.editing()||mechanics.stage>0){button(c,mineX,actionY,"−",rail.tool>=0?"ENTFERNEN":drives.editing()?"ZURÜCK":art.spraying?"LÖSCHEN":w.story&&w.survival.aimed(w)!=null?"ANGRIFF":hit!=null&&Nature.liquid(w.get(hit[0],hit[1],hit[2]))?"EIMER":"ABBAUEN");button(c,placeX,actionY,"+",rail.tool>=0?"VERLEGEN":drives.editing()?"WÄHLEN":art.spraying?"SPRÜHEN":"SETZEN");}else{box(c,mineX-35,actionY-25,placeX-mineX+70,50,0xbb153d42);center(c,"UMSCHAUEN",(mineX+placeX)/2,actionY+5,13,0xffffdb76);}
@@ -162,7 +173,19 @@ final class GameView {
             if(activity.paused){clearInput();return true;}
             if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
                 if(x>=designW-180&&x<=designW-108&&y>=18&&y<67){if(!rail.use()&&!drives.use())mechanics.use();return true;}
-                if(world.tracks.ride.active()){if(x>designW-100&&y<78)activity.menu();return true;}
+                if(world.tracks.ride.active()){
+                    if(x>designW-100&&y<78)activity.menu();
+                    else if(Math.abs(x-designW/2)<=75&&y>=designH-137&&y<=designH-88){
+                        World w=world;
+                        synchronized(w){
+                            if(w.tracks.ride.active()){
+                                clearInput();w.tracks.ride.pan=w.tracks.ride.tilt=0;w.tracks.ride.camera(w);
+                            }
+                        }
+                    }else if(lookId<0){lookId=id;lookX=x;lookY=y;}
+                    return true;
+                }
+                if(x>=designW-170&&x<=designW-25&&Math.abs(y-actionY+68)<=26&&rail.boardNearby())return true;
                 if(x>=250&&x<=330&&y>=18&&y<67){clearInput();if(world.online&&activity.online!=null)activity.online.workbench();else if(world.story)activity.storyMenu();else activity.chooseMode();return true;}
                 if(x>designW-100&&y<78){clearInput();activity.menu();return true;}
                 if(liftTouch(x,y))return true;

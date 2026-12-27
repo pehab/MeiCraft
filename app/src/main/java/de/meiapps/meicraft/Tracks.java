@@ -54,6 +54,7 @@ final class Tracks {
         float yaw(float t,int sign){return (float)Math.atan2(-dx(t)*sign,-dz(t)*sign);}
     }
     final Map<Integer,Node> nodes=new LinkedHashMap<>();
+    final List<Node> stations=new ArrayList<>();
     boolean dirty;
     final Ride ride=new Ride();
     static boolean tag(String value){return value.startsWith("mech_CA");}
@@ -77,6 +78,7 @@ final class Tracks {
     }
     void link(World w){
         if(!dirty)return;
+        stations.clear();
         Node[] around=new Node[4];
         for(Node n:nodes.values()){
             int count=0;
@@ -85,6 +87,7 @@ final class Tracks {
                 if(adjacent!=null){around[count++]=adjacent;break;}
             }
             n.link(around,count);
+            if(n.kind==STATION&&count>0)stations.add(n);
         }
         dirty=false;
     }
@@ -113,7 +116,31 @@ final class Tracks {
         }
         link(w);
     }
+    Node nearby(World w){
+        link(w);
+        Node nearest=null;
+        float best=Float.POSITIVE_INFINITY;
+        for(Node n:stations){
+            float x=n.x(.5f),y=n.y(.5f),z=n.z(.5f);
+            float dx=x-w.x,dz=z-w.z,dy=y+1.6f-w.y;
+            float horizontal=dx*dx+dz*dz,score=horizontal+dy*dy;
+            if(horizontal>12.25f||Math.abs(dy)>1.65f||score>=best)continue;
+            if(w.collides(x,y+EYE,z)||!w.clearLine(w.x,w.y,w.z,x,y+1,z))continue;
+            nearest=n;best=score;
+        }
+        return nearest;
+    }
     final class Ride {
+        float heading,incline,pan,tilt;
+        void look(World w,float dx,float dy){
+            pan=(float)Math.IEEEremainder(pan+dx,2*Math.PI);
+            tilt=Math.max(-1.48f-incline,Math.min(1.48f-incline,tilt+dy));
+            camera(w);
+        }
+        void camera(World w){
+            w.yaw=(float)Math.IEEEremainder(heading+pan,2*Math.PI);
+            w.pitch=Math.max(-1.48f,Math.min(1.48f,incline+tilt));
+        }
         volatile Node node;
         float t,speed,vx,vy,vz;
         int sign;
@@ -126,6 +153,7 @@ final class Tracks {
             if(station==null||station.kind!=STATION||get(w,station.x,station.y,station.z)!=station||
                 (direction>0?station.b:station.a)==null)throw new IllegalArgumentException("Station mit der Strecke verbinden");
             if(w.collides(station.x(.5f),station.y(.5f)+EYE,station.z(.5f)))throw new IllegalArgumentException("Station blockiert");
+            heading=incline=pan=tilt=0;
             node=station;t=.5f;sign=direction;speed=5.5f;airborne=false;departing=true;notice="";
             place(w,1);
         }
@@ -134,9 +162,9 @@ final class Tracks {
             if(w.collides(x,y,z)){stop("Strecke blockiert");return;}
             w.x=x;w.y=y;w.z=z;
             float yaw=node.yaw(t,sign);
-            w.yaw+=(float)Math.IEEEremainder(yaw-w.yaw,2*Math.PI)*blend;
+            heading=(float)Math.IEEEremainder(heading+Math.IEEEremainder(yaw-heading,2*Math.PI)*blend,2*Math.PI);
             float pitch=(float)Math.atan2(node.dy(t)*sign,Math.hypot(node.dx(t),node.dz(t)))*.68f-.14f;
-            w.pitch+=(pitch-w.pitch)*blend;
+            incline+=(pitch-incline)*blend;camera(w);
         }
         void tick(World w,float dt){
             link(w);
@@ -161,7 +189,7 @@ final class Tracks {
                 if(middle&&!departing){
                     if(node.kind==JUMP){
                         t=.5f;place(w,1);if(!active())break;
-                        airborne=true;vx=-(float)Math.sin(w.yaw)*speed;vz=-(float)Math.cos(w.yaw)*speed;vy=6.5f;
+                        airborne=true;vx=-(float)Math.sin(heading)*speed;vz=-(float)Math.cos(heading)*speed;vy=6.5f;
                         continue;
                     }
                     if(node.kind==STATION||next==null){
@@ -199,7 +227,7 @@ final class Tracks {
                 }
             }
             if(w.collides(x,y,z)){stop("Landung · Fahrt beendet");return;}
-            w.x=x;w.y=y;w.z=z;w.pitch=(float)Math.atan2(vy,speed)*.6f-.14f;
+            w.x=x;w.y=y;w.z=z;incline=(float)Math.atan2(vy,speed)*.6f-.14f;camera(w);
         }
     }
 }

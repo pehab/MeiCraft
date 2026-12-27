@@ -146,9 +146,12 @@ public final class SmokeInstrumentation extends Instrumentation {
      game.rail.tool=x==20||x==32?Tracks.STATION:x<24?Tracks.POWER:x>28?Tracks.BRAKE:Tracks.RAIL;
      game.rail.edit(w,new int[]{x,18,20},true);
     }
-    game.rail.start(w,w.tracks.get(w,20,18,20),-1);
+    w.x=20.5f;w.y=20.61f;w.z=23.5f;w.yaw=3.14f;w.pitch=0;
+    check(game.rail.use(),"board three blocks away facing away from station");
+    game.turnX=250;game.turnY=-100;
     game.tick(.05f);
     check(w.tracks.ride.active()&&w.x>20.5f,"board and depart");
+    check(Math.abs(w.yaw-w.tracks.ride.heading+1)<.01f&&w.pitch>.2f,"pan and tilt independently");
    });
    onGlAfterFrame(game,()->checkGl("rails and cart"));
    onGl(game,()->{
