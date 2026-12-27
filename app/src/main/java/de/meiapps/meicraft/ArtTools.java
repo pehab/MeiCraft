@@ -102,7 +102,7 @@ final class ArtTools {
         w.art.refresh(w,now());
         if(w.art.gates.isEmpty()||w.online&&(!s.healthy||s.streaming||s.readyRegions.size()<s.side*s.side))return;
         int result=w.art.travel(w);
-        if(result<0)view.message("Kein sicherer Ausgang");
-        if(result>0){view.velocityY=0;view.clearInput();flash=System.currentTimeMillis()+360;sound();view.message("Portal · "+World.NAMES[result]);}
+        if(result<0)view.message("Portalausgang blockiert");
+        if(result>0){view.velocityY=0;view.grounded=false;view.clearInput();flash=System.currentTimeMillis()+360;sound();view.message("Portal · "+World.NAMES[result]);}
     }
 }

@@ -101,7 +101,7 @@ final class WorldArt {
             else if(!pairs.containsKey(a)){pairs.put(a,m);pairs.put(m,a);}
         }
     }
-    // Eye height is 1.6. A landing needs solid ground and two empty cells.
+    // Try both standing heights in the three-block opening. Gravity resumes after arrival.
     int travel(World w){
         for(Mark a:gates){
             float dx=w.x-a.x-.5f,dz=w.z-a.z-.5f;
@@ -110,9 +110,9 @@ final class WorldArt {
             Mark b=pairs.get(a);if(b==null)return 0;
             locked=true;
             int sign=(a.alongX()?dz:dx)>0?-1:1;
-            for(int side:new int[]{sign,-sign})for(int offset:new int[]{0,-1,1})for(int down=0;down<=1;down++){
-                int x=b.x+(b.alongX()?offset:side),z=b.z+(b.alongX()?side:offset),y=b.y-3-down;
-                if(!w.solid(x,y-1,z)||Materials.burning(w,x,y-1,z)||w.get(x,y,z)!=0||w.get(x,y+1,z)!=0||w.collides(x+.5f,y+1.61f,z+.5f))continue;
+            for(int side:new int[]{sign,-sign})for(int offset:new int[]{0,-1,1})for(int up=0;up<=1;up++){
+                int x=b.x+(b.alongX()?offset:side),z=b.z+(b.alongX()?side:offset),y=b.y-3+up;
+                if(w.collides(x+.5f,y+1.61f,z+.5f))continue;
                 w.x=x+.5f;w.y=y+1.61f;w.z=z+.5f;w.pitch=0;
                 w.yaw=(float)(b.alongX()?(side>0?Math.PI:0):-side*Math.PI/2);
                 return b.type;
