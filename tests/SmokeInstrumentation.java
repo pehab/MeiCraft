@@ -137,6 +137,18 @@ public final class SmokeInstrumentation extends Instrumentation {
     check(w.wildlife.nearby.size()>=2,"wildlife on water and grass");
    });
    onGlAfterFrame(game,()->checkGl("wildlife rendering"));
+   phase="wooden boat";
+   onGl(game,()->{
+    w.x=17.5f;w.y=21;w.z=33.5f;w.pitch=-1.4f;w.yaw=0;
+    check(game.boatAction()&&w.boat.active,"board from water target");
+    game.forward=1;
+    for(int i=0;i<20;i++)game.tick(.05f);
+    check(w.z<32&&w.boat.active,"sail with joystick");
+   });
+   onGlAfterFrame(game,()->checkGl("wooden hull"));
+   onGl(game,()->{
+    check(game.boatAction()&&!w.boat.active,"leave boat");
+   });
    onGl(game,()->{
     for(int x=20;x<=32;x++){
      w.set(x,18,20,3);
