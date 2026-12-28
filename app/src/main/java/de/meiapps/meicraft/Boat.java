@@ -16,22 +16,45 @@ final class Boat {
     float limit(){return 5+power*3;}
     int water;
     String notice="";
+    // A ship's stored blocks and building clearance are not physical obstacles.
+    // Infer displaced water only over real water, without modifying the world.
+    boolean hidden(World w,int x,int y,int z){
+        return w.contains(x,y,z)&&w.ships.hidden.get(w.idx(x,y,z));
+    }
+    boolean afloat(World w,int x,int z){
+        int y=water;
+        while(hidden(w,x,y,z))y--;
+        return w.get(x,y,z)==10;
+    }
+    boolean hull(World w,float x,int y,float z){
+        for(Ships.Hull h:w.ships.all.values())if(h.at(x,y,z))return true;
+        return false;
+    }
     boolean fits(World w,float x,float z,float yaw){
         float sin=(float)Math.sin(yaw),cos=(float)Math.cos(yaw);
         // Sample bow, stern and both gunwales, including clearance under bridges.
         for(int i=-3;i<=3;i++)for(int j=-1;j<=1;j++){
             float side=j*(Math.abs(i)==3?.35f:.59f),along=i*.44f;
-            int a=(int)Math.floor(x+side*cos+along*sin),b=(int)Math.floor(z-side*sin+along*cos);
-            if(w.get(a,water,b)!=10)return false;
-            for(int y=water+1;y<=water+2;y++)
-                if(w.get(a,y,b)!=0||w.machines.occupied(w,a,y,b))return false;
+            float px=x+side*cos+along*sin,pz=z-side*sin+along*cos;
+            int a=(int)Math.floor(px),b=(int)Math.floor(pz);
+            if(!afloat(w,a,b))return false;
+            for(int y=water;y<=water+2;y++){
+                if(y>water&&w.get(a,y,b)!=0&&!hidden(w,a,y,b))return false;
+                if(!w.ships.all.isEmpty()&&hull(w,px,y,pz))return false;
+                if(w.contains(a,y,b)){
+                    int k=w.idx(a,y,b);
+                    if(w.machines.controls.get(k)||w.machines.reserved.get(k))return false;
+                }
+            }
         }
         return !w.collides(x,water+1+EYE,z);
     }
     void launch(World w,int x,int y,int z){
         if(active||w.tracks.ride.active()||w.get(x,y,z)!=10)throw new IllegalArgumentException("Freies Wasser anvisieren");
+        // The targeting ray passes through a stored keel to the water underneath.
+        while(y<World.SEA&&hidden(w,x,y+1,z))y++;
         float a=x+.5f,b=z+.5f,h=y+1+EYE;
-        if(Math.hypot(w.x-a,w.z-b)>4||Math.abs(w.y-h)>3||!w.clearLine(w.x,w.y,w.z,a,h,b))
+        if(Math.hypot(w.x-a,w.z-b)>4||Math.abs(w.y-h)>3||!w.clearLine(w.x,w.y,w.z,a,h,b,true))
             throw new IllegalArgumentException("Näher ans Wasser gehen");
         water=y;heading=w.yaw;
         if(!fits(w,a,b,heading))throw new IllegalArgumentException("Mehr Platz auf dem Wasser nötig");
