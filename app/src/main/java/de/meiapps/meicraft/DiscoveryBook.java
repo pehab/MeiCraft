@@ -76,11 +76,13 @@ final class DiscoveryBook {
         int page;
         void show(){
             root.setBackgroundColor(PAPER);
-            root.setOnApplyWindowInsetsListener((v,insets)->{
-                v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),
-                    insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
-                return insets;
-            });
+            if(android.os.Build.VERSION.SDK_INT>=30){
+                root.setOnApplyWindowInsetsListener((v,insets)->{
+                    Insets edges=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+                    v.setPadding(edges.left,edges.top,edges.right,edges.bottom);
+                    return insets;
+                });
+            }else root.setFitsSystemWindows(true);
             bar.setBackgroundColor(INK);bar.setPadding(dp(12),dp(6),dp(12),dp(6));
             root.addView(bar);
             HorizontalScrollView nav=new HorizontalScrollView(a);
