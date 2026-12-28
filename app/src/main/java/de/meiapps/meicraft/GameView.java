@@ -8,6 +8,7 @@ import android.widget.FrameLayout;
 
 final class GameView {
     final FrameLayout root;
+    final DiscoveryBook book;
     final ShipControls helm=new ShipControls(this);
     final MainActivity activity; final TrackControls rail;final MachineControls drives;final ArtTools art;final MechanicsController mechanics;final GLSurfaceView gl;final VoxelRenderer renderer;final Hud hud;
     volatile World world,renderedWorld;
@@ -21,7 +22,7 @@ final class GameView {
     void resetMotion(){velocityY=pushX=pushY=pushZ=0;grounded=false;}
     int moveId=-1,lookId=-1,verticalId=-1,mineId=-1;float lookX,lookY,knobX,knobY,mineTime;int[] miningTarget;volatile String status="";volatile long statusUntil;
     static final int[] COLORS={0,0xff79b94f,0xff986a45,0xff8c9397,0xffdfcd91,0xff9c7246,0xff47944d,0xffbd6954,0xffb9e1e8,0xffbf955f,0xff3c9dbd,0xffffdb76,0xffe8f4f7,0xffaa8b77,0xffbac4ca,0xffff6624,0xff634a42,0xff6c7077,0xff242832,0xff474c57,0xff69d8e8,0xfff4a54a,0xffb9b4f5,0xff626d83};
-    GameView(MainActivity activity,World world){this.activity=activity;art=new ArtTools(this);drives=new MachineControls(this);rail=new TrackControls(this);mechanics=new MechanicsController(activity);root=new FrameLayout(activity);this.world=world;economy=activity.getSharedPreferences("play-settings",0).getBoolean("economy",false);lookOnly=activity.getSharedPreferences("play-settings",0).getBoolean("lookOnly",false);showPlayerHints=activity.getSharedPreferences("play-settings",0).getBoolean("showPlayerHints",true);
+    GameView(MainActivity activity,World world){this.activity=activity;book=new DiscoveryBook(this);art=new ArtTools(this);drives=new MachineControls(this);rail=new TrackControls(this);mechanics=new MechanicsController(activity);root=new FrameLayout(activity);this.world=world;economy=activity.getSharedPreferences("play-settings",0).getBoolean("economy",false);lookOnly=activity.getSharedPreferences("play-settings",0).getBoolean("lookOnly",false);showPlayerHints=activity.getSharedPreferences("play-settings",0).getBoolean("showPlayerHints",true);
         gl=new GLSurfaceView(activity);gl.setEGLContextClientVersion(2);gl.setPreserveEGLContextOnPause(true);renderer=new VoxelRenderer(this);gl.setRenderer(renderer);root.addView(gl,new FrameLayout.LayoutParams(-1,-1));hud=new Hud(activity);root.addView(hud,new FrameLayout.LayoutParams(-1,-1));root.setKeepScreenOn(true);
     }
     Context getContext(){return activity;}
@@ -45,6 +46,7 @@ final class GameView {
             if(helm.driving>=0||drives.editing()||mechanics.stage!=0)return false;
             Wildlife.Animal animal=w.wildlife.target(w);
             if(animal==null)return false;
+            book.collect(Discovery.bit(animal.kind));
             new PetControls(this).interact(animal);return true;
         }
     }
@@ -116,6 +118,7 @@ final class GameView {
             }
         }
         w.wildlife.tick(w,time);w.weather.tick(w.seed,time);
+        if(!activity.paused)book.observe(w,dt,target);
         if(online!=null&&w.online)online.position(w);
         if(w.survival.tick(w,dt)){w.boat.leave();if(w.tracks.ride.active())w.tracks.ride.stop("");resetMotion();clearInput();}
         mining(dt);mechanics.tick(w,dt);

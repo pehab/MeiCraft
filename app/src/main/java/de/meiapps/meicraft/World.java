@@ -16,6 +16,7 @@ public final class World {
     final Tracks tracks=new Tracks();
     final Ships ships=new Ships();
     final Boat boat=new Boat();
+    final Discovery discovery=new Discovery();
     final Pets pets=new Pets();
     final Wildlife wildlife=new Wildlife();
     final Weather weather=new Weather();
