@@ -142,11 +142,15 @@ final class JournalChecks {
             }
             // The helm arrives in sector 0, the mast in sector 1.
             World model=World.onlineSpace(777,3);
-            model.set(92,38,28,10);
-            for(int x=92;x<=99;x++)model.set(x,39,28,9);
-            for(int z=29;z<=34;z++)model.set(99,39,z,9);
-            for(int y=40;y<=44;y++)model.set(99,y,34,9);
-            Ships.Hull rig=Ships.scan(model,92,39,28);
+            // The host has a random seed. Mountains reach H-6, so place the
+            // complete 10 × 9 × 4 test hull above them even on mountain seeds.
+            int deck=World.H-4;
+            model.set(92,deck-1,28,10);
+            for(int x=92;x<=101;x++)model.set(x,deck,28,9);
+            for(int z=29;z<=36;z++)model.set(101,deck,z,9);
+            for(int y=deck+1;y<World.H;y++)model.set(101,y,36,9);
+            Ships.Hull rig=Ships.scan(model,92,deck,28);
+            check(Ships.large(rig.encode()),"exercise large hull recovery");
             for(int p:rig.parts){
                 int x=Ships.x(p);
                 engine.commit(host.inventory,new OnlineChange(engine.sequence+1,x/World.W,x%World.W,Ships.y(p),Ships.z(p),9,false,OnlineWorld.randomId(),"","parent",p==rig.helm?rig.encode():"user"));
