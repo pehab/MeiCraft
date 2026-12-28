@@ -78,6 +78,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
     }
     // Owned by the GL thread. The lobby stays modal until the new scene is drawn.
     Runnable afterFirstFrame;
+    boolean lightEffects;
     @Override public void onDrawFrame(GL10 gl){
         long now=System.nanoTime(),interval=now-last;float dt=Math.min(.05f,interval*1e-9f);last=now;
         boolean sample=measuring&&!view.activity.paused;measuring=!view.activity.paused;
@@ -85,6 +86,8 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         ensureMeshes(world,false);
         if(world!=view.renderedWorld){for(Mesh m:meshes)m.dirty=true;view.renderedWorld=world;lampTimer=0;}
         synchronized(world){
+            metrics.economical=view.economy;
+            lightEffects=view.economy||metrics.reduced;
             if(!view.activity.paused)view.tick(dt);
             if(world.machines.meshDirty){for(Mesh m:meshes)m.dirty=true;world.machines.meshDirty=false;}
             long changed=world.online?0:world.nature.takeDirtyChunks();for(int i=0;i<meshes.length&&i<64;i++)if((changed&(1L<<i))!=0)meshes[i].dirty=true;
@@ -238,7 +241,8 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         for(int x=Math.max(1,px-9);x<Math.min(world.width-1,px+10)&&emitted<32;x++)
             for(int z=Math.max(1,pz-9);z<Math.min(world.depth-1,pz+10)&&emitted<32;z++){
                 long hash=(world.seed^(x*73856093L)^(z*19349663L))*0x9E3779B97F4A7C15L;
-                if((hash&3)!=0)continue;
+                if((hash&(lightEffects?7:3))!=0)continue;
+                if(!frustum.intersects(x-1,world.y-10,z-1,x+2,world.y+11,z+2))continue;
                 int y=-1;
                 for(int yy=Math.min(World.H-2,(int)world.y+7);yy>=Math.max(1,(int)world.y-9);yy--)
                     if(world.get(x,yy,z)==15&&world.get(x,yy+1,z)==0){y=yy;break;}
@@ -255,12 +259,33 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                 emitted++;
             }
     }
+    final int[] effects=new int[32];
+    int effectCount;
+    World effectWorld;
+    long nextEffects;
     void drawMaterialEffects(){
-        int sites=0;float t=(System.nanoTime()*1e-9f)%10000f;
-        for(int y=Math.max(1,(int)world.y-9);y<Math.min(World.H,(int)world.y+7)&&sites<32;y++)for(int z=Math.max(0,(int)world.z-9);z<Math.min(world.depth,(int)world.z+10)&&sites<32;z++)for(int x=Math.max(0,(int)world.x-9);x<Math.min(world.width,(int)world.x+10)&&sites<32;x++){
-            int b=world.get(x,y,z);boolean burning=Materials.burning(world,x,y,z);
-            if(b!=Materials.CRYSTAL&&b!=Materials.EMBER&&!burning)continue;sites++;float phase=(t*.7f+x*.31f+z*.17f)%1f;
-            if(burning){boolean wet=false;for(int[] d:MaterialReactions.NEIGHBORS)if(world.get(x+d[0],y+d[1],z+d[2])==10)wet=true;if(wet)continue;
+        long now=System.nanoTime();
+        if(effectWorld!=world||now>=nextEffects){
+            effectWorld=world;nextEffects=now+(lightEffects?200000000L:100000000L);
+            effectCount=0;
+            int px=(int)world.x,py=(int)world.y,pz=(int)world.z;
+            for(int y=Math.max(1,py-9);y<Math.min(World.H,py+7)&&effectCount<32;y++)
+                for(int z=Math.max(0,pz-9);z<Math.min(world.depth,pz+10)&&effectCount<32;z++)
+                    for(int x=Math.max(0,px-9);x<Math.min(world.width,px+10)&&effectCount<32;x++){
+                        int b=world.get(x,y,z);
+                        if(b==Materials.CRYSTAL||b==Materials.EMBER||b==Materials.COAL&&Materials.burning(world,x,y,z))
+                            effects[effectCount++]=world.idx(x,y,z);
+                    }
+        }
+        float t=(now%1000000000000L)*1e-9f;
+        for(int i=0;i<effectCount;i++){
+            int index=effects[i],x=index%world.width,z=index/world.width%world.depth,y=index/world.width/world.depth;
+            if(world.machines.hidden.get(index)||!frustum.intersects(x,y,z,x+1,y+3,z+1))continue;
+            int b=world.get(x,y,z);
+            boolean burning=Materials.burning(world,x,y,z);
+            if(b!=Materials.CRYSTAL&&b!=Materials.EMBER&&!burning)continue;
+            float phase=(t*.7f+x*.31f+z*.17f)%1f;
+            if(burning){
                 particle(x+.3f,y+1+phase*.65f,z+.35f,.16f,.30f*(1-phase)+.10f,.13f,24);
                 particle(x+.6f,y+1.2f+phase*1.1f,z+.6f,.18f,.15f,.18f,3);
             }else particle(x+.15f+phase*.6f,y+1.05f+(float)Math.sin(t+x)*.13f,z+.5f,.045f,.045f,.045f,b==Materials.CRYSTAL?35:36);
@@ -300,21 +325,24 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         Gondolas g=r.cabins;
         float cx=r.px[0],cy=r.py[0],cz=r.pz[0];
         if(Math.abs(cx-world.x)>55||Math.abs(cz-world.z)>55)return;
-        int segments=g.count*6;
+        float radius=g.radius+4;
+        if(!frustum.intersects(cx-radius,cy-radius,cz-radius,cx+radius,cy+radius,cz+radius))return;
+        int detail=lightEffects?3:6,segments=g.count*detail;
         float lastX=0,lastY=0,lastZ=0;
         for(int i=0;i<=segments;i++){
             double t=r.pose+i*Machines.TAU/(double)segments;
             float offset=g.radius*(float)Math.sin(t);
             float x=cx+(g.alongX?0:offset),y=cy-g.radius*(float)Math.cos(t),z=cz-(g.alongX?offset:0);
             if(i>0)beam(lastX,lastY,lastZ,x,y,z,.14f,17);
-            if(i%6==0&&i<segments){
+            if(i%detail==0&&i<segments){
                 beam(cx,cy,cz,x,y,z,.09f,17);
-                beam(x,y,z,g.x[i/6],y,g.z[i/6],.14f,11);
+                beam(x,y,z,g.x[i/detail],y,g.z[i/detail],.14f,11);
             }
             lastX=x;lastY=y;lastZ=z;
         }
         for(int i=0;i<g.count;i++){
             float x=g.x[i],y=g.y[i],z=g.z[i],h=Gondolas.HALF;
+            if(!frustum.intersects(x-2,y-1,z-2,x+2,y+3,z+2))continue;
             int color=27+i%5;
             cube(x-h,y-.16f,z-h,h*2,.16f,h*2,9);
             cube(x-h,y+Gondolas.HEIGHT,z-h,h*2,.16f,h*2,color);
@@ -377,6 +405,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             x+=80*Math.round((world.x-x)/80);
             float z=i*29%80;z+=80*Math.round((world.z-z)/80);
             float y=World.H+3+i%4+(1-weather.cloud)*30;
+            if(!frustum.intersects(x-7,y,z-4,x+7,y+3,z+4))continue;
             actorPart(x,y,z,0,-6,0,-3,12,weather.cloud*1.3f,6,12);
             actorPart(x,y,z,0,-3,0,-2,6,weather.cloud*2.7f,5,12);
         }
@@ -385,10 +414,11 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         for(Ships.Hull h:world.ships.all.values())
             for(int j=eye;j<World.H;j++)if(h.at(world.x,j,world.z))return;
         // Bound both the number of drops and the cost of checking for roofs.
-        for(int i=0;i<72*weather.rain;i++){
+        for(int i=0;i<(lightEffects?24:72)*weather.rain;i++){
             float x=(i*67%109)*.11f,z=(i*43%113)*.106f;
             x+=12*Math.round((world.x-x)/12);z+=12*Math.round((world.z-z)/12);
             float y=eye+5-((weather.fall+i*.618f)%1)*7;
+            if(!frustum.intersects(x,y,z,x+.02f,y+.24f,z+.02f))continue;
             if(!weather.exposed(world,(int)Math.floor(x),(int)y,(int)Math.floor(z)))continue;
             actorPart(x,y,z,0,0,0,0,.018f,.23f,.018f,12);
         }
@@ -397,6 +427,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         for(Wildlife.Animal a:world.wildlife.nearby){
             float x=a.px,y=a.py,z=a.pz,r=a.yaw;
             if((x-world.x)*(x-world.x)+(z-world.z)*(z-world.z)>22*22||Math.abs(y-world.y)>18)continue;
+            if(!frustum.intersects(x-1,y-.2f,z-1,x+1,y+2,z+1))continue;
             boolean duck=a.kind==Wildlife.DUCK,hare=a.kind==Wildlife.HARE;
             float scale=hare?.63f:duck?.72f:1;
             if(a.joy>0){
@@ -432,9 +463,9 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         tracks.link(world);
         for(Tracks.Node n:tracks.nodes.values()){
             float x=n.x-world.x,y=n.y-world.y,z=n.z-world.z,d=x*x+y*y+z*z;
-            if(d>1024)continue;
+            if(d>1024||!frustum.intersects(n.x-2,n.y-2,n.z-2,n.x+3,n.y+3,n.z+3))continue;
             int accent=Tracks.TILES[n.kind];
-            if(d>400){
+            if(d>(lightEffects?196:400)){
                 beam(n.x(0),n.y(0),n.z(0),n.x(1),n.y(1),n.z(1),.18f,accent);
                 continue;
             }
@@ -463,6 +494,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             for(int i=0;i<r.parts.length;i++){
                 float x=r.px[i],y=r.py[i],z=r.pz[i];
                 if(Math.abs(x-world.x)>55||Math.abs(z-world.z)>55)continue;
+                if(!frustum.intersects(x-1,y-1,z-1,x+1,y+1,z+1))continue;
                 int type=r.parts[i].type;
                 for(int face=0;face<6;face++){
                     int tile=type==1?(face==2?1:face==3?2:13):type==5&&face>=2&&face<=3?14:Materials.tile(type);
@@ -512,6 +544,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                 int a=Ships.x(p),b=Ships.y(p),c=Ships.z(p),type=world.get(a,b,c);
                 if(type==0)continue;
                 float px=h.px(p),pz=h.pz(p);
+                if(!frustum.intersects(px-1,b-.1f,pz-1,px+1,b+1.1f,pz+1))continue;
                 shipBlock(h,px,b,pz,Materials.tile(type),h.faces[index]);
                 if(h.activeMotor(world,p))
                     actorPart(px,b,pz,h.yaw,-.51f,.1f,-.51f,1.02f,.1f,1.02f,11);
@@ -537,7 +570,8 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             for(int z=Math.max(1,pz-12);z<Math.min(world.depth-1,pz+13);z++){
                 long hash=(world.seed^(x*73856093L)^(z*19349663L))*0x9E3779B97F4A7C15L;
                 hash^=hash>>>32;
-                if((hash&15)!=0||drawn>=64)continue;
+                if((hash&(lightEffects?31:15))!=0||drawn>=64)continue;
+                if(!frustum.intersects(x-1,world.y-10,z-1,x+2,world.y+11,z+2))continue;
                 int top=-1;
                 for(int y=World.H-2;y>=World.SEA;y--)if(world.get(x,y,z)==1&&world.get(x,y+1,z)==0){top=y;break;}
                 if(top<0||Math.abs(top+1-world.y)>9)continue;

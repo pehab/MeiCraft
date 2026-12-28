@@ -27,7 +27,7 @@ final class TrackControls {
         MainActivity a=game.activity;a.paused=true;
         new AlertDialog.Builder(a).setTitle("Deine erste Achterbahn").setMessage(
             "Baue eine Reihe fester Blöcke. Drei Blöcke darüber bleiben frei. Benachbarte Schienen verbinden sich gerade, um die Ecke oder über eine Blockstufe. Lass zwischen parallelen Strecken eine Reihe frei.\n\n"+
-            "Wähle die Schienenart. Ziele auf den Unterbau und drücke + zum Verlegen oder Ersetzen. − entfernt nur die Schiene. Ein Material in der Leiste beendet den Schienenbau.\n\n"+
+            "Wähle die Schienenart. Ziele auf den Unterbau und drücke + zum Verlegen oder Ersetzen. − entfernt nur die Schiene. Tippe zum Beenden auf »Fertig«.\n\n"+
             "Beginne mit einer Station und zwei Antrieben. Vor und auf längeren Anstiegen brauchst du Schub. Vor der Zielstation helfen Bremsen. Für Sprünge lege hinter der Schanze eine lange gerade Landestrecke an.\n\n"+
             "Tippe nahe der Station auf Einsteigen oder ziele auf die Station und drücke ⚙. Wische während der Fahrt zum Umschauen. Mit Geradeaus blickst du wieder nach vorn. An einer Weiche schaltet ⚙ zwischen Streckenpaaren um. Während der Fahrt steigst du mit ⚙ aus.")
             .setPositiveButton("Verstanden",null).setOnDismissListener(d->a.resumePlay()).show();
@@ -68,31 +68,18 @@ final class TrackControls {
             ||w.machines.riding(w)!=null)return null;
         return w.tracks.nearby(w);
     }
-    boolean boardNearby(){
-        World w=game.world;
-        synchronized(w){
-            Node n=nearby(w);
-            if(n==null)return false;
-            board(w,n);return true;
-        }
-    }
     void board(World w,Node station){
         if(station.a==null)game.message("Erst die Station mit der Strecke verbinden");
         else if(station.b==null)start(w,station,-1);
         else game.drives.choose("Fahrtrichtung",new String[]{"Losfahren · "+station.direction(station.a),"Losfahren · "+station.direction(station.b)},
             i->start(w,station,i==0?-1:1));
     }
-    boolean use(){
-
-        World w=game.world;
-        synchronized(w){
-            if(w.tracks.ride.active()){leave(w);return true;}
-            if(game.drives.editing()||game.mechanics.stage!=0||w.tracks.nodes.isEmpty())return false;
+    Node target(World w,int[] hit){
+            if(game.drives.editing()||game.mechanics.stage!=0||w.tracks.nodes.isEmpty())return null;
             w.tracks.link(w);
-            int[] hit=w.ray(6);
             Node n=hit==null?null:w.tracks.get(w,hit[0],hit[1],hit[2]);
             if(n==null&&hit!=null&&(w.machines.button(hit[0],hit[1],hit[2])!=null||
-                w.mechanics.at(w,hit[0],hit[1],hit[2])!=null))return false;
+                w.mechanics.at(w,hit[0],hit[1],hit[2])!=null))return null;
             if(n==null){
                 int y=(int)Math.floor(w.y-1.6f)-1;
                 n=w.tracks.get(w,(int)w.x,y,(int)w.z);
@@ -101,6 +88,14 @@ final class TrackControls {
                 Node close=nearby(w);
                 if(close!=null)n=close;
             }
+            return n;
+    }
+    boolean use(){
+
+        World w=game.world;
+        synchronized(w){
+            if(w.tracks.ride.active()){leave(w);return true;}
+            Node n=target(w,w.ray(6));
             if(n==null)return false;
             if(n.kind==Tracks.SWITCH){
                 if(n.degree<3)game.message("Weiche · drei Anschlüsse nötig");

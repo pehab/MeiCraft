@@ -11,6 +11,7 @@ final class GameView {
     final ShipControls helm=new ShipControls(this);
     final MainActivity activity; final TrackControls rail;final MachineControls drives;final ArtTools art;final MechanicsController mechanics;final GLSurfaceView gl;final VoxelRenderer renderer;final Hud hud;
     volatile World world,renderedWorld;
+    volatile boolean economy;
     volatile boolean lookOnly,showPlayerHints=true;
     volatile int[] target;
     volatile float forward,strafe,vertical;
@@ -20,7 +21,7 @@ final class GameView {
     void resetMotion(){velocityY=pushX=pushY=pushZ=0;grounded=false;}
     int moveId=-1,lookId=-1,verticalId=-1,mineId=-1;float lookX,lookY,knobX,knobY,mineTime;int[] miningTarget;volatile String status="";volatile long statusUntil;
     static final int[] COLORS={0,0xff79b94f,0xff986a45,0xff8c9397,0xffdfcd91,0xff9c7246,0xff47944d,0xffbd6954,0xffb9e1e8,0xffbf955f,0xff3c9dbd,0xffffdb76,0xffe8f4f7,0xffaa8b77,0xffbac4ca,0xffff6624,0xff634a42,0xff6c7077,0xff242832,0xff474c57,0xff69d8e8,0xfff4a54a,0xffb9b4f5,0xff626d83};
-    GameView(MainActivity activity,World world){this.activity=activity;art=new ArtTools(this);drives=new MachineControls(this);rail=new TrackControls(this);mechanics=new MechanicsController(activity);root=new FrameLayout(activity);this.world=world;lookOnly=activity.getSharedPreferences("play-settings",0).getBoolean("lookOnly",false);showPlayerHints=activity.getSharedPreferences("play-settings",0).getBoolean("showPlayerHints",true);
+    GameView(MainActivity activity,World world){this.activity=activity;art=new ArtTools(this);drives=new MachineControls(this);rail=new TrackControls(this);mechanics=new MechanicsController(activity);root=new FrameLayout(activity);this.world=world;economy=activity.getSharedPreferences("play-settings",0).getBoolean("economy",false);lookOnly=activity.getSharedPreferences("play-settings",0).getBoolean("lookOnly",false);showPlayerHints=activity.getSharedPreferences("play-settings",0).getBoolean("showPlayerHints",true);
         gl=new GLSurfaceView(activity);gl.setEGLContextClientVersion(2);gl.setPreserveEGLContextOnPause(true);renderer=new VoxelRenderer(this);gl.setRenderer(renderer);root.addView(gl,new FrameLayout.LayoutParams(-1,-1));hud=new Hud(activity);root.addView(hud,new FrameLayout.LayoutParams(-1,-1));root.setKeepScreenOn(true);
     }
     Context getContext(){return activity;}
@@ -113,11 +114,14 @@ final class GameView {
         if(!w.survival.notice.isEmpty()){message(w.survival.notice);w.survival.notice="";}
     }
     final class Hud extends View {
+        PlayActions shown=PlayActions.NONE;
+        float actionLeft;
+        final Typeface medium=Typeface.create("sans-serif-medium",Typeface.NORMAL);
         final Paint p=new Paint(3);final RectF rect=new RectF();float scale=1,offsetX,offsetY;float joyX=111,joyY=390,designW=960,designH=540,mineX=826,placeX=897,actionY=300,upX=897,downX=826,flyY=390,barX=260,barY=472,paletteX=716;
         final MaterialBar bar=new MaterialBar();int barId=-1;final Bitmap atlas;final Rect tile=new Rect();final RectF icon=new RectF();
         Hud(Context context){super(context);Bitmap image=null;try(java.io.InputStream in=context.getAssets().open("blocks.png")){image=BitmapFactory.decodeStream(in);}catch(java.io.IOException ignored){}atlas=image;}
         void box(Canvas c,float x,float y,float w,float h,int color){p.setColor(color);rect.set(x,y,x+w,y+h);c.drawRoundRect(rect,13,13,p);}
-        void text(Canvas c,String s,float x,float y,float size,int color){p.setColor(color);p.setTextSize(size);p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));c.drawText(s,x,y,p);}
+        void text(Canvas c,String s,float x,float y,float size,int color){p.setColor(color);p.setTextSize(size);p.setTypeface(medium);c.drawText(s,x,y,p);}
         void center(Canvas c,String s,float x,float y,float size,int color){p.setTextSize(size);text(c,s,x-p.measureText(s)/2,y,size,color);}
         void layoutHud(){
             int left=0,right=0,top=0,bottom=0;
@@ -131,11 +135,18 @@ final class GameView {
         @Override protected void onDraw(Canvas c){World drawing=world;if(drawing==null)return;synchronized(drawing){super.onDraw(c);long flash=art.flash-System.currentTimeMillis();if(flash>0)c.drawColor(((int)Math.min(160,flash/2)<<24)|0x99edff);layoutHud();c.save();c.translate(offsetX,offsetY);c.scale(scale,scale);
             box(c,20,16,221,55,0xbb153d42);text(c,"meiCraft",34,41,23,0xffffdb76);text(c,world.online?"ONLINE · "+Story.TOOLS[world.progress.tool()]:world.story?"STORY · "+Story.TOOLS[world.progress.tool()]:"OFFLINE · KREATIV",35,59,11,0xffd1e8e6);
             box(c,designW-93,18,72,49,0xcc153d42);center(c,"☰",designW-57,51,25,Color.WHITE);
-            box(c,designW-180,18,72,49,(drives.editing()||mechanics.stage>0)?0xfff6d16c:0xcc153d42);center(c,"⚙",designW-144,51,27,(drives.editing()||mechanics.stage>0)?0xff153d42:Color.WHITE);
             World w=world;int[] hit=target;
+            box(c,designW-200,18,96,49,0xdd153d42);
+            center(c,"Bauen",designW-152,49,16,Color.WHITE);
+            shown=PlayActions.choose(GameView.this,w,hit);
+            actionLeft=designW-(w.boat.active||drives.cabin(w)!=null?365:177);
+            if(shown!=PlayActions.NONE){
+                box(c,actionLeft,actionY-94,151,52,0xffffdb76);
+                center(c,"⚙ "+shown.label,actionLeft+75,actionY-62,16,0xff153d42);
+            }
             OnlineSession online=activity.online==null?null:activity.online.session;if(w.online&&online!=null){box(c,20,80,340,32,0xbb153d42);text(c,online.loading||online.streaming?"Umgebung wird nachgeladen …":online.healthy?(online.side*World.W)+" × "+(online.side*World.D)+" · X "+(int)w.x+" / Z "+(int)w.z:"Verbindung unterbrochen · Bauen pausiert",30,101,12,Color.WHITE);drawWorldMap(c,online);if(showPlayerHints)for(VoxelRenderer.PlayerLabel label:renderer.playerLabels){float xx=(label.x-offsetX)/scale,yy=(label.y-offsetY)/scale;center(c,label.name,xx,yy,12,label.color);}}
-            {box(c,250,18,80,49,w.story&&w.progress.ready()?0xfff6d16c:0xcc153d42);center(c,w.online?"WERKBANK":"STORY",290,49,w.online?11:14,w.story&&w.progress.ready()?0xff153d42:Color.WHITE);if(w.story&&!w.online){float yy=w.online||designW<960?122:80;box(c,20,yy,designW<960?500:410,48,0xbb153d42);text(c,w.progress.goal(),31,yy+20,12,Color.WHITE);text(c,"− halten: abbauen · STORY: Auftrag / Rezepte",31,yy+38,11,0xffd1e8e6);}}
-            if(hit!=null){box(c,(designW-266)/2,designW<960?82:20,266,31,0x99152c32);center(c,(w.nature.spring(hit[0],hit[1],hit[2])?"Lavaquelle · nachfüllbar":w.nature.stream(hit[0],hit[1],hit[2])?World.NAMES[w.get(hit[0],hit[1],hit[2])]+" · fließend":World.NAMES[w.get(hit[0],hit[1],hit[2])]+(w.forge.heat(hit[0],hit[1],hit[2])>0?" · glüht "+Math.round(w.forge.heat(hit[0],hit[1],hit[2])*100)+" %":"")),designW/2,designW<960?103:41,15,Color.WHITE);}
+            {box(c,250,18,80,49,w.story&&w.progress.ready()?0xfff6d16c:0xcc153d42);center(c,w.online?"WERKBANK":w.story?"STORY":"MODUS",290,49,w.online?11:14,w.story&&w.progress.ready()?0xff153d42:Color.WHITE);if(w.story&&!w.online){float yy=w.online||designW<960?122:80;box(c,20,yy,designW<960?500:410,48,0xbb153d42);text(c,w.progress.goal(),31,yy+20,12,Color.WHITE);text(c,"− halten: abbauen · STORY: Auftrag / Rezepte",31,yy+38,11,0xffd1e8e6);}}
+            if(hit!=null){box(c,(designW-266)/2,designW<960?132:20,266,31,0x99152c32);center(c,(w.nature.spring(hit[0],hit[1],hit[2])?"Lavaquelle · nachfüllbar":w.nature.stream(hit[0],hit[1],hit[2])?World.NAMES[w.get(hit[0],hit[1],hit[2])]+" · fließend":World.NAMES[w.get(hit[0],hit[1],hit[2])]+(w.forge.heat(hit[0],hit[1],hit[2])>0?" · glüht "+Math.round(w.forge.heat(hit[0],hit[1],hit[2])*100)+" %":"")),designW/2,designW<960?153:41,15,Color.WHITE);}
             float cx=(getWidth()/2f-offsetX)/scale,cy=(getHeight()/2f-offsetY)/scale;p.setColor(0xddffffff);p.setStrokeWidth(2);c.drawLine(cx-10,cy,cx-3,cy,p);c.drawLine(cx+3,cy,cx+10,cy,p);c.drawLine(cx,cy-10,cx,cy-3,p);c.drawLine(cx,cy+3,cx,cy+10,p);
             if(!helm.line.isEmpty()){
                 box(c,designW/2-170,designH-132,340,36,0xe6153d42);
@@ -155,23 +166,15 @@ final class GameView {
                 }
                 box(c,designW/2-180,designH-76,360,48,0xe6153d42);
                 String state=w.boat.notice.isEmpty()?Math.round(Math.abs(w.boat.speed)*3.6f)+" km/h":w.boat.notice;
-                center(c,state+"   ·   ⚙ Aussteigen",designW/2,designH-46,17,0xffffdb76);
+                center(c,state,designW/2,designH-46,17,0xffffdb76);
                 c.restore();return;
             }
-            Wildlife.Animal pet=helm.driving<0&&!drives.editing()&&mechanics.stage==0?w.wildlife.target(w):null;
-            if(pet!=null)center(c,"⚙ "+pet.name()+" streicheln",cx,cy+45,17,0xffffdb76);
-            else if(hit!=null&&w.get(hit[0],hit[1],hit[2])==10&&!w.tracks.ride.active())
-                center(c,"⚙ Schiff starten",designW/2,designH/2+45,16,0xffffdb76);
             if(w.tracks.ride.active()){
                 box(c,designW/2-145,designH-76,290,48,0xe6153d42);
                 box(c,designW/2-75,designH-137,150,49,0xffffdb76);
                 center(c,"Geradeaus",designW/2,designH-106,17,0xff153d42);
-                center(c,Math.round(w.tracks.ride.speed*3.6f)+" km/h   ·   ⚙ Aussteigen",designW/2,designH-46,18,0xffffdb76);
+                center(c,Math.round(w.tracks.ride.speed*3.6f)+" km/h",designW/2,designH-46,18,0xffffdb76);
                 c.restore();return;
-            }
-            if(rail.nearby(w)!=null){
-                box(c,designW-170,actionY-94,145,52,0xffffdb76);
-                center(c,"Einsteigen",designW-97,actionY-62,18,0xff153d42);
             }
             joystick(c,joyX,joyY,knobX,knobY,"BEWEGEN");
             if(!lookOnly||drives.editing()||mechanics.stage>0){button(c,mineX,actionY,"−",rail.tool>=0?"ENTFERNEN":drives.editing()?"ZURÜCK":art.spraying?"LÖSCHEN":w.story&&w.survival.aimed(w)!=null?"ANGRIFF":hit!=null&&Nature.liquid(w.get(hit[0],hit[1],hit[2]))?"EIMER":"ABBAUEN");button(c,placeX,actionY,"+",rail.tool>=0?"VERLEGEN":drives.editing()?"WÄHLEN":art.spraying?"SPRÜHEN":"SETZEN");}else{box(c,mineX-35,actionY-25,placeX-mineX+70,50,0xbb153d42);center(c,"UMSCHAUEN",(mineX+placeX)/2,actionY+5,13,0xffffdb76);}
@@ -186,7 +189,7 @@ final class GameView {
             c.restore();if(bar.offset>0)center(c,"‹",barX+4,barY+33,22,Color.WHITE);if(bar.offset<bar.max())center(c,"›",barX+444,barY+33,22,Color.WHITE);
             box(c,paletteX,barY,49,52,0xbb193c43);center(c,"…",paletteX+24,barY+32,25,Color.WHITE);
             int tool=rail.tool;
-            center(c,tool>=0?"Gleisbau · "+Tracks.NAMES[tool]+" · Material zum Beenden antippen":art.spraying?"Sprühdose · "+art.name:World.NAMES[w.selected]+(w.story?" ("+w.progress.inventory[w.selected]+")":"")+"  ·  "+(w.flying?"Fliegen":"Laufen"),designW/2,barY-14,14,Color.WHITE);
+            center(c,tool>=0?"Gleisbau · "+Tracks.NAMES[tool]+" · Zum Beenden auf Fertig tippen":art.spraying?"Sprühdose · "+art.name:World.NAMES[w.selected]+(w.story?" ("+w.progress.inventory[w.selected]+")":"")+"  ·  "+(w.flying?"Fliegen":"Laufen"),designW/2,barY-14,14,Color.WHITE);
             if(w.story&&!w.online){
                 box(c,designW-310,80,290,48,0xcc153d42);
                 center(c,w.survival.phase()+" · "+w.survival.secondsToChange()+" s · Gegner "+(w.survival.enemiesEnabled?w.survival.mobs.size():"aus"),designW-165,99,12,Color.WHITE);
@@ -234,7 +237,18 @@ final class GameView {
             if(action==MotionEvent.ACTION_CANCEL){clearInput();return true;}
             if(activity.paused){clearInput();return true;}
             if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
-                if(x>=designW-180&&x<=designW-108&&y>=18&&y<67){if(!petAnimal()&&!helm.use()&&!boatAction()&&!rail.use()&&!drives.use())mechanics.use();return true;}
+                if(x>=designW-200&&x<=designW-104&&y>=18&&y<67){
+                    new PlayMenu(GameView.this).tools();
+                    return true;
+                }
+                if(shown!=PlayActions.NONE&&x>=actionLeft&&x<=actionLeft+151&&Math.abs(y-actionY+68)<=26){
+                    World current=world;
+                    synchronized(current){
+                        if(shown==PlayActions.choose(GameView.this,current,current.ray(6)))shown.run(GameView.this);
+                        else message("Noch einmal anvisieren");
+                    }
+                    return true;
+                }
                 if(world.tracks.ride.active()){
                     if(x>designW-100&&y<78)activity.menu();
                     else if(Math.abs(x-designW/2)<=75&&y>=designH-137&&y<=designH-88){
@@ -257,7 +271,6 @@ final class GameView {
                     else if(lookId<0){lookId=id;lookX=x;lookY=y;}
                     return true;
                 }
-                if(x>=designW-170&&x<=designW-25&&Math.abs(y-actionY+68)<=26&&rail.boardNearby())return true;
                 if(x>=250&&x<=330&&y>=18&&y<67){clearInput();if(world.online&&activity.online!=null)activity.online.workbench();else if(world.story)activity.storyMenu();else activity.chooseMode();return true;}
                 if(x>designW-100&&y<78){clearInput();activity.menu();return true;}
                 if(liftTouch(x,y))return true;

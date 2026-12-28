@@ -67,7 +67,7 @@ final class MachineControls {
         new AlertDialog.Builder(a).setTitle("Bauen und fahren").setMessage(
             "Aufzug\nBaue eine feste Plattform bis 5 × 5. Markiere mit + zwei gegenüberliegende Ecken. Für einen einzigen Block wähle ihn zweimal. Wähle 2 bis 6 feste Rufschalter neben dem Schacht. Der erste gehört zur Starthöhe, die anderen sitzen entsprechend höher oder tiefer. Lass zwei Blöcke Kopffreiheit. Eine Druckplatte direkt unter dem Rufschalter öffnet bei Ankunft deine Tür.\n\n"+
             "Drehmotor\nWähle die Achse, dann mit + den Drehpunkt und bis zu 24 weitere Blöcke. Halte den ganzen Drehkreis frei. Bei X und Z kannst du danach im Menü Gondeln anbauen. Mit ⚙ geht es zum festen Schalter neben dem Drehkreis.\n\n"+
-            "Mit − nimmst du die letzte Auswahl zurück. ⚙ speichert die Auswahl. Danach den Schalter anvisieren und ⚙ drücken. Auf dem Aufzug fahren ↓ und ↑ zur nächsten Etage. Für die Etagenwahl vom Schalter wegschauen und ⚙ drücken. Zum Mitfahren den Flugmodus ausschalten.")
+            "Mit − nimmst du die letzte Auswahl zurück. ⚙ speichert die Auswahl. Danach den Schalter anvisieren und ⚙ drücken. Auf dem Aufzug fahren ↓ und ↑ zur nächsten Etage. Für die Etagenwahl vom Schalter wegschauen und »Etage wählen« antippen. Zum Mitfahren den Flugmodus ausschalten.")
             .setPositiveButton("Verstanden",null).setOnDismissListener(d->a.resumePlay()).show();
     }
     synchronized void begin(int mode){

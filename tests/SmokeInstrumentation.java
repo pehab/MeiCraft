@@ -150,6 +150,7 @@ public final class SmokeInstrumentation extends Instrumentation {
    onGl(game,()->{
     w.x=17.5f;w.y=21;w.z=33.5f;w.pitch=-1.4f;w.yaw=0;
     check(game.boatAction()&&w.boat.active,"board from water target");
+    check(PlayActions.choose(game,w,null)==PlayActions.LAND,"always allow leaving boat");
     game.forward=1;
     for(int i=0;i<20;i++)game.tick(.05f);
     check(w.z<32&&w.boat.active,"sail with joystick");
@@ -172,7 +173,9 @@ public final class SmokeInstrumentation extends Instrumentation {
     Ships.Hull hull=Ships.scan(w,17,19,30);
     game.helm.save(w,null,hull);
     w.x=17.5f;w.z=30.5f;w.y=21.61f;w.yaw=0;w.pitch=-.8f;
-    check(game.helm.use()&&game.helm.driving==hull.helm,"take helm");
+    check(PlayActions.choose(game,w,w.ray(6))==PlayActions.HELM,"show steering action");
+    PlayActions.HELM.run(game);
+    check(game.helm.driving==hull.helm&&PlayActions.choose(game,w,null)==PlayActions.RELEASE,"take helm");
     game.forward=1;
     for(int i=0;i<15;i++)game.tick(.05f);
     check(w.z<29.5f&&w.ships.aboard(w)!=null,"ride custom deck");
@@ -198,7 +201,11 @@ public final class SmokeInstrumentation extends Instrumentation {
      game.rail.edit(w,new int[]{x,18,20},true);
     }
     w.x=20.5f;w.y=20.61f;w.z=23.5f;w.yaw=3.14f;w.pitch=0;
-    check(game.rail.use(),"board three blocks away facing away from station");
+    check(PlayActions.choose(game,w,null)==PlayActions.END_TOOL,"track tool can finish");
+    PlayActions.END_TOOL.run(game);
+    check(PlayActions.choose(game,w,w.ray(6))==PlayActions.BOARD,"show station three blocks away");
+    PlayActions.BOARD.run(game);
+    check(w.tracks.ride.active()&&PlayActions.choose(game,w,null)==PlayActions.EXIT,"board three blocks away facing away from station");
     game.turnX=250;game.turnY=-100;
     game.tick(.05f);
     check(w.tracks.ride.active()&&w.x>20.5f,"board and depart");
@@ -697,9 +704,11 @@ public final class SmokeInstrumentation extends Instrumentation {
    String report=String.valueOf(clipboard.getPrimaryClip().getItemAt(0).getText());
    check(report.contains("HTTP 429")&&report.contains("RESOURCE_EXHAUSTED")&&!report.contains(rest.key),"diagnostic report copies useful errors without API keys");
    runOnMainSync(controller::workbench);clickText("Weiterbauen");check(!activity.paused,"online workbench returns to the same world");
-   runOnMainSync(controller::menu);clickText("Online-Welt löschen");clickText("Abbrechen");check(activity.online==controller&&game.world==wide&&!activity.busy,"canceling owner deletion leaves online world and inventory intact");
-   session.owner="another-owner";runOnMainSync(controller::menu);
-   android.view.accessibility.AccessibilityNodeInfo menu=getUiAutomation().getRootInActiveWindow();check(menu==null||menu.findAccessibilityNodeInfosByText("Online-Welt löschen").isEmpty(),"non-owner has no online delete action");clickText("Weiterbauen");session.owner=rest.uid;
+   runOnMainSync(controller::menu);clickText("Bauwerkzeuge");clickText("Zurück zum Spiel");
+   check(!activity.paused,"tools return to the same world");
+   runOnMainSync(controller::menu);clickText("Hilfe und Einstellungen");clickText("Online-Welt löschen");clickText("Abbrechen");check(activity.online==controller&&game.world==wide&&!activity.busy,"canceling owner deletion leaves online world and inventory intact");
+   session.owner="another-owner";runOnMainSync(controller::menu);clickText("Hilfe und Einstellungen");
+   android.view.accessibility.AccessibilityNodeInfo menu=getUiAutomation().getRootInActiveWindow();check(menu==null||menu.findAccessibilityNodeInfosByText("Online-Welt löschen").isEmpty(),"non-owner has no online delete action");clickText("Zurück zum Menü");clickText("Weiterbauen");session.owner=rest.uid;
   }finally{
    session.close();runOnMainSync(()->activity.paused=true);onGl(game,()->{game.replace(original);activity.world=original;});runOnMainSync(()->{activity.online=previous;activity.file=oldFile;activity.paused=false;activity.handler.postDelayed(activity.autosave,30000);});
   }

@@ -30,7 +30,7 @@ final class ShipControls {
                 Hull next=scan(w,hit[0],hit[1],hit[2]);
                 game.activity.paused=true;game.clearInput();
                 new AlertDialog.Builder(game.activity).setTitle("Schiff · "+next.parts.size()+" Blöcke")
-                    .setMessage("Alle über Flächen verbundenen Blöcke fahren mit. Für eine andere Auswahl zuerst die Verbindung trennen oder Blöcke ergänzen.\n\nStell dich am goldenen Steuerblock aufs Deck, schau zum Bug und tippe ⚙. Die erste Blickrichtung legt vorwärts fest. Glutstein mit Wasserkontakt treibt an. Je weniger Blöcke, desto schneller fährt das Schiff mit denselben Motoren.\n\n"+motorInfo(w,next))
+                    .setMessage("Alle über Flächen verbundenen Blöcke fahren mit. Für eine andere Auswahl zuerst die Verbindung trennen oder Blöcke ergänzen.\n\nStell dich am goldenen Steuerblock aufs Deck, schau zum Bug und tippe auf »Steuern«. Die erste Blickrichtung legt vorwärts fest. Glutstein mit Wasserkontakt treibt an. Je weniger Blöcke, desto schneller fährt das Schiff mit denselben Motoren.\n\n"+motorInfo(w,next))
                     .setPositiveButton("Steuerblock festlegen",(d,i)->{
                         synchronized(w){if(w==game.world)save(w,null,next);}
                     }).setNegativeButton("Weiterbauen",null).setOnDismissListener(d->game.activity.resumePlay()).show();
@@ -41,7 +41,7 @@ final class ShipControls {
         game.activity.paused=true;game.clearInput();
         new AlertDialog.Builder(game.activity).setTitle("Schiff · "+h.parts.size()+" Blöcke")
             .setMessage(motorInfo(w,h)+
-                "\nBeim ersten Übernehmen zum Bug schauen und ⚙ drücken. Stick vor oder zurück zum Fahren. Seitlich lenken oder wischen.\n\nBeim Auflösen kehren die Blöcke zum Bauplatz zurück ("+x(h.helm)+" / "+z(h.helm)+").")
+                "\nBeim ersten Übernehmen zum Bug schauen und »Steuern« antippen. Stick vor oder zurück zum Fahren. Seitlich lenken oder wischen.\n\nBeim Auflösen kehren die Blöcke zum Bauplatz zurück ("+x(h.helm)+" / "+z(h.helm)+").")
             .setPositiveButton(driving<0?"Steuern":"Steuer abgeben",(d,i)->use())
             .setNeutralButton("Umbau",(d,i)->game.activity.handler.post(()->remove(w,h)))
             .setNegativeButton("Zurück",null).setOnDismissListener(d->game.activity.resumePlay()).show();
