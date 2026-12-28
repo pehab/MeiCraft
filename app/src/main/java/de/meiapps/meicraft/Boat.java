@@ -5,6 +5,15 @@ final class Boat {
     static final float EYE=1.84f;
     volatile boolean active;
     float speed,heading;
+    int power;
+    int capacity(World w){
+        return w.story||w.online?Math.min(4,w.progress.inventory[15]):4;
+    }
+    void shift(World w,int delta){
+        if(!active)return;
+        power=Math.max(0,Math.min(capacity(w),power+delta));
+    }
+    float limit(){return 5+power*3;}
     int water;
     String notice="";
     boolean fits(World w,float x,float z,float yaw){
@@ -26,16 +35,17 @@ final class Boat {
             throw new IllegalArgumentException("Näher ans Wasser gehen");
         water=y;heading=w.yaw;
         if(!fits(w,a,b,heading))throw new IllegalArgumentException("Mehr Platz auf dem Wasser nötig");
-        w.x=a;w.y=h;w.z=b;w.pitch=-.32f;speed=0;notice="";active=true;
+        w.x=a;w.y=h;w.z=b;w.pitch=-.32f;speed=0;power=0;notice="";active=true;
     }
-    void leave(){active=false;speed=0;notice="";}
+    void leave(){active=false;speed=0;power=0;notice="";}
     void tick(World w,float dt,float forward,float steer){
         if(!fits(w,w.x,w.z,heading)){leave();notice="Wasserweg blockiert · ausgestiegen";return;}
         float yaw=(float)Math.IEEEremainder(w.yaw-steer*dt*1.65f,Math.PI*2);
         if(fits(w,w.x,w.z,yaw))heading=yaw;
         w.yaw=heading;notice="";
-        float target=forward*(forward<0?2.5f:5f);
-        float change=dt*(forward==0?3.5f:6);
+        power=Math.min(power,capacity(w));
+        float target=forward*(forward<0?2.5f:limit());
+        float change=dt*(target<speed&&speed>5?16:forward==0?3.5f:6+power*2);
         speed+=Math.max(-change,Math.min(change,target-speed));
         float distance=speed*dt;
         int steps=Math.max(1,(int)Math.ceil(Math.abs(distance)/.1f));
