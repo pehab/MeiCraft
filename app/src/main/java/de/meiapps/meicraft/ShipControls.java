@@ -10,7 +10,7 @@ final class ShipControls {
     volatile int driving=-1;
     volatile boolean busy;
     volatile String line="";
-    long retry;
+    long retry,logAfter;
     ShipControls(GameView game){this.game=game;}
     void reset(){driving=-1;line="";retry=0;busy=false;releasing=false;}
     static String motorInfo(World w,Hull h){
@@ -155,7 +155,13 @@ final class ShipControls {
             }
         }
         boolean ok=h.drive(w,dt,Math.abs(fw)<.08f?0:fw,Math.abs(st)<.08f?0:st,swipe);
-        line=ok?Math.round(Math.abs(h.speed)*3.6f)+" km/h · Motoren "+h.thrust(w)+" · ⚙ Loslassen":"Blockiert · Richtung wechseln";
+        if(!ok&&w.online&&now>=logAfter){
+            logAfter=now+1000;
+            String action=Math.abs(fw)<.08f?"Stand":fw>0?"Vorwärts":"Rückwärts";
+            if(Math.abs(st)>.12f||swipe!=0)action+=swipe-st*dt*1.65f>0?" links":" rechts";
+            FirebaseRest.DIAGNOSTICS.shipStop(h.stopDetail(w,action));
+        }
+        line=ok?Math.round(Math.abs(h.speed)*3.6f)+" km/h · Motoren "+h.thrust(w)+" · ⚙ Loslassen":h.blockedMessage();
         if(w.online){
             if(!busy&&!s.pending&&now>=retry&&(h.dx!=h.ox||h.dz!=h.oz||h.angle!=h.yaw)){
                 Hull next=h.copy();next.until=now+8000;retry=now+300;

@@ -140,9 +140,27 @@ final class Ships {
         float forwardLimit(World w){
             return 2f+Math.min(12f,10f*thrust(w)/(float)Math.sqrt(parts.size()));
         }
+        String obstruction;
+        int obstructionX,obstructionY,obstructionZ;
+        boolean blocked(String reason,int i,int j,int k){
+            obstruction=reason;obstructionX=i;obstructionY=j;obstructionZ=k;return false;
+        }
+        String blockedMessage(){
+            String where=obstructionY<0?"":" · X "+obstructionX+" Y "+obstructionY+" Z "+obstructionZ;
+            return "Blockiert · "+obstruction+where;
+        }
+        String stopDetail(World w,String action){
+            byte[] size=shape();
+            boolean water=false;
+            for(int p:parts)if(wet(w,p)){water=true;break;}
+            return action+" · "+blockedMessage()+" · "+parts.size()+" Blöcke ("+size[4]+"×"+size[6]+"×"+size[5]+")"+
+                " · Steuer X "+(int)Math.floor(cx())+" Y "+y(helm)+" Z "+(int)Math.floor(cz())+
+                " · Drehung "+Math.round(Math.toDegrees(yaw))+"° · Wasser "+(water?"ja":"nein")+
+                " · aktive Motoren "+thrust(w)+" · Fußhöhe "+(w.y-1.6f);
+        }
         boolean fits(World w){
             bankX=bankZ=0;
-            if(w.online&&!w.ships.fullMap&&Math.hypot(ox,oz)>56)return false;
+            if(w.online&&!w.ships.fullMap&&Math.hypot(ox,oz)>56)return blocked("Zu weit vom Bauplatz",0,-1,0);
             boolean water=false;
             float radius=.5f*(Math.abs(cos)+Math.abs(sin))-.0001f;
             for(int p:parts){
@@ -150,21 +168,22 @@ final class Ships {
                 for(int u=(int)Math.floor(a-radius);u<=Math.floor(a+radius);u++)
                     for(int t=(int)Math.floor(c-radius);t<=Math.floor(c+radius);t++){
                         if(!overlaps(u+.5f-a,t+.5f-c,.5f))continue;
-                        if(u<=0||t<=0||u>=w.width-1||t>=w.depth-1)return false;
+                        if(u<=0||t<=0||u>=w.width-1||t>=w.depth-1)return blocked("Weltrand",u,b,t);
                         int k=w.idx(u,b,t),block=w.get(u,b,t);
-                        if(w.machines.reserved.get(k))return false;
-                        if(block!=0&&block!=10&&!parts.contains(key(u,b,t))){
+                        if(w.machines.reserved.get(k))return blocked("Mechanik",u,b,t);
+                        // A second vessel may already have left its stored building site.
+                        if(block!=0&&block!=10&&!parts.contains(key(u,b,t))&&!w.ships.hidden.get(k)){
                             float sx=a-u-.5f,sz=c-t-.5f;
                             if(Math.abs(sx)>Math.abs(sz))bankX=sx>0?1:-1;
                             else bankZ=sz>0?1:-1;
-                            return false;
+                            return blocked(World.NAMES[block],u,b,t);
                         }
                         if(block==10||w.get(u,b-1,t)==10)water=true;
                     }
                 if(!water&&wet(w,p))water=true;
-                if(w.ships.all.size()>1)for(Hull other:w.ships.all.values())if(other.helm!=helm&&other.at(a,b,c))return false;
+                if(w.ships.all.size()>1)for(Hull other:w.ships.all.values())if(other.helm!=helm&&other.at(a,b,c))return blocked("Anderes Schiff",(int)a,b,(int)c);
             }
-            return water;
+            return water||blocked("Kein Wasserkontakt",0,-1,0);
         }
         boolean deck(float a,float b,float c){
             float feet=b-1.6f;
@@ -189,8 +208,14 @@ final class Ships {
             if(carry){
                 float cs=(float)Math.cos(turn),sn=(float)Math.sin(turn);
                 float nx=cx()+cs*rx+sn*rz,nz=cz()-sn*rx+cs*rz;
-                if(!w.collides(nx,w.y,nz)){w.x=nx;w.z=nz;w.yaw=wrap(w.yaw+turn);}
-                else if(validate){pose(oldX,oldZ,oldYaw);return false;}
+                // deck() already established support within 0.075 blocks. A foot just
+                // below the surface would otherwise collide with its own floor in every direction.
+                float eye=Math.max(w.y,Math.round(w.y-1.6f)+1.601f);
+                if(!w.collides(nx,eye,nz)){w.x=nx;w.y=eye;w.z=nz;w.yaw=wrap(w.yaw+turn);}
+                else if(validate){
+                    pose(oldX,oldZ,oldYaw);
+                    return blocked("Am Steuer Platz machen",(int)nx,(int)eye,(int)nz);
+                }
             }
             if(hit(w.x,w.y,w.z))w.machines.escape(w);
             return true;
