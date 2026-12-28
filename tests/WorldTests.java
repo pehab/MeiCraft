@@ -3,7 +3,28 @@ import java.util.*;
 import java.io.*;
 public final class WorldTests {
  static int count;static void check(boolean b,String m){count++;if(!b)throw new AssertionError(m);}
+ static void discovery(){
+  World w=World.emptyOnlineTile(9);w.online=w.story=false;w.x=22;w.y=8;w.z=20;
+  Discovery d=w.discovery;
+  Arrays.fill(w.progress.inventory,999);
+  check(d.take()==0,"no collection from stock");
+  for(int i=0;i<Discovery.END;i++)check(!Discovery.title(i).isEmpty()&&!Discovery.hint(i).isEmpty(),"catalog "+i);
+  for(int i=0;i<4;i++)d.look(2,.1f);
+  d.look(-1,0);d.look(2,.1f);check(d.take()==0,"brief glances do not accumulate");
+  for(int i=0;i<5;i++)d.look(2,.1f);
+  check(d.take()==4,"duck under crosshair");
+  d.reaction(w,65,6,20,18,21);d.reaction(w,20,6,20,0,21);
+  check(d.take()==0,"remote or placed result is not a recipe");
+  w.set(20,5,20,15);w.place(20,6,20,18);
+  for(int i=0;i<3;i++)w.materials.step(w);
+  check(w.get(20,6,20)==21&&d.take()==(Discovery.bit(25)|Discovery.bit(31)),"ember reaction and result");
+  for(int i=0;i<8;i++)d.reaction(w,20,6,20,Discovery.FROM[i],Discovery.TO[i]);
+  check(Discovery.count(d.take(),2)==8,"all recipes");
+  for(int i=0;i<Discovery.MEDALS.length;i++)check(!Discovery.won(0,i)&&Discovery.won(Discovery.range(0,36),i),"medal "+i);
+  check(!Discovery.won(8,2)&&Discovery.won(24,2),"both rare species required");
+ }
  public static void main(String[]args)throws Exception{
+  discovery();
   RenderMetrics metrics=new RenderMetrics();
   metrics.frame(5000000,90000000);
   check(!metrics.reduced,"ignore isolated stutter");

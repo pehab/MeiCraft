@@ -57,7 +57,10 @@ final class MaterialReactions {
     void changed(int index){if(applying)return;states.remove(index);for(int[] d:NEIGHBORS){int i=index+d[0]+d[1]*World.W*World.D+d[2]*World.W;if(!"charcoal".equals(states.get(i)))states.remove(i);}}
     void step(World w){
         Space space=new Space(){public int get(int x,int y,int z){return w.get(x,y,z);}public boolean inside(int x,int y,int z){return w.contains(x,y,z)&&y>0;}public boolean occupied(int x,int y,int z){return w.overlapsPlayer(x,y,z);}public String token(int x,int y,int z){return "";}public String tag(int x,int y,int z){return w.contains(x,y,z)?states.getOrDefault(w.idx(x,y,z),touched.get(w.idx(x,y,z))?"user":""):"";}};
-        applying=true;try{for(Change c:plan(space,false,true)){w.set(c.x,c.y,c.z,c.type);if(active(c.tag)||c.tag.equals("charcoal"))states.put(w.idx(c.x,c.y,c.z),c.tag);else states.remove(w.idx(c.x,c.y,c.z));}}finally{applying=false;}
+        applying=true;try{for(Change c:plan(space,false,true)){
+            int before=w.get(c.x,c.y,c.z);
+            if(w.set(c.x,c.y,c.z,c.type))w.discovery.reaction(w,c.x,c.y,c.z,before,c.type);
+            if(active(c.tag)||c.tag.equals("charcoal"))states.put(w.idx(c.x,c.y,c.z),c.tag);else states.remove(w.idx(c.x,c.y,c.z));}}finally{applying=false;}
     }
     void write(DataOutputStream out)throws IOException{out.writeInt(states.size());for(Map.Entry<Integer,String> e:states.entrySet()){out.writeInt(e.getKey());out.writeUTF(e.getValue());}byte[] data=touched.toByteArray();out.writeInt(data.length);out.write(data);}
     static boolean validState(String tag,int block){if(tag.equals("charcoal"))return block==Materials.COAL;if(!tag.matches("(wood|coal|glass)_[12]_[a-f0-9]{1,16}"))return false;return block==(tag.startsWith("wood_")?5:tag.startsWith("coal_")?Materials.COAL:8);}

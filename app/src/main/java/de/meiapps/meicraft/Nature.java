@@ -74,10 +74,14 @@ public final class Nature {
             if(b==15&&adjacent(w,x,y,z,10))stone.set(i);
             if(b==4&&step%6==0&&adjacent(w,x,y,z,15))glass.set(i);
         }
-        for(int i=stone.nextSetBit(0);i>=0;i=stone.nextSetBit(i+1))w.set(i%World.W,i/(World.W*World.D),i/World.W%World.D,w.terrainVersion>=2?Materials.BASALT:3);
+        for(int i=stone.nextSetBit(0);i>=0;i=stone.nextSetBit(i+1)){
+            int x=i%World.W,y=i/(World.W*World.D),z=i/World.W%World.D;
+            int type=w.terrainVersion>=2?Materials.BASALT:3;
+            if(w.set(x,y,z,type))w.discovery.reaction(w,x,y,z,15,type);
+        }
         for(int i=glass.nextSetBit(0);i>=0;i=glass.nextSetBit(i+1)){
             int x=i%World.W,y=i/(World.W*World.D),z=i/World.W%World.D;
-            if(adjacent(w,x,y,z,15))w.set(x,y,z,8);
+            if(adjacent(w,x,y,z,15)&&w.set(x,y,z,8))w.discovery.reaction(w,x,y,z,4,8);
         }
     }
     private void grow(World w,int columns){

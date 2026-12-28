@@ -708,6 +708,14 @@ public final class SmokeInstrumentation extends Instrumentation {
    String report=String.valueOf(clipboard.getPrimaryClip().getItemAt(0).getText());
    check(report.contains("HTTP 429")&&report.contains("RESOURCE_EXHAUSTED")&&!report.contains(rest.key),"diagnostic report copies useful errors without API keys");
    runOnMainSync(controller::workbench);clickText("Weiterbauen");check(!activity.paused,"online workbench returns to the same world");
+   runOnMainSync(controller::menu);clickText("Entdeckerbuch");clickText("Materialien");
+   clickText("Geheimrezepte");clickText("Wechseln");clickText("Buch 2");
+   check(game.book.slot==1,"switch personal book");
+   runOnMainSync(()->game.book.collect(Discovery.bit(Discovery.RECIPES)));
+   check(new DiscoveryBook(game).bits==game.book.bits,"restore local collection");
+   clickText("Wechseln");clickText("Buch 1");
+   check(game.book.slot==0,"restore first book");
+   clickText("Zurück");check(!activity.paused,"return from book");
    runOnMainSync(controller::menu);clickText("Bauwerkzeuge");clickText("Zurück zum Spiel");
    check(!activity.paused,"tools return to the same world");
    runOnMainSync(controller::menu);clickText("Hilfe und Einstellungen");clickText("Online-Welt löschen");clickText("Abbrechen");check(activity.online==controller&&game.world==wide&&!activity.busy,"canceling owner deletion leaves online world and inventory intact");

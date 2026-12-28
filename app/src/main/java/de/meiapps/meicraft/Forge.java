@@ -52,11 +52,11 @@ public final class Forge {
             }
         }
         ores.clear();ores.putAll(nextOres);rituals.clear();rituals.putAll(nextRituals);
-        for(int i:smelted)if(w.blocks[i]==13&&lava(w,i)){w.set(i%World.W,i/LAYER,i/World.W%World.D,16);notice="Das Erz ist zu Roheisen erstarrt.";}
+        for(int i:smelted)if(w.blocks[i]==13&&lava(w,i)){if(w.set(i%World.W,i/LAYER,i/World.W%World.D,16))w.discovery.reaction(w,i%World.W,i/LAYER,i/World.W%World.D,13,16);notice="Das Erz ist zu Roheisen erstarrt.";}
         for(Ritual r:completed)if(matches(w,r.cells)){
             int output=Math.min(r.cells[2],r.cells[3]);
             for(int cell:r.cells)w.set(cell%World.W,cell/LAYER,cell/World.W%World.D,0);
-            w.set(output%World.W,output/LAYER,output/World.W%World.D,11);notice="Ein Leuchtstein entsteht aus der Glut.";
+            if(w.set(output%World.W,output/LAYER,output/World.W%World.D,11))w.discovery.reaction(w,output%World.W,output/LAYER,output/World.W%World.D,14,11);notice="Ein Leuchtstein entsteht aus der Glut.";
         }
         refreshGlow();
     }
