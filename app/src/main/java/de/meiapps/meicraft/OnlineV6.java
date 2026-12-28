@@ -129,8 +129,17 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
             r.revision=head.region(id);r.ownChanges=0;r.own.clear();r.complete=true;r.heads.clear();r.heads.putAll(head.heads);
             if((changed||!cachePrimed)&&s.regionCache!=null)s.regionCache.offer(id,new OnlineRegionCache.Snapshot(r.revision,java.time.Instant.EPOCH.toString(),r.versions,r.types,r.renewable,r.heads,r.tags));
             if(tile!=null){r.generated=true;if(initial){OnlineInventory.install(target,tile,id,s.side);s.markReady(id);}else s.activity.game.gl.queueEvent(()->{if(!s.closed&&s.world==target){synchronized(target){OnlineInventory.install(target,tile,id,s.side);}for(int x=id%s.side*World.W;x<(id%s.side+1)*World.W;x+=16)for(int z=id/s.side*World.D;z<(id/s.side+1)*World.D;z+=16)s.activity.game.renderer.dirty(x,z);s.markReady(id);}});}
+            synchronized(target){target.ships.includeTiles(ids,s.side);}
             if(initial&&portalNetwork&&ids.size()<s.side*s.side){
                 for(int extra=0;extra<s.side*s.side;extra++)if(!ids.contains(extra))ids.add(extra);
+            }
+        }
+        synchronized(target){
+            if(!target.ships.pending.isEmpty()){
+                if(initial)target.ships.finishLoading(target);
+                else s.activity.game.gl.queueEvent(()->{
+                    synchronized(target){if(!s.closed&&s.world==target)target.ships.finishLoading(target);}
+                });
             }
         }
         if(initial)s.report(s.activity.getString(R.string.loading_prepare),ids.size(),ids.size());
@@ -155,7 +164,12 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
             boolean art=WorldArt.special(tag),machine=Machines.tag(tag);
             if(machine||!world.machines.rigs.isEmpty())
                 world.machines.update(world,new Mechanics.Block(gx,y,gz,type),tag);
-            world.ships.update(world,Ships.key(gx,y,gz),tag);
+            int helm=Ships.key(gx,y,gz);
+            if(Ships.large(tag)&&!world.ships.all.containsKey(helm))world.ships.pending.put(helm,tag);
+            else{
+                world.ships.pending.remove(helm);
+                world.ships.update(world,helm,tag);
+            }
             world.tracks.update(world,gx,y,gz,tag);
             world.mechanics.update(world,gx,y,gz,type,art||machine||Ships.tag(tag)||Tracks.tag(tag)?"":tag);
             world.art.update(world,gx,y,gz,type,tag);
@@ -208,6 +222,9 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
                 OnlineChange change=new OnlineChange(sequence+1,id,x,b,z,type,false,OnlineWorld.randomId(),
                     OnlineChange.nonce(region.versions.getOrDefault(key,"")),f.uid,next==null?"user":next.encode());
                 commit(inventory,change,"Schiff");
+                if(old==null&&Ships.large(change.nature))synchronized(s.world){
+                    s.world.ships.update(s.world,p,change.nature);
+                }
                 region.versions.put(key,change.token);region.types.put(key,type);region.renewable.put(key,false);
                 region.own.add(change);region.ownChanges++;metadata(region,x,b,z,type,change.nature);
                 sequence++;revision++;s.inventory=inventory;s.inventoryVersion=Long.toString(revision);

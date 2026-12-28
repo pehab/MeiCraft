@@ -68,7 +68,44 @@ public final class ShipTests {
         for(int i=0;i<25;i++)h.drive(w,.02f,0,0,0);
         check(h.speed==0,"brake within half a second at 7 m/s");
     }
+    static void pirate()throws Exception{
+        World w=World.emptyOnlineTile(777);w.online=w.story=false;
+        for(int i=5;i<90;i++)for(int k=5;k<90;k++)w.set(i,12,k,10);
+        for(int i=35;i<=45;i++)for(int k=32;k<=63;k++)for(int j=13;j<=18;j++)
+            if(i==35||i==45||k==32||k==63||j==13||j==18)w.set(i,j,k,9);
+        for(int j=19;j<=41;j++)w.set(40,j,48,9);
+        for(int i=32;i<=48;i++)for(int j=23;j<=39;j++)if(i!=40)w.set(i,j,48,12);
+        w.x=40.5f;w.y=20.61f;w.z=53.5f;w.flying=false;
+        Hull rig=scan(w,40,18,53);String data=rig.encode();
+        check(rig.parts.size()==1327&&large(data)&&data.matches("mech_[A-Za-z0-9_-]{20,140}"),"pirate ship tag");
+        OnlineChange c=new OnlineChange(1,0,40,18,53,9,false,OnlineWorld.randomId(),"","parent",data);
+        check(OnlineChange.decode(c.encode(),"parent").nature.equals(data),"large journal codec");
+        w.set(32,23,48,0);w.set(33,22,48,12);
+        try{decode(w,rig.helm,data);throw new AssertionError("altered sail");}catch(java.io.IOException ok){}
+        w.set(32,23,48,12);w.set(33,22,48,0);
+        w.ships.update(w,rig.helm,data);
+        Hull h=w.ships.aboard(w);check(h!=null&&h.parts.equals(rig.parts),"on deck");
+        h.prepareSurface(w);int faces=0;
+        for(int mask:h.faces)faces+=Integer.bitCount(mask&63);
+        check(faces>0&&faces<4*h.parts.size(),"hidden faces");
+        check(h.move(w,2,1,.1f,true),"turn with mast");
+        World copy=World.decode(w.encode());Hull arrived=copy.ships.aboard(copy);
+        check(arrived!=null&&arrived.parts.equals(h.parts)&&arrived.yaw==h.yaw,"save large ship");
+        World online=World.onlineSpace(123,3);
+        int helm=key(172,18,87);
+        online.ships.pending.put(helm,data);
+        java.util.List<Integer> ids=new java.util.ArrayList<>();ids.add(1);
+        online.ships.includeTiles(ids,3);check(ids.contains(4),"load stern across sector boundary");
+        for(int p:rig.parts)online.set(x(p)+132,y(p),z(p)+34,9);
+        online.ships.finishLoading(online);
+        check(online.ships.all.get(helm).parts.size()==rig.parts.size(),"full online ship");
+        World limit=World.emptyOnlineTile(125);limit.set(10,12,10,10);
+        for(int i=10;i<74;i++)for(int k=10;k<74;k++)limit.set(i,13,k,9);
+        check(scan(limit,10,13,10).parts.size()==4096,"maximum raft");
+        limit.set(10,14,10,9);reject(()->scan(limit,10,13,10));
+    }
     public static void main(String[] args)throws Exception{
+        pirate();
         maneuver();
         speedTest(3,0,7.2f);
         speedTest(3,2,31.2f);

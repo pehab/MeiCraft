@@ -140,7 +140,21 @@ final class JournalChecks {
                 engine.commit(host.inventory,new OnlineChange(engine.sequence+1,id,40,46,40,20,false,OnlineWorld.randomId(),"","parent",gate.encode()));
                 engine.readSync();
             }
+            // The helm arrives in sector 0, the mast in sector 1.
+            World model=World.onlineSpace(777,3);
+            model.set(92,38,28,10);
+            for(int x=92;x<=99;x++)model.set(x,39,28,9);
+            for(int z=29;z<=34;z++)model.set(99,39,z,9);
+            for(int y=40;y<=44;y++)model.set(99,y,34,9);
+            Ships.Hull rig=Ships.scan(model,92,39,28);
+            for(int p:rig.parts){
+                int x=Ships.x(p);
+                engine.commit(host.inventory,new OnlineChange(engine.sequence+1,x/World.W,x%World.W,Ships.y(p),Ships.z(p),9,false,OnlineWorld.randomId(),"","parent",p==rig.helm?rig.encode():"user"));
+                engine.readSync();
+            }
             v(guest).start(false,"",3);
+            Ships.Hull received=guest.world.ships.all.get(rig.helm);
+            check(received!=null&&received.parts.equals(rig.parts),"join with large ship across two sectors");
             check(guest.readyRegions.size()==9&&!guest.streaming,"remote sectors installed before join returns");
             guest.world.art.refresh(guest.world,System.currentTimeMillis());
             check(guest.world.art.pairs.size()==2,"distant portal pair ready without walking or polling");
