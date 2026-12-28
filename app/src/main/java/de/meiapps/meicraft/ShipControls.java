@@ -58,6 +58,7 @@ final class ShipControls {
     boolean use(){
         World w=game.world;
         synchronized(w){
+            if(busy){game.message("Schiff wird gespeichert");return true;}
             if(driving>=0){
                 Hull h=w.ships.all.get(driving);driving=-1;game.clearInput();game.resetMotion();
                 if(w.online&&!busy&&h!=null&&h.pilot==token){
@@ -109,6 +110,9 @@ final class ShipControls {
             int id=(old==null?next:old).helm;
             require(w.ships.all.get(id)==old,"Schiff inzwischen geändert");
             if(old==null)require(scan(w,x(id),y(id),z(id)).parts.equals(next.parts),"Rumpf inzwischen geändert");
+            if(next==null){
+                for(int p:old.parts)require(!w.overlapsPlayer(x(p),y(p),z(p)),"Bitte den Bauplatz freimachen");
+            }
             if(w.online){
                 OnlineSession s=game.activity.online.session;
                 require(s!=null&&s.modern instanceof OnlineV6&&!s.streaming&&s.healthy,"Bitte auf Verbindung warten");
@@ -162,7 +166,10 @@ final class ShipControls {
             if(!h.fits(w,u,t)||!h.fits(w,u,next.dz)||!h.fits(w,next.dx,t))break;
             next.dx=u;next.dz=t;
         }
-        if(next.dx==h.dx&&next.dz==h.dz){line="Weg blockiert · ⚙ Loslassen";return true;}
+        if(next.dx==h.dx&&next.dz==h.dz){
+            line=w.online&&!w.ships.fullMap&&Math.hypot(h.dx,h.dz)>55?"Reichweite · Richtung Bauplatz fahren":"Weg blockiert · ⚙ Loslassen";
+            return true;
+        }
         if(w.online){next.until=now+8000;retry=now+500;}
         save(w,h,next,0);return true;
     }

@@ -10,6 +10,8 @@ public final class ShipTests {
         w.x=22.5f;w.z=23.5f;w.y=15.61f;w.flying=false;return w;
     }
     public static void main(String[] args)throws Exception{
+        World legacy=sea();
+        check(World.decode(legacy.encode()).ships.all.isEmpty(),"legacy save without ships");
         World w=sea();w.set(19,13,19,3);
         Hull hull=scan(w,22,13,23);
         check(hull.parts.size()==35,"only face connections");
@@ -45,6 +47,13 @@ public final class ShipTests {
         World peer=sea();peer.online=true;peer.ships.update(peer,h.helm,h.encode());
         check(peer.ships.all.get(h.helm).dx==5,"late join");
         check(h.encode().matches("mech_[A-Za-z0-9_-]{20,140}"),"journal size");
+        Hull max=new Hull(key(10,13,10));
+        for(int i=10;i<26;i++)for(int k=10;k<20;k++){
+            max.parts.add(key(i,13,k));max.lava.add(key(i,14,k));
+        }
+        check(max.encode().length()<=145&&decode(w,max.helm,max.encode()).lava.size()==160,"maximum cargo");
+        OnlineChange c=new OnlineChange(1,0,10,13,10,9,false,OnlineWorld.randomId(),"","parent",max.encode());
+        check(OnlineChange.decode(c.encode(),"parent").nature.equals(max.encode()),"journal codec");
         System.out.println("Ship tests passed");
     }
 }
