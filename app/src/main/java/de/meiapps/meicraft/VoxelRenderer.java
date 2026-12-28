@@ -149,6 +149,16 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
     static final class PlayerLabel {final String name;final int color;final float x,y;PlayerLabel(String name,float x,float y,int color){this.color=color;this.name=name;this.x=x;this.y=y;}}
     volatile java.util.List<PlayerLabel> playerLabels=java.util.Collections.emptyList();
     final java.util.Map<String,OnlinePose> avatarPositions=new java.util.HashMap<>();
+    void shipBlock(Ships.Hull h,float x,int y,float z,int tile,int mask){
+        for(int face=0;face<6;face++)if((mask&(1<<face))!=0){
+            float[] f=F[face];
+            for(int corner:ORDER){
+                int k=corner*3;float a=f[k]-.5f,c=f[k+2]-.5f;
+                creatures.add(x+a*h.cos+c*h.sin,y+f[k+1],z-a*h.sin+c*h.cos,
+                    (tile*32+(corner<2?.5f:31.5f))/2048f,(corner==0||corner==3?31.5f:.5f)/32,SHADE[face]);
+            }
+        }
+    }
     void actorPart(float cx,float feet,float cz,float yaw,float ox,float oy,float oz,float sx,float sy,float sz,int tile){
         float sin=(float)Math.sin(yaw),cos=(float)Math.cos(yaw);
         for(int face=0;face<6;face++)for(int corner:ORDER){float[] f=F[face];float xx=ox+f[corner*3]*sx,zz=oz+f[corner*3+2]*sz;boolean plainSkin=Math.abs(tile)==25&&(tile<0||face!=5);int atlas=Math.abs(tile);
@@ -452,11 +462,13 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         drawMachines();
         for(Ships.Hull h:world.ships.all.values()){
             if(Math.hypot(Ships.x(h.helm)+h.ox-world.x,Ships.z(h.helm)+h.oz-world.z)>72)continue;
-            for(int p:h.parts){
+            h.prepareSurface(world);
+            for(int index=0;index<h.surface.length;index++){
+                int p=h.surface[index];
                 int a=Ships.x(p),b=Ships.y(p),c=Ships.z(p),type=world.get(a,b,c);
                 if(type==0)continue;
                 float px=h.px(p),pz=h.pz(p);
-                actorPart(px,b,pz,h.yaw,-.5f,0,-.5f,1,1,1,Materials.tile(type));
+                shipBlock(h,px,b,pz,Materials.tile(type),h.faces[index]);
                 if(h.activeMotor(world,p))
                     actorPart(px,b,pz,h.yaw,-.51f,.1f,-.51f,1.02f,.1f,1.02f,11);
                 if(p==h.helm){

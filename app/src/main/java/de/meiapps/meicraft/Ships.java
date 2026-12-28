@@ -6,7 +6,34 @@ import java.util.*;
 /** One helm tag per vessel. Original blocks stay reserved like lift parts.
  * The helm is the common pivot for the hull, deck and passengers. */
 final class Ships {
-    static final int LIMIT=320;
+    static final int LIMIT=4096, SPAN=64, LEGACY_VOLUME=320;
+    final Map<Integer,String> pending=new LinkedHashMap<>();
+    // Read the bounds before collecting parts. A mast or bowsprit may lie in another tile.
+    void includeTiles(List<Integer> ids,int side)throws IOException{
+        for(Map.Entry<Integer,String> entry:pending.entrySet()){
+            int p=entry.getKey();
+            byte[] data;
+            try{data=Base64.getUrlDecoder().decode(entry.getValue().substring(5));}
+            catch(IllegalArgumentException ex){throw new IOException("Schiffsdaten",ex);}
+            if(data.length!=41)throw new IOException("Schiffsdaten");
+            int a=x(p)+data[1],c=z(p)+data[3];
+            for(int id=0;id<side*side;id++){
+                int u=id%side*World.W,t=id/side*World.D;
+                if(u<a+data[4]&&u+World.W>a&&t<c+data[6]&&t+World.D>c&&!ids.contains(id))ids.add(id);
+            }
+        }
+    }
+    void finishLoading(World w){
+        for(Map.Entry<Integer,String> entry:pending.entrySet()){
+            try{update(w,entry.getKey(),entry.getValue());}
+            catch(IOException incomplete){
+                // Keep the original blocks visible. Never hide a partial vessel.
+                w.forge.notice="Schiff am Bauplatz prüfen · Blöcke fehlen oder wurden verändert";
+            }
+        }
+        pending.clear();
+    }
+    final BitSet protectedAir=new BitSet();
     static final int[][] DIR={{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
     final Map<Integer,Hull> all=new LinkedHashMap<>();
     boolean fullMap;
@@ -17,7 +44,8 @@ final class Ships {
     static int y(int p){return p>>>20;}
     static int z(int p){return p&1023;}
     static int near(int p,int[] d){return key(x(p)+d[0],y(p)+d[1],z(p)+d[2]);}
-    static boolean tag(String s){return s.startsWith("mech_C")&&s.length()>6&&"ghijklmnopqrstuvwxyz0123456789-_".indexOf(s.charAt(6))>=0;}
+    static boolean large(String s){return s.startsWith("mech_D")&&s.length()>6&&"ABCDEFGHIJKLMNOP".indexOf(s.charAt(6))>=0;}
+    static boolean tag(String s){return large(s)||s.startsWith("mech_C")&&s.length()>6&&"ghijklmnopqrstuvwxyz0123456789-_".indexOf(s.charAt(6))>=0;}
     static Hull scan(World w,int a,int b,int c){
         require(w.solid(a,b,c),"Einen festen Steuerblock anvisieren");
         Hull h=new Hull(key(a,b,c));
@@ -32,7 +60,7 @@ final class Ships {
                 int u=i+d[0],v=j+d[1],t=k+d[2];
                 if(w.get(u,v,t)==10&&v<=j)afloat=true;
                 if(w.solid(u,v,t)&&h.parts.add(key(u,v,t))){
-                    require(h.parts.size()<=LIMIT,"Fest mit dem Ufer verbunden oder zu groß. Steg trennen!");
+                    require(h.parts.size()<=LIMIT,"Mehr als 4.096 feste Blöcke · Verbindung zu Steg oder Grund prüfen");
                     q.add(key(u,v,t));
                 }
             }
@@ -50,6 +78,23 @@ final class Ships {
         int pilot;
         long until;
         String original;
+        byte[] layout;
+        int[] surface;
+        byte[] faces;
+        // The layout is immutable after the helm is registered.
+        void prepareSurface(World w){
+            if(surface!=null)return;
+            int[] visible=new int[parts.size()];byte[] masks=new byte[parts.size()];int count=0;
+            for(int p:parts){
+                int mask=0;
+                for(int face=0;face<6;face++){
+                    int q=near(p,DIR[face]);
+                    if(!parts.contains(q)||Materials.glass(w.get(x(q),y(q),z(q))))mask|=1<<face;
+                }
+                if(mask!=0||p==helm){visible[count]=p;masks[count++]=(byte)mask;}
+            }
+            surface=Arrays.copyOf(visible,count);faces=Arrays.copyOf(masks,count);
+        }
         float blend;
         boolean straightening;
         int bankX,bankZ;
@@ -68,7 +113,7 @@ final class Ships {
             return parts.contains(key((int)Math.floor(localX(a,c)),b,(int)Math.floor(localZ(a,c))));
         }
         Hull copy(){
-            Hull h=new Hull(helm);h.parts.addAll(parts);
+            Hull h=new Hull(helm);h.parts.addAll(parts);h.layout=layout;
             h.pose(ox,oz,yaw);h.dx=ox;h.dz=oz;h.angle=yaw;h.bow=bow;
             h.pilot=pilot;h.until=until;return h;
         }
@@ -117,7 +162,7 @@ final class Ships {
                         if(block==10||w.get(u,b-1,t)==10)water=true;
                     }
                 if(!water&&wet(w,p))water=true;
-                for(Hull other:w.ships.all.values())if(other.helm!=helm&&other.at(a,b,c))return false;
+                if(w.ships.all.size()>1)for(Hull other:w.ships.all.values())if(other.helm!=helm&&other.at(a,b,c))return false;
             }
             return water;
         }
@@ -229,32 +274,68 @@ final class Ships {
             }
             return clear;
         }
-        String encode(){
+        // A large ship keeps its original blocks in the world. Store their bounds,
+        // count and checksum instead of sending thousands of empty cells per turn.
+        byte[] shape(){
+            if(layout!=null)return layout;
             int a=999,b=999,c=999,u=0,v=0,t=0;
             for(int p:parts){
                 a=Math.min(a,x(p));b=Math.min(b,y(p));c=Math.min(c,z(p));
                 u=Math.max(u,x(p));v=Math.max(v,y(p));t=Math.max(t,z(p));
             }
             int l=u-a+1,m=v-b+1,n=t-c+1;
-            require(l<=24&&m<=16&&n<=24&&l*m*n<=LIMIT,"Zu groß · Länge × Breite × Höhe maximal 320");
+            require(l<=SPAN&&n<=SPAN&&m<World.H&&parts.size()<=LIMIT,
+                "Schiff "+l+" × "+n+" × "+m+" · höchstens 64 Blöcke lang und breit");
+            boolean wide=l>24||m>16||n>24||l*m*n>LEGACY_VOLUME;
             byte[] mask=new byte[(l*m*n+7)/8];
             for(int p:parts){int i=((y(p)-b)*n+z(p)-c)*l+x(p)-a;mask[i/8]|=1<<(i%8);}
-            java.nio.ByteBuffer buf=java.nio.ByteBuffer.allocate(35+mask.length);
-            buf.put((byte)11).put((byte)(a-x(helm))).put((byte)(b-y(helm))).put((byte)(c-z(helm)));
-            buf.put((byte)l).put((byte)m).put((byte)n).putFloat(dx).putFloat(dz).putFloat(angle).putFloat(bow);
-            buf.putInt(pilot).putLong(until).put(mask);
+            java.nio.ByteBuffer buf=java.nio.ByteBuffer.allocate(7+(wide?6:mask.length));
+            buf.put((byte)(wide?12:11)).put((byte)(a-x(helm))).put((byte)(b-y(helm))).put((byte)(c-z(helm)));
+            buf.put((byte)l).put((byte)m).put((byte)n);
+            if(wide){
+                java.util.zip.CRC32 crc=new java.util.zip.CRC32();crc.update(mask);
+                buf.putShort((short)parts.size()).putInt((int)crc.getValue());
+            }else buf.put(mask);
+            return layout=buf.array();
+        }
+        String encode(){
+            byte[] data=shape();
+            java.nio.ByteBuffer buf=java.nio.ByteBuffer.allocate(28+data.length);
+            buf.put(data,0,7).putFloat(dx).putFloat(dz).putFloat(angle).putFloat(bow);
+            buf.putInt(pilot).putLong(until).put(data,7,data.length-7);
             return "mech_"+Base64.getUrlEncoder().withoutPadding().encodeToString(buf.array());
         }
+    }
+    static void restore(World w,Hull h,int a,int b,int c,int l,int m,int n,int count){
+        require(count>0&&count<=LIMIT&&w.solid(x(h.helm),y(h.helm),z(h.helm)),"Steuerblock fehlt");
+        ArrayDeque<Integer> queue=new ArrayDeque<>();queue.add(h.helm);h.parts.add(h.helm);
+        while(!queue.isEmpty()){
+            int p=queue.remove();
+            for(int[] d:DIR){
+                int i=x(p)+d[0],j=y(p)+d[1],k=z(p)+d[2];
+                if(i<a||j<b||k<c||i>=a+l||j>=b+m||k>=c+n||!w.solid(i,j,k))continue;
+                int q=key(i,j,k);
+                if(h.parts.add(q)){
+                    require(h.parts.size()<=count,"Bauplatz verändert");
+                    queue.add(q);
+                }
+            }
+        }
+        require(h.parts.size()==count,"Schiff noch nicht vollständig geladen");
+    }
+    static byte[] layoutOf(java.nio.ByteBuffer buf){
+        byte[] layout=Arrays.copyOf(buf.array(),13);
+        System.arraycopy(buf.array(),35,layout,7,6);return layout;
     }
     static Hull decode(World w,int helm,String value)throws IOException{
         try{
             require(value.length()<=145&&tag(value),"Schiff");
             java.nio.ByteBuffer buf=java.nio.ByteBuffer.wrap(Base64.getUrlDecoder().decode(value.substring(5)));
             int version=buf.get();
-            require(version==10||version==11,"Version");
+            require(version==10||version==11||version==12,"Version");
             int a=x(helm)+buf.get(),b=y(helm)+buf.get(),c=z(helm)+buf.get();
             int l=buf.get(),m=buf.get(),n=buf.get();
-            require(l>0&&m>0&&n>0&&l<=24&&m<=16&&n<=24&&l*m*n<=LIMIT,"Größe");
+            require(l>0&&m>0&&n>0&&l<=SPAN&&m<World.H&&n<=SPAN&&b>0&&w.contains(a,b,c)&&w.contains(a+l-1,b+m-1,c+n-1)&&(version==12||l*m*n<=LEGACY_VOLUME),"Größe");
             Hull h=new Hull(helm);h.original=value;
             if(version==10){h.dx=buf.getShort();h.dz=buf.getShort();}
             else{
@@ -262,6 +343,18 @@ final class Ships {
                 require(Float.isFinite(h.angle)&&!Float.isInfinite(h.bow),"Winkel");
             }
             h.pose(h.dx,h.dz,h.angle);h.pilot=buf.getInt();h.until=buf.getLong();
+            if(version==12){
+                require(buf.remaining()==6,"Schiffsgröße");
+                int count=buf.getShort()&65535;
+                Hull prior=w.ships.all.get(helm);
+                if(prior!=null&&prior.shape()[0]==12&&Arrays.equals(prior.layout,layoutOf(buf))){
+                    h.parts.addAll(prior.parts);h.layout=prior.layout;
+                    h.surface=prior.surface;h.faces=prior.faces;
+                }else restore(w,h,a,b,c,l,m,n,count);
+                for(int p:h.parts)require(h.px(p)>=0&&h.pz(p)>=0&&h.px(p)<w.width&&h.pz(p)<w.depth,"Position");
+                require(value.equals(h.encode()),"Bauplatz verändert");
+                return h;
+            }
             byte[] mask=new byte[(l*m*n+7)/8];buf.get(mask);
             require(buf.remaining()==(version==10?mask.length:0),"Länge");
             for(int i=0;i<l*m*n;i++)if((mask[i/8]&(1<<(i%8)))!=0){
@@ -289,14 +382,21 @@ final class Ships {
         }
         if(next==null)all.remove(helm);else all.put(helm,next);
         if(old==null||next==null||!next.parts.equals(old.parts)){
-            hidden.clear();
+            hidden.clear();protectedAir.clear();
+            for(Hull h:all.values())if(h.shape()[0]==12){
+                for(int p:h.parts)for(int[] d:DIR){
+                    int q=near(p,d);
+                    if(w.contains(x(q),y(q),z(q))&&!w.solid(x(q),y(q),z(q)))
+                        protectedAir.set(w.idx(x(q),y(q),z(q)));
+                }
+            }
             for(Hull h:all.values())for(int p:h.parts)hidden.set(w.idx(x(p),y(p),z(p)));
             w.machines.dirty=true;w.machines.rebuild(w);
         }
     }
     boolean occupied(World w,int i,int j,int k){
         if(all.isEmpty())return false;
-        if(w.contains(i,j,k)&&hidden.get(w.idx(i,j,k)))return true;
+        if(w.contains(i,j,k)&&(hidden.get(w.idx(i,j,k))||protectedAir.get(w.idx(i,j,k))))return true;
         for(Hull h:all.values())if(h.at(i+.5f,j,k+.5f))return true;
         return false;
     }
