@@ -37,6 +37,7 @@ public final class ShipTests {
         check(h.oz < -3&&Math.abs(h.yaw)<.001f&&Math.abs(h.ox)<.001f,"blocked rotation keeps forward travel");
         for(int x=20;x<=24;x++)w.set(x,13,14,3);
         for(int i=0;i<100;i++)h.drive(w,.02f,1,0,0);
+        check(h.blockedMessage().contains("Stein")&&h.blockedMessage().contains("Z 14"),"show actual obstruction");
         check(h.oz>=-5.001f&&h.oz< -4.95f&&h.speed==0,"bow stops at wall");
         for(int i=0;i<50;i++)h.drive(w,.02f,-1,.4f,0);
         check(h.oz> -3.5f&&h.fits(w),"reverse while steering against wall");
@@ -99,6 +100,30 @@ public final class ShipTests {
         for(int p:rig.parts)online.set(x(p)+132,y(p),z(p)+34,9);
         online.ships.finishLoading(online);
         check(online.ships.all.get(helm).parts.size()==rig.parts.size(),"full online ship");
+        // Submerged keel and wet stern motors, spanning x=192 like the family ship.
+        World bay=World.onlineSpace(888,3);
+        for(int i=145;i<237;i++)for(int k=25;k<90;k++)for(int j=8;j<=12;j++)bay.set(i,j,k,10);
+        for(int p:rig.parts)bay.set(z(p)+145,y(p)-2,x(p)+15,9);
+        for(int k=50;k<=60;k++)bay.set(209,11,k,Materials.EMBER);
+        Hull boat=scan(bay,198,16,55);boat.bow=(float)Math.PI/2;
+        bay.ships.update(bay,boat.helm,boat.encode());
+        Hull onlineBoat=bay.ships.all.get(boat.helm);
+        bay.x=198.5f;bay.y=Math.nextDown(18.6f);bay.z=55.5f;
+        check(onlineBoat.thrust(bay)==11&&onlineBoat.fits(bay)&&bay.ships.aboard(bay)==onlineBoat,"submerged motors and pilot");
+        check(onlineBoat.drive(bay,.04f,1,0,0)&&onlineBoat.ox<0,"start with feet at deck tolerance");
+        check(!bay.collides(bay.x,bay.y,bay.z)&&bay.ships.aboard(bay)==onlineBoat,"pilot on top of deck");
+        for(int i=0;i<20;i++)check(onlineBoat.drive(bay,.02f,-1,0,0),"reverse out");
+        check(onlineBoat.ox>0&&onlineBoat.drive(bay,.04f,0,1,0)&&onlineBoat.yaw<0,"turn away");
+        // The stored location is empty when another vessel has moved away.
+        World docks=sea();
+        docks.set(22,13,16,9);
+        Hull small=scan(docks,22,13,16),raft=scan(docks,22,13,23);
+        docks.ships.update(docks,small.helm,small.encode());
+        docks.ships.update(docks,raft.helm,raft.encode());
+        small=docks.ships.all.get(small.helm);raft=docks.ships.all.get(raft.helm);
+        check(!raft.move(docks,0,-4,0,true)&&raft.blockedMessage().contains("Anderes Schiff"),"occupied berth");
+        check(small.move(docks,9,0,0,true)&&raft.move(docks,0,-4,0,true),"vacated berth");
+        check(!raft.move(docks,9,-4,0,true),"ship at actual location");
         World limit=World.emptyOnlineTile(125);limit.set(10,12,10,10);
         for(int i=10;i<74;i++)for(int k=10;k<74;k++)limit.set(i,13,k,9);
         check(scan(limit,10,13,10).parts.size()==4096,"maximum raft");
