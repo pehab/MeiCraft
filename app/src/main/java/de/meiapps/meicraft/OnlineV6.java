@@ -184,36 +184,7 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
     }
     long day(){return Math.floorDiv(System.currentTimeMillis()+db.serverOffset,TreeGrowth.DAY);}
     String designation(int type,int x,int y,int z){if(type!=6)return "user";World w=s.world;boolean single=w!=null&&w.get(x+1,y,z)!=6&&w.get(x-1,y,z)!=6&&w.get(x,y,z+1)!=6&&w.get(x,y,z-1)!=6&&w.get(x,y+1,z)!=6;return single&&(w.get(x,y-1,z)==1||w.get(x,y-1,z)==2)?"tree_0_"+day()+"_"+(System.currentTimeMillis()+db.serverOffset):"decor";}
-    // Move existing deck sources through the player's durable inventory. If registration
-    // is interrupted, already removed sources remain in the inventory until reloaded.
-    void collectDeck(Ships.Hull ship,long started)throws Exception{
-        List<OnlineChange> changes=new ArrayList<>();
-        long seq=sequence;
-        for(int p:ship.lava){
-            int a=Ships.x(p),b=Ships.y(p),c=Ships.z(p),r=OnlineWorld.sectorAt(a,c,s.side);
-            OnlineSession.Region region=s.regions.get(r);
-            String key=a%World.W+"_"+b+"_"+c%World.D;
-            Ships.require(region!=null&&region.generated&&region.types.getOrDefault(key,0)==15&&
-                "user".equals(region.tags.get(key)),"Nur selbst gesetzte Lava auf dem Deck laden");
-            changes.add(new OnlineChange(++seq,r,a%World.W,b,c%World.D,0,false,OnlineWorld.randomId(),
-                OnlineChange.nonce(region.versions.getOrDefault(key,"")),f.uid,"user"));
-        }
-        Ships.require(s.inventory.inventory[15]<=1000000-changes.size(),"Lavavorrat voll");
-        for(OnlineChange change:changes){
-            Story held=OnlineInventory.copy(s.inventory);
-            ShipControls.transfer(held,-1);
-            commit(held,change,"Lava vom Deck aufnehmen");
-            OnlineSession.Region region=s.regions.get(change.region);
-            String key=change.key();
-            region.versions.put(key,change.token);region.types.put(key,0);region.renewable.put(key,false);
-            region.own.add(change);region.ownChanges++;
-            metadata(region,change.x,change.y,change.z,0,change.nature);
-            sequence++;revision++;s.inventory=held;s.inventoryVersion=Long.toString(revision);
-            s.apply(s.world,change.region,change.x,change.y,change.z,0,false);
-            s.applyInventory(held,started);
-        }
-    }
-    void ship(Ships.Hull old,Ships.Hull next,int cargo,OnlineMechanics.Completion done){
+    void ship(Ships.Hull old,Ships.Hull next,OnlineMechanics.Completion done){
         if(!s.beginAction())throw new IllegalArgumentException("Laufende Aktion abwarten");
         long started=s.actionStarted;
         s.worker.execute(()->{
@@ -225,18 +196,15 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
                 Ships.require(region!=null&&region.generated,"Bauplatz wird geladen");
                 String key=x+"_"+b+"_"+z,prior=region.tags.getOrDefault(key,"");
                 Ships.require(old==null?(prior.isEmpty()||prior.equals("user")||prior.equals("decor")):
-                    old.encode().equals(prior),"Schiff inzwischen geändert");
+                    prior.equals(old.original),"Schiff inzwischen geändert");
                 int type;
                 synchronized(s.world){
                     type=s.world.get(a,b,c);
                     Ships.require(s.world.ships.all.get(p)==old&&s.world.solid(a,b,c),"Steuerblock geändert");
-                    if(old==null)Ships.require(Ships.scan(s.world,a,b,c).encode().equals(next.encode()),"Rumpf geändert");
-                    if(next!=null)Ships.require(next.fits(s.world,next.dx,next.dz),"Wasserweg blockiert");
+                    if(old==null)Ships.require(Ships.scan(s.world,a,b,c).parts.equals(next.parts),"Rumpf geändert");
+                    if(next!=null)Ships.require(next.fits(s.world),"Wasserweg blockiert");
                 }
-                if(old==null&&!next.lava.isEmpty())collectDeck(next,started);
                 Story inventory=OnlineInventory.copy(s.inventory);
-                if(old==null)inventory.inventory[15]-=next.lava.size();
-                ShipControls.transfer(inventory,cargo);
                 OnlineChange change=new OnlineChange(sequence+1,id,x,b,z,type,false,OnlineWorld.randomId(),
                     OnlineChange.nonce(region.versions.getOrDefault(key,"")),f.uid,next==null?"user":next.encode());
                 commit(inventory,change,"Schiff");

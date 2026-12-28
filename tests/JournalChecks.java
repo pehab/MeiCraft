@@ -233,24 +233,22 @@ final class JournalChecks {
                 OnlineChange event=new OnlineChange(v(a).sequence+1,0,cell[0],cell[1],cell[2],cell[3],false,OnlineWorld.randomId(),"","parent","user");
                 v(a).commit(a.inventory,event);v(a).readSync();v(a).syncVisible(false);test.onGl(game,()->{});
             }
-            int helm=Ships.key(35,43,55),load=Ships.key(35,44,55),supply=a.inventory.inventory[15];
+            int helm=Ships.key(35,43,55),supply=a.inventory.inventory[15];
             Ships.Hull ship=Ships.scan(w,35,43,55);
-            ready(a);v(a).ship(null,ship,0,e->{});drain(a,game);
+            ready(a);v(a).ship(null,ship,e->{});drain(a,game);
             Ships.Hull registered=w.ships.all.get(helm);
-            check(registered!=null&&registered.lava.contains(load)&&w.get(35,44,55)==0&&a.inventory.inventory[15]==supply,"preloaded ship registered once");
+            check(registered!=null&&w.get(35,44,55)==15&&a.inventory.inventory[15]==supply,"registration never collects lava");
             v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
             Ships.Hull passenger=b.world.ships.all.get(helm);
-            check(passenger!=null&&passenger.lava.contains(load)&&passenger.thrust(b.world)==1&&b.world.get(35,44,55)==0,"dry cargo and water-cooled ember replicated");
-            Ships.Hull loaded=w.ships.all.get(helm),moved=loaded.copy();moved.dx=1;
-            v(a).ship(loaded,moved,0,e->{});drain(a,game);
-            b.world.x=35.5f;b.world.y=45.61f;b.world.z=55.5f;
+            check(passenger!=null&&passenger.thrust(b.world)==1&&b.world.get(35,44,55)==15,"ember replicated without cargo");
+            Ships.Hull moved=registered.copy();
+            moved.dx=1;moved.angle=(float)Math.PI/2;moved.pose(1,0,moved.angle);
+            v(a).ship(registered,moved,e->{});drain(a,game);
+            b.world.x=35.7f;b.world.y=45.61f;b.world.z=55.5f;
             v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
-            for(int frame=0;frame<16;frame++)b.world.ships.step(b.world,.05f);
-            check(Math.abs(b.world.x-36.5f)<.01f,"peer rides without taking controls");
-            Ships.Hull arrived=w.ships.all.get(helm);
-            v(a).ship(arrived,arrived.cargo(w,load,false),-1,e->{});drain(a,game);
-            v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
-            check(b.world.ships.all.get(helm).lava.isEmpty()&&a.inventory.inventory[15]==supply+1,"cargo unloaded once");
+            for(int frame=0;frame<16;frame++)b.world.ships.step(b.world,.05f,-1);
+            check(Math.abs(b.world.x-36.5f)<.01f&&Math.abs(b.world.z-55.3f)<.01f,"peer turns with deck");
+            check(a.inventory.inventory[15]==supply,"no inventory change");
         }finally{finish(a);finish(b);}
         OnlineSession warm=session(activity,backend,invite,"parent");try{v(warm).start(false,"",2);test.onGl(game,()->{});check(warm.inventory.inventory[18]>=999,"test supplies survive reconnect");check(warm.world.mechanics.links.containsKey(warm.world.idx(90,44,90)),"warm region cache retains switch metadata after reconnect");check(warm.world.ships.all.get(Ships.key(35,43,55)).dx==1,"reconnect at destination");}finally{finish(warm);}
     }
