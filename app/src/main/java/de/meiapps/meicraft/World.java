@@ -68,8 +68,16 @@ public final class World {
         return false;
     }
     public boolean clearLine(float ax,float ay,float az,float bx,float by,float bz){
+        return clearLine(ax,ay,az,bx,by,bz,false);
+    }
+    boolean clearLine(float ax,float ay,float az,float bx,float by,float bz,boolean boarding){
         float dx=bx-ax,dy=by-ay,dz=bz-az;int steps=Math.max(1,(int)Math.ceil(Math.sqrt(dx*dx+dy*dy+dz*dz)*8));
-        for(int i=1;i<steps;i++){float t=(float)i/steps;if(solid((int)Math.floor(ax+dx*t),(int)Math.floor(ay+dy*t),(int)Math.floor(az+dz*t)))return false;}
+        for(int i=1;i<steps;i++){
+            float t=(float)i/steps,px=ax+dx*t,pz=az+dz*t;
+            int x=(int)Math.floor(px),y=(int)Math.floor(ay+dy*t),z=(int)Math.floor(pz);
+            if(solid(x,y,z)&&(!boarding||!ships.hidden.get(idx(x,y,z))))return false;
+            if(boarding&&boat.hull(this,px,y,pz))return false;
+        }
         return true;
     }
     public boolean solid(int x,int y,int z){int b=get(x,y,z);return b!=0&&b!=10&&b!=15;}
