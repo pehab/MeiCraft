@@ -26,7 +26,7 @@ final class ShipControls {
                 Hull next=scan(w,hit[0],hit[1],hit[2]);
                 game.activity.paused=true;game.clearInput();
                 new AlertDialog.Builder(game.activity).setTitle("Schiff · "+next.parts.size()+" Blöcke")
-                    .setMessage("Alle über Flächen verbundenen Blöcke fahren mit. Für eine andere Auswahl zuerst die Verbindung trennen oder Blöcke ergänzen.\n\nStell dich am goldenen Steuerblock aufs Deck und tippe ⚙. Mit + kannst du Lava am Rumpf anbringen.")
+                    .setMessage("Alle über Flächen verbundenen Blöcke fahren mit. Für eine andere Auswahl zuerst die Verbindung trennen oder Blöcke ergänzen.\n\nStell dich am goldenen Steuerblock aufs Deck und tippe ⚙. Glutstein mit Wasserkontakt treibt an. Lava fährt als Fracht mit. Aktive Motoren: "+next.thrust(w)+" · Lava: "+next.lava.size())
                     .setPositiveButton("Steuerblock festlegen",(d,i)->{
                         synchronized(w){if(w==game.world)save(w,null,next,0);}
                     }).setNegativeButton("Weiterbauen",null).setOnDismissListener(d->game.activity.resumePlay()).show();
@@ -36,7 +36,7 @@ final class ShipControls {
     void manage(World w,Hull h){
         game.activity.paused=true;game.clearInput();
         new AlertDialog.Builder(game.activity).setTitle("Schiff · "+h.parts.size()+" Blöcke")
-            .setMessage("Lava an Bord: "+h.lava.size()+" · davon am Wasser: "+h.thrust(w)+
+            .setMessage("Lava an Bord: "+h.lava.size()+" · aktive Glutsteinmotoren: "+h.thrust(w)+
                 "\nAm Steuerblock mit ⚙ übernehmen. Zum Beladen Lava auswählen und + auf eine freie Rumpffläche tippen. Mit − wieder aufnehmen.\n\nZum Umbau zuerst entladen. Beim Auflösen kehren die Blöcke zum Bauplatz zurück ("+x(h.helm)+" / "+z(h.helm)+").")
             .setPositiveButton(driving<0?"Steuern":"Steuer abgeben",(d,i)->use())
             .setNeutralButton("Umbau",(d,i)->game.activity.handler.post(()->remove(w,h)))
@@ -109,7 +109,7 @@ final class ShipControls {
         try{
             int id=(old==null?next:old).helm;
             require(w.ships.all.get(id)==old,"Schiff inzwischen geändert");
-            if(old==null)require(scan(w,x(id),y(id),z(id)).parts.equals(next.parts),"Rumpf inzwischen geändert");
+            if(old==null)require(scan(w,x(id),y(id),z(id)).encode().equals(next.encode()),"Rumpf oder Ladung inzwischen geändert");
             if(next==null){
                 for(int p:old.parts)require(!w.overlapsPlayer(x(p),y(p),z(p)),"Bitte den Bauplatz freimachen");
             }
@@ -126,6 +126,7 @@ final class ShipControls {
             }else{
                 String data=next==null?"":next.encode();
                 if(w.story)transfer(w.progress,cargo);
+                if(old==null)next.loadDeck(w);
                 w.ships.update(w,id,data);w.revision++;
                 notice(w,next,cargo);
             }
@@ -138,7 +139,7 @@ final class ShipControls {
     }
     void notice(World w,Hull h,int cargo){
         if(h==null)game.message("Schiff wieder am Bauplatz");
-        else if(cargo!=0)game.message("Lava: "+h.lava.size()+" · mit Wasserkontakt: "+h.thrust(w));
+        else if(cargo!=0)game.message("Lava: "+h.lava.size()+" · Motoren: "+h.thrust(w));
         else if(driving<0)game.message("Schiff gespeichert");
     }
     boolean tick(World w,OnlineSession s,float dt,float fw,float st){
@@ -149,7 +150,7 @@ final class ShipControls {
             driving=-1;line=w.ships.aboard(w)==null?"":"Mitfahrt · ⚙ am Steuerblock";return false;
         }
         int power=h.thrust(w);
-        line="Lava "+h.lava.size()+" · Schub "+power+" · ⚙ Loslassen";
+        line="Lava "+h.lava.size()+" · Motoren "+power+" · ⚙ Loslassen";
         long now=game.art.now();
         if(busy||now<retry)return true;
         if(w.online&&(s.pending||s.streaming||!s.healthy)){line="Warte auf Verbindung";return true;}
