@@ -88,7 +88,11 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             if(!view.activity.paused)view.tick(dt);
             if(world.machines.meshDirty){for(Mesh m:meshes)m.dirty=true;world.machines.meshDirty=false;}
             long changed=world.online?0:world.nature.takeDirtyChunks();for(int i=0;i<meshes.length&&i<64;i++)if((changed&(1L<<i))!=0)meshes[i].dirty=true;
-            float daylight=world.story&&!world.online?world.survival.daylight():1;float skyR=.025f+.505f*daylight*daylight,skyG=.035f+.725f*daylight*daylight,skyB=.09f+.77f*daylight*daylight;GLES20.glClearColor(skyR,skyG,skyB,1);GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
+            float daylight=world.story&&!world.online?world.survival.daylight():1;float skyR=.025f+.505f*daylight*daylight,skyG=.035f+.725f*daylight*daylight,skyB=.09f+.77f*daylight*daylight;
+            float overcast=world.weather.cloud;
+            skyR*=1-.15f*overcast;skyG*=1-.32f*overcast;skyB*=1-.33f*overcast;
+            daylight*=1-.18f*overcast-.08f*world.weather.rain;
+            GLES20.glClearColor(skyR,skyG,skyB,1);GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
             float dx=-(float)Math.sin(world.yaw)*(float)Math.cos(world.pitch),dy=(float)Math.sin(world.pitch),dz=-(float)Math.cos(world.yaw)*(float)Math.cos(world.pitch);
             Matrix.setLookAtM(look,0,world.x,world.y,world.z,world.x+dx,world.y+dy,world.z+dz,0,1,0);Matrix.multiplyMM(matrix,0,projection,0,look,0);frustum.update(matrix);
             GLES20.glUseProgram(program);GLES20.glUniformMatrix4fv(mvp,1,false,matrix,0);GLES20.glUniform3f(camera,world.x,world.y,world.z);GLES20.glUniform3f(glassEye,world.x,world.y,world.z);GLES20.glUniform3f(fog,skyR,skyG,skyB);GLES20.glUniform1f(ambient,daylight);GLES20.glUniform1f(glassPass,0f);GLES20.glUniform1f(liquidTime,(now*1e-9f)%10000f);lampTimer-=dt;if(lampTimer<=0){findLamps();lampTimer=.5f;}GLES20.glUniform4fv(lamps,8,lampData,0);
@@ -170,6 +174,9 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
     void drawPlayers(){
         OnlineSession online=view.activity.online==null?null:view.activity.online.session;
         if(!world.online||online==null){playerLabels=java.util.Collections.emptyList();avatarPositions.clear();return;}
+        Ships.Hull steering=world.ships.all.get(view.helm.driving);
+        long serverNow=view.art.now();
+        world.ships.trail.sample(steering,serverNow);
         java.util.List<OnlineSession.Player> players=online.players;
         if(players.isEmpty()||players.size()==1&&players.get(0).uid.equals(online.firebase.uid)){playerLabels=java.util.Collections.emptyList();avatarPositions.clear();return;}
         java.util.List<PlayerLabel> labels=new java.util.ArrayList<>();java.util.Set<String> seen=seenAvatars;seen.clear();
@@ -180,6 +187,13 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             OnlinePose pose=avatarPositions.get(player.uid);if(pose==null){pose=new OnlinePose();avatarPositions.put(player.uid,pose);}
             pose.receive(player.receivedAt,targetX,player.y,targetZ,player.yaw);float[] p=pose.at(System.nanoTime());
             float remaining=(targetX-p[0])*(targetX-p[0])+(targetZ-p[2])*(targetZ-p[2]);
+            if(!player.sailing&&steering!=null&&pose.rider.project(world.ships.trail,steering,player.serverTime,serverNow,targetX,player.y,targetZ,p))remaining=0;
+            if(!player.sailing&&steering==null)for(Ships.Hull h:world.ships.all.values())
+                if(h.pilotMatches(player.uid)&&h.liveTime>0&&serverNow<h.until){
+                    p[0]=h.cx()+h.cos*h.seatX()+h.sin*h.seatZ();
+                    p[2]=h.cz()-h.sin*h.seatX()+h.cos*h.seatZ();
+                    remaining=0;break;
+                }
             float x=p[0],feet=p[1]-1.6f,z=p[2],yaw=p[3],swing=remaining>.0004f?(float)Math.sin(System.nanoTime()*1e-9*7)*.09f:0;int shirt=27+OnlineWorld.colorIndex(player.uid);
             if(player.sailing){ship(x,p[1]-Boat.EYE,z,yaw,0,player.engine);swing=0;}
             actorPart(x,feet,z,yaw,-.25f,.65f,-.15f,.5f,.55f,.3f,shirt);actorPart(x,feet,z,yaw,-.22f,1.2f,-.22f,.44f,.44f,.44f,25);
@@ -356,12 +370,42 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             actorPart(x,y,z,yaw,(i%2==0?1:-1)*(.57f+u*.36f),.05f,(speed>0?1:-1)*(.6f+u*1.7f),.12f,.05f,.2f,12);
         }
     }
+    void drawWeather(){
+        Weather weather=world.weather;
+        if(weather.cloud>0)for(int i=0;i<16;i++){
+            float x=(float)Math.floorMod(i*37,80)+80*weather.drift;
+            x+=80*Math.round((world.x-x)/80);
+            float z=i*29%80;z+=80*Math.round((world.z-z)/80);
+            float y=World.H+3+i%4+(1-weather.cloud)*30;
+            actorPart(x,y,z,0,-6,0,-3,12,weather.cloud*1.3f,6,12);
+            actorPart(x,y,z,0,-3,0,-2,6,weather.cloud*2.7f,5,12);
+        }
+        if(weather.rain<=0)return;
+        int eye=(int)world.y;
+        for(Ships.Hull h:world.ships.all.values())
+            for(int j=eye;j<World.H;j++)if(h.at(world.x,j,world.z))return;
+        // Bound both the number of drops and the cost of checking for roofs.
+        for(int i=0;i<72*weather.rain;i++){
+            float x=(i*67%109)*.11f,z=(i*43%113)*.106f;
+            x+=12*Math.round((world.x-x)/12);z+=12*Math.round((world.z-z)/12);
+            float y=eye+5-((weather.fall+i*.618f)%1)*7;
+            if(!weather.exposed(world,(int)Math.floor(x),(int)y,(int)Math.floor(z)))continue;
+            actorPart(x,y,z,0,0,0,0,.018f,.23f,.018f,12);
+        }
+    }
     void drawWildlife(){
         for(Wildlife.Animal a:world.wildlife.nearby){
             float x=a.px,y=a.py,z=a.pz,r=a.yaw;
             if((x-world.x)*(x-world.x)+(z-world.z)*(z-world.z)>22*22||Math.abs(y-world.y)>18)continue;
             boolean duck=a.kind==Wildlife.DUCK,hare=a.kind==Wildlife.HARE;
             float scale=hare?.63f:duck?.72f:1;
+            if(a.joy>0){
+                float s=.105f*a.joy,base=y+1.05f*scale+.32f*a.joy;
+                for(int side=-1;side<=1;side+=2)
+                    actorPart(x,base,z,world.yaw,side*s*.85f-s*.72f,s,-s*.4f,1.44f*s,1.15f*s,s,7);
+                actorPart(x,base,z,world.yaw,-s,0,-s*.4f,2*s,1.15f*s,s,7);
+                actorPart(x,base,z,world.yaw,-s*.42f,-s*.68f,-s*.4f,.84f*s,s,s,7);
+            }
             int coat=hare?2:12;
             float head=y+(duck?.20f:0)-a.graze*.36f*scale;
             actorPart(x,y,z,r,-.32f*scale,.24f*scale,-.45f*scale,.64f*scale,.56f*scale,.9f*scale,coat);
@@ -478,7 +522,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             }
         }
         drawTracks();
-        drawWildlife();
+        drawWeather();drawWildlife();
         if(world.boat.active)ship(world.x,world.y-Boat.EYE,world.z,world.yaw,world.boat.speed,world.boat.power);
         drawPlayers();
         if(creatures.size==0)return;

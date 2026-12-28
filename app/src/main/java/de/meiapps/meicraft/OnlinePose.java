@@ -3,6 +3,7 @@ package de.meiapps.meicraft;
 /** Render-thread pose history. Monotonic time, bounded interpolation, shortest yaw arc. */
 final class OnlinePose {
     private long sample,previous;private float ax,ay,az,aa,bx,by,bz,ba;private boolean initialized;
+    final Ships.Rider rider=new Ships.Rider();
     final float[] value=new float[4];
     void receive(long time,float x,float y,float z,float yaw){
         if(initialized&&time<=sample)return;

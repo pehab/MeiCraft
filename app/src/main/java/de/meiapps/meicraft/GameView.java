@@ -38,6 +38,15 @@ final class GameView {
         mineTime+=dt;float duration=w.progress.seconds(w.get(hit[0],hit[1],hit[2]));miningProgress=Math.min(1,mineTime/duration);
         if(mineTime>=duration){if(w.online){OnlineSession session=activity.online==null?null:activity.online.session;if(session!=null)session.edit(hit[0],hit[1],hit[2],0);}else{int minedBlock=w.get(hit[0],hit[1],hit[2]);if(w.mine(hit[0],hit[1],hit[2])){renderer.dirty(hit[0],hit[2]);renderer.miningDebris(hit[0],hit[1],hit[2],minedBlock);}else message("Dein Vorrat ist voll");}mineTime=0;miningProgress=0;miningTarget=null;}
     }
+    boolean petAnimal(){
+        World w=world;
+        synchronized(w){
+            if(helm.driving>=0||drives.editing()||mechanics.stage!=0)return false;
+            String response=w.wildlife.pet(w,art.now());
+            if(response==null)return false;
+            message(response);return true;
+        }
+    }
     boolean boatAction(){
         World w=world;
         synchronized(w){
@@ -95,7 +104,8 @@ final class GameView {
             if(Math.abs(pushZ)<.01f)pushZ=0;
         }
         if(!w.online)w.nature.tick(w,dt);
-        w.wildlife.tick(w,art.now());
+        long time=art.now();
+        w.wildlife.tick(w,time);w.weather.tick(w.seed,time);
         if(online!=null&&w.online)online.position(w);
         if(w.survival.tick(w,dt)){w.boat.leave();if(w.tracks.ride.active())w.tracks.ride.stop("");resetMotion();clearInput();}
         mining(dt);mechanics.tick(w,dt);
@@ -148,7 +158,9 @@ final class GameView {
                 center(c,state+"   ·   ⚙ Aussteigen",designW/2,designH-46,17,0xffffdb76);
                 c.restore();return;
             }
-            if(hit!=null&&w.get(hit[0],hit[1],hit[2])==10&&!w.tracks.ride.active())
+            Wildlife.Animal pet=helm.driving<0&&!drives.editing()&&mechanics.stage==0?w.wildlife.target(w):null;
+            if(pet!=null)center(c,"⚙ "+pet.name()+" streicheln",cx,cy+45,17,0xffffdb76);
+            else if(hit!=null&&w.get(hit[0],hit[1],hit[2])==10&&!w.tracks.ride.active())
                 center(c,"⚙ Schiff starten",designW/2,designH/2+45,16,0xffffdb76);
             if(w.tracks.ride.active()){
                 box(c,designW/2-145,designH-76,290,48,0xe6153d42);
@@ -222,7 +234,7 @@ final class GameView {
             if(action==MotionEvent.ACTION_CANCEL){clearInput();return true;}
             if(activity.paused){clearInput();return true;}
             if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
-                if(x>=designW-180&&x<=designW-108&&y>=18&&y<67){if(!helm.use()&&!boatAction()&&!rail.use()&&!drives.use())mechanics.use();return true;}
+                if(x>=designW-180&&x<=designW-108&&y>=18&&y<67){if(!petAnimal()&&!helm.use()&&!boatAction()&&!rail.use()&&!drives.use())mechanics.use();return true;}
                 if(world.tracks.ride.active()){
                     if(x>designW-100&&y<78)activity.menu();
                     else if(Math.abs(x-designW/2)<=75&&y>=designH-137&&y<=designH-88){
