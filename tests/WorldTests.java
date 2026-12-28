@@ -4,6 +4,15 @@ import java.io.*;
 public final class WorldTests {
  static int count;static void check(boolean b,String m){count++;if(!b)throw new AssertionError(m);}
  public static void main(String[]args)throws Exception{
+  RenderMetrics metrics=new RenderMetrics();
+  metrics.frame(5000000,90000000);
+  check(!metrics.reduced,"ignore isolated stutter");
+  for(int i=0;i<24;i++)metrics.frame(15000000,45000000);
+  check(metrics.reduced&&metrics.report().contains("Automatisch reduziert"),"scale down effects on slower devices");
+  for(int i=0;i<120;i++)metrics.frame(9000000,17000000);
+  check(metrics.reduced,"avoid rapid detail changes");
+  for(int i=0;i<30;i++)metrics.frame(9000000,17000000);
+  check(!metrics.reduced,"recover full detail");
   World a=new World(20261025),b=new World(20261025),c=new World(999);
   check(Arrays.equals(a.blocks,b.blocks),"same seed yields identical world");check(!Arrays.equals(a.blocks,c.blocks),"different seeds yield different worlds");
   check(!a.collides(a.x,a.y,a.z),"safe spawn");
