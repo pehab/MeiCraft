@@ -88,6 +88,10 @@ final class Ships {
             float r=.4999f+half*(Math.abs(cos)+Math.abs(sin));
             return Math.abs(a*cos-c*sin)<r&&Math.abs(a*sin+c*cos)<r;
         }
+        // One block per metre. At 100 blocks a motor still adds 1 m/s.
+        float forwardLimit(World w){
+            return 2f+Math.min(12f,10f*thrust(w)/(float)Math.sqrt(parts.size()));
+        }
         boolean fits(World w){
             if(w.online&&!w.ships.fullMap&&Math.hypot(ox,oz)>56)return false;
             boolean water=false;
@@ -137,7 +141,7 @@ final class Ships {
             return true;
         }
         boolean drive(World w,float dt,float forward,float steer,float swipe){
-            float goal=forward*(forward<0?2:2+thrust(w));
+            float goal=forward*(forward<0?2:forwardLimit(w));
             float turn=swipe-steer*dt*1.65f;
             int steps=Math.max(1,(int)Math.ceil(Math.max(dt/.012f,Math.abs(turn)*100)));
             float step=dt/steps;
