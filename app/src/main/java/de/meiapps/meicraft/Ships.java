@@ -149,6 +149,15 @@ final class Ships {
             String where=obstructionY<0?"":" · X "+obstructionX+" Y "+obstructionY+" Z "+obstructionZ;
             return "Blockiert · "+obstruction+where;
         }
+        String stopDetail(World w,String action){
+            byte[] size=shape();
+            boolean water=false;
+            for(int p:parts)if(wet(w,p)){water=true;break;}
+            return action+" · "+blockedMessage()+" · "+parts.size()+" Blöcke ("+size[4]+"×"+size[6]+"×"+size[5]+")"+
+                " · Steuer X "+(int)Math.floor(cx())+" Y "+y(helm)+" Z "+(int)Math.floor(cz())+
+                " · Drehung "+Math.round(Math.toDegrees(yaw))+"° · Wasser "+(water?"ja":"nein")+
+                " · aktive Motoren "+thrust(w)+" · Fußhöhe "+(w.y-1.6f);
+        }
         boolean fits(World w){
             bankX=bankZ=0;
             if(w.online&&!w.ships.fullMap&&Math.hypot(ox,oz)>56)return blocked("Zu weit vom Bauplatz",0,-1,0);

@@ -50,8 +50,22 @@ public final class OnlineDiagnostics {
         failures++;String entry=new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss",java.util.Locale.ROOT).format(new java.util.Date())+" · "+clean(detail);
         if(errors.size()==12)errors.removeFirst();errors.addLast(entry);return entry;
     }
+    private final ArrayDeque<String> shipStops=new ArrayDeque<>();
+    private String previousStop="";
+    private long previousStopTime;
+    synchronized void shipStop(String detail){
+        long now=System.currentTimeMillis();
+        if(detail.equals(previousStop)&&now-previousStopTime<5000)return;
+        previousStop=detail;previousStopTime=now;
+        if(shipStops.size()==5)shipStops.removeLast();
+        shipStops.addFirst(new java.text.SimpleDateFormat("HH:mm:ss",java.util.Locale.ROOT).format(new java.util.Date(now))+" · "+clean(detail));
+    }
     public synchronized String report(){
         StringBuilder out=new StringBuilder("meiCraft Online-Diagnose\n");
+        if(!shipStops.isEmpty()){
+            out.append("Schiffsblockaden seit App-Start (neueste zuerst)\n");
+            for(String stop:shipStops)out.append(stop).append('\n');
+        }
         out.append("Kohärente Firestore-Checkpoints: ").append(checkpointCount).append(" · letzter Journal-Stand: ").append(checkpointGeneration).append(" · gesicherte Dokumente: ").append(checkpointDocuments).append("\n");
         out.append("Baumwachstum: ").append(treeState).append("\n");
         out.append("Checkpoint-Host: ").append(checkpointState).append(" · gemeinsamer gesicherter Stand: ").append(sharedCheckpoint<0?"unbekannt":Long.toString(sharedCheckpoint)).append("\n");

@@ -38,6 +38,14 @@ public final class ShipTests {
         for(int x=20;x<=24;x++)w.set(x,13,14,3);
         for(int i=0;i<100;i++)h.drive(w,.02f,1,0,0);
         check(h.blockedMessage().contains("Stein")&&h.blockedMessage().contains("Z 14"),"show actual obstruction");
+        OnlineDiagnostics log=new OnlineDiagnostics();
+        String stop=h.stopDetail(w,"Vorwärts");
+        log.shipStop(stop);log.shipStop(stop);
+        String report=log.report();
+        check(report.contains("Vorwärts · Blockiert · Stein")&&report.contains("Wasser ja")&&report.contains("aktive Motoren 0")&&
+            report.indexOf(stop)==report.lastIndexOf(stop)&&report.contains("Fehler: 0"),"diagnostic without HTTP error or duplicate");
+        for(int i=1;i<=5;i++)log.shipStop("Testfahrt "+i);
+        check(!log.report().contains(stop)&&log.report().contains("Testfahrt 5"),"bounded log");
         check(h.oz>=-5.001f&&h.oz< -4.95f&&h.speed==0,"bow stops at wall");
         for(int i=0;i<50;i++)h.drive(w,.02f,-1,.4f,0);
         check(h.oz> -3.5f&&h.fits(w),"reverse while steering against wall");
