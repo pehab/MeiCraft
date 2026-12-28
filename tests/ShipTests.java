@@ -20,7 +20,56 @@ public final class ShipTests {
         for(int i=0;i<125;i++)h.drive(w,.02f,-1,0,0);
         check(Math.abs(h.speed+2)<.01f,"reverse speed");
     }
+    static Hull channel(World w,int left,int right){
+        Hull h=scan(w,22,13,23);
+        w.ships.all.put(h.helm,h);h.bow=0;
+        for(int z=10;z<60;z++){
+            w.set(left,13,z,3);w.set(right,13,z,3);
+        }
+        return h;
+    }
+    static void maneuver()throws Exception{
+        World w=sea();Hull h=channel(w,19,25);
+        for(int i=0;i<100;i++){
+            h.drive(w,.02f,1,.6f,0);
+            check(h.fits(w)&&h.deck(w.x,w.y,w.z),"safe in exact-width channel");
+        }
+        check(h.oz < -3&&Math.abs(h.yaw)<.001f&&Math.abs(h.ox)<.001f,"blocked rotation keeps forward travel");
+        for(int x=20;x<=24;x++)w.set(x,13,14,3);
+        for(int i=0;i<100;i++)h.drive(w,.02f,1,0,0);
+        check(h.oz>=-5.001f&&h.oz< -4.95f&&h.speed==0,"bow stops at wall");
+        for(int i=0;i<50;i++)h.drive(w,.02f,-1,.4f,0);
+        check(h.oz> -3.5f&&h.fits(w),"reverse while steering against wall");
+
+        w=sea();h=channel(w,19,29);
+        for(int i=0;i<30;i++){
+            h.drive(w,.02f,0,1,0);
+            check(h.fits(w)&&h.deck(w.x,w.y,w.z),"turn off bank without clipping");
+        }
+        check(h.ox>0&&h.yaw<-.2f,"pivot with room on far side");
+        w=sea();h=channel(w,19,25);
+        h.drive(w,.05f,0,1,0);
+        check(h.ox==0&&h.yaw==0,"never force a pivot through a second wall");
+
+        w=sea();h=channel(w,17,26);
+        check(h.move(w,0,0,-.24f,true),"angle toward bank");
+        for(int i=0;i<150;i++){
+            h.drive(w,.02f,1,0,0);
+            check(h.fits(w)&&h.deck(w.x,w.y,w.z),"glancing contact never clips");
+        }
+        check(h.ox>0&&h.ox<.42f&&h.oz< -5,"slide along bank");
+
+        w=sea();h=channel(w,17,26);
+        check(h.move(w,.79f,0,-.06f,true),"shallow approach");
+        for(int i=0;i<120;i++)h.drive(w,.02f,1,0,0);
+        check(Math.abs(h.yaw)<.01f&&h.oz< -4,"straighten in channel");
+        check(Hull.rudder(.1f)==0&&Hull.rudder(.25f)<.1f&&Hull.rudder(1)==1,"fine steering");
+        h.speed=7;
+        for(int i=0;i<25;i++)h.drive(w,.02f,0,0,0);
+        check(h.speed==0,"brake within half a second at 7 m/s");
+    }
     public static void main(String[] args)throws Exception{
+        maneuver();
         speedTest(3,0,7.2f);
         speedTest(3,2,31.2f);
         speedTest(5,2,21.6f);

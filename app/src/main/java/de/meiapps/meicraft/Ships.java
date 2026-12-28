@@ -51,6 +51,9 @@ final class Ships {
         long until;
         String original;
         float blend;
+        boolean straightening;
+        int bankX,bankZ;
+        float reach;
         Hull(int helm){this.helm=helm;}
         void pose(float a,float b,float r){
             ox=a;oz=b;yaw=wrap(r);cos=(float)Math.cos(yaw);sin=(float)Math.sin(yaw);
@@ -93,6 +96,7 @@ final class Ships {
             return 2f+Math.min(12f,10f*thrust(w)/(float)Math.sqrt(parts.size()));
         }
         boolean fits(World w){
+            bankX=bankZ=0;
             if(w.online&&!w.ships.fullMap&&Math.hypot(ox,oz)>56)return false;
             boolean water=false;
             float radius=.5f*(Math.abs(cos)+Math.abs(sin))-.0001f;
@@ -103,7 +107,13 @@ final class Ships {
                         if(!overlaps(u+.5f-a,t+.5f-c,.5f))continue;
                         if(u<=0||t<=0||u>=w.width-1||t>=w.depth-1)return false;
                         int k=w.idx(u,b,t),block=w.get(u,b,t);
-                        if((block!=0&&block!=10&&!parts.contains(key(u,b,t)))||w.machines.reserved.get(k))return false;
+                        if(w.machines.reserved.get(k))return false;
+                        if(block!=0&&block!=10&&!parts.contains(key(u,b,t))){
+                            float sx=a-u-.5f,sz=c-t-.5f;
+                            if(Math.abs(sx)>Math.abs(sz))bankX=sx>0?1:-1;
+                            else bankZ=sz>0?1:-1;
+                            return false;
+                        }
                         if(block==10||w.get(u,b-1,t)==10)water=true;
                     }
                 if(!water&&wet(w,p))water=true;
@@ -140,22 +150,82 @@ final class Ships {
             if(hit(w.x,w.y,w.z))w.machines.escape(w);
             return true;
         }
+        // Keep full steering lock, but give a thumb more room for small corrections.
+        static float rudder(float stick){
+            float a=Math.abs(stick);
+            if(a<=.12f)return 0;
+            if(a>=.65f)return stick;
+            return stick*(a-.12f)/.53f;
+        }
+        // If a corner catches, keep the free component of the requested motion.
+        // A blocked turn must not cancel an otherwise valid path.
+        boolean coast(World w,float vx,float vz,float r){
+            if(vx==0&&vz==0)return false;
+            if(r!=yaw){
+                // If only the swing of the stern is blocked, continue on the old heading.
+                float distance=Math.copySign((float)Math.hypot(vx,vz),speed);
+                vx=-(float)Math.sin(yaw+bow)*distance;vz=-(float)Math.cos(yaw+bow)*distance;
+                if(move(w,ox+vx,oz+vz,yaw,true))return true;
+            }
+            if(Math.abs(vx)>Math.abs(vz)){
+                if(move(w,ox+vx,oz,yaw,true))return true;
+                return Math.abs(vz)>.1f*Math.abs(vx)&&move(w,ox,oz+vz,yaw,true);
+            }
+            if(move(w,ox,oz+vz,yaw,true))return true;
+            return Math.abs(vx)>.1f*Math.abs(vz)&&move(w,ox+vx,oz,yaw,true);
+        }
+        // The hull can pivot off a bank when the opposite side has room.
+        // Bound both the angular step and the shift by the outermost corner's travel.
+        boolean pivot(World w,float delta,float step){
+            if(bankX==0&&bankZ==0)return false;
+            if(reach==0){
+                for(int p:parts)reach=Math.max(reach,(float)Math.hypot(
+                    Math.abs(x(p)-x(helm))+.5,Math.abs(z(p)-z(helm))+.5));
+            }
+            float shift=Math.min(2.5f*step,Math.abs(delta)*reach);
+            float r=yaw+Math.copySign(shift/reach,delta);
+            return move(w,ox+bankX*shift,oz+bankZ*shift,r,true);
+        }
         boolean drive(World w,float dt,float forward,float steer,float swipe){
-            float goal=forward*(forward<0?2:forwardLimit(w));
-            float turn=swipe-steer*dt*1.65f;
+            // Fine throttle up to half stick, then blend to the normal motor limit.
+            float throttle=forward;
+            if(forward>0&&forward<1)throttle=forward*(.35f+.65f*forward);
+            float goal=throttle*(forward<0?2:forwardLimit(w));
+            float turn=swipe-rudder(steer)*dt*1.65f;
             int steps=Math.max(1,(int)Math.ceil(Math.max(dt/.012f,Math.abs(turn)*100)));
             float step=dt/steps;
             boolean clear=true;
+            if(turn!=0||forward==0)straightening=false;
             for(int i=0;i<steps;i++){
-                float change=step*(goal==0?9:7);
+                boolean braking=speed*goal<0||Math.abs(speed)>Math.abs(goal);
+                float change=step*(braking?16:7);
                 speed+=Math.max(-change,Math.min(change,goal-speed));
                 float r=yaw+turn/steps;
-                float course=r+bow;
-                float a=ox-(float)Math.sin(course)*speed*step,b=oz-(float)Math.cos(course)*speed*step;
-                if(!move(w,a,b,r,true)){
-                    clear=false;speed=0;
-                    if(turn==0||!move(w,ox,oz,r,true))break;
+                if(straightening){
+                    float error=(float)Math.IEEEremainder(yaw,Math.PI/2);
+                    if(Math.abs(error)<=step*.8f)straightening=false;
+                    r=yaw-Math.copySign(Math.min(Math.abs(error),step*.8f),error);
                 }
+                float course=r+bow;
+                float vx=-(float)Math.sin(course)*speed*step,vz=-(float)Math.cos(course)*speed*step;
+                if(move(w,ox+vx,oz+vz,r,true))continue;
+                // At a shallow angle, straighten a little against a grid-aligned bank.
+                if(turn==0&&speed!=0&&forward!=0){
+                    float error=(float)Math.IEEEremainder(yaw,Math.PI/2);
+                    if(Math.abs(error)<.14f&&Math.abs(error)>.00001f){
+                        float aligned=yaw-Math.copySign(Math.min(Math.abs(error),step*.8f),error);
+                        straightening=true;
+                        if(move(w,ox+vx,oz+vz,aligned,true)||move(w,ox,oz,aligned,true))continue;
+                        straightening=false;
+                    }
+                }
+                if(coast(w,vx,vz,r)){
+                    speed=Math.copySign(Math.min(Math.abs(speed),2f),speed);
+                    continue;
+                }
+                speed=0;
+                if(turn!=0&&(move(w,ox,oz,r,true)||pivot(w,turn/steps,step)))continue;
+                clear=false;break;
             }
             return clear;
         }
@@ -214,7 +284,7 @@ final class Ships {
         Hull next=tag(value)?decode(w,helm,value):null;
         if(next!=null&&old!=null){
             if(value.equals(old.original))return;
-            next.pose(old.ox,old.oz,old.yaw);next.speed=old.speed;
+            next.pose(old.ox,old.oz,old.yaw);next.speed=old.speed;next.straightening=old.straightening;
             next.blend=.32f;
         }
         if(next==null)all.remove(helm);else all.put(helm,next);
