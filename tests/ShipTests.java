@@ -9,7 +9,24 @@ public final class ShipTests {
         for(int i=20;i<=24;i++)for(int k=20;k<=26;k++)w.set(i,13,k,9);
         w.x=22.5f;w.z=23.5f;w.y=15.61f;w.flying=false;return w;
     }
+    static void speedTest(int side,int engines,float expected){
+        World w=World.emptyOnlineTile(777);w.online=w.story=false;
+        for(int i=10;i<60;i++)for(int k=1;k<80;k++)w.set(i,12,k,10);
+        for(int i=0;i<side*side;i++)w.set(20+i%side,13,50+i/side,i<engines?Materials.EMBER:9);
+        Hull h=scan(w,20,13,50);h.bow=0;
+        check(h.parts.size()==side*side,"actual block count");
+        for(int i=0;i<125;i++)check(h.drive(w,.02f,1,0,0),"speed test course");
+        check(Math.abs(h.speed*3.6f-expected)<.01f,"speed for "+side+"x"+side+" with "+engines+" engines");
+        for(int i=0;i<125;i++)h.drive(w,.02f,-1,0,0);
+        check(Math.abs(h.speed+2)<.01f,"reverse speed");
+    }
     public static void main(String[] args)throws Exception{
+        speedTest(3,0,7.2f);
+        speedTest(3,2,31.2f);
+        speedTest(5,2,21.6f);
+        speedTest(10,2,14.4f);
+        speedTest(15,2,12f);
+        speedTest(5,12,50.4f);
         World legacy=sea();
         check(World.decode(legacy.encode()).ships.all.isEmpty(),"legacy save without ships");
         World w=sea();w.set(19,13,19,3);
@@ -28,6 +45,10 @@ public final class ShipTests {
         check(hull.thrust(w)==1,"ember on water");
         w.set(20,12,23,0);check(hull.thrust(w)==0,"engine loses water");w.set(20,12,23,10);
         w.set(23,13,23,Materials.EMBER);check(hull.thrust(w)==2,"two engines");
+        float before=hull.forwardLimit(w);
+        w.set(21,14,21,9);
+        check(scan(w,22,13,23).forwardLimit(w)<before,"superstructure adds weight");
+        w.set(21,14,21,0);
         w.set(23,13,23,9);
         w.set(20,14,23,15);
         check(scan(w,22,13,23).parts.equals(hull.parts),"loose lava stays behind");
@@ -42,7 +63,7 @@ public final class ShipTests {
         for(int i=0;i<80;i++){
             float z=w.z;
             check(h.drive(w,1f/60,1,0,0),"clear water");
-            check(w.z<z&&w.z>=z-.051f&&w.y==15.61f,"continuous motion without vertical jump");
+            check(w.z<z&&w.z>=z-h.forwardLimit(w)/60f-.0001f&&w.y==15.61f,"continuous motion without vertical jump");
         }
         check(Math.abs(w.x-22.5f)<.001f&&w.ships.aboard(w)==h,"straight course");
         float start=w.x;
