@@ -19,11 +19,14 @@ final class OnlineSession implements AutoCloseable {
         });
     }
     static final class Player {
+        boolean sailing;
         int color=0xffffffff;final String uid,name;final int sector;final float x,y,z,yaw;final boolean banned;final long serverTime,receivedAt;
         Player(String uid,JSONObject d)throws JSONException{serverTime=0;receivedAt=System.nanoTime();this.uid=uid;name=FirebaseRest.string(d,"name");sector=FirebaseRest.integer(d,"sector");x=(float)FirebaseRest.number(d,"x");y=(float)FirebaseRest.number(d,"y");z=(float)FirebaseRest.number(d,"z");yaw=(float)FirebaseRest.number(d,"yaw");banned=d.getJSONObject("banned").getBoolean("booleanValue");}
         Player(String uid,String name,int sector,float x,float y,float z,float yaw,long serverTime,long receivedAt){this.uid=uid;
             int ink=name.isEmpty()?-1:name.charAt(name.length()-1)-0xfe00;
             if(ink>=0&&ink<16){color=WorldArt.COLORS[ink];name=name.substring(0,name.length()-1);}
+            sailing=name.endsWith("\u2063");
+            if(sailing)name=name.substring(0,name.length()-1);
             this.name=name;this.sector=sector;this.x=x;this.y=y;this.z=z;this.yaw=yaw;this.serverTime=serverTime;this.receivedAt=receivedAt;banned=false;}
     }
     final MainActivity activity;final FirebaseRest firebase;final Listener listener;
@@ -32,6 +35,8 @@ final class OnlineSession implements AutoCloseable {
     volatile String playerName;
     String coloredName(){
         String n=playerName;
+        World current=world;
+        if(current!=null&&current.boat.active&&n.length()<24)n+="\u2063";
         int color=activity.getSharedPreferences("online-worlds",0).getInt("ink",0);
         return n.length()==24?n:n+(char)(0xfe00+color);
     }

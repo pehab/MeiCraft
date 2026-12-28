@@ -31,11 +31,36 @@ final class GameView {
     void clearInput(){synchronized(inputLock){forward=strafe=vertical=turnX=turnY=miningProgress=0;mineHeld=false;hud.barId=-1;moveId=lookId=verticalId=mineId=-1;knobX=knobY=0;}endMining();}
     void endMining(){mineHeld=false;miningProgress=0;gl.queueEvent(()->{mineTime=0;miningTarget=null;});}
     void message(String text){status=text==null||text.isEmpty()?"Aktion konnte nicht ausgeführt werden":text;statusUntil=System.currentTimeMillis()+1800;}
-    void edit(boolean place){gl.queueEvent(()->{World w=world;synchronized(w){if(w.tracks.ride.active())return;int[] hit=w.ray(6);if(drives.capture(w,hit,place)||mechanics.capture(w,hit))return;if(lookOnly){message("Umschauen · Bauen und Abbauen gesperrt");return;}if(hit==null){message("Näher an einen Block herangehen");return;}if(rail.tool>=0){rail.edit(w,hit,place);return;}if(art.spraying&&w.tracks.get(w,hit[0],hit[1],hit[2])!=null){message("Erst die Schiene entfernen");return;}if(art.spraying&&w.machines.occupied(w,hit[0],hit[1],hit[2])){message("Dieser Block gehört zu einem Antrieb");return;}if(art.spraying){art.paint(w,hit,place);return;}if(!place&&Nature.liquid(w.get(hit[0],hit[1],hit[2]))){if(w.online){OnlineSession session=activity.online==null?null:activity.online.session;if(session!=null)session.edit(hit[0],hit[1],hit[2],0);return;}message(w.scoopLiquid(hit[0],hit[1],hit[2]));renderer.dirty(hit[0],hit[2]);return;}int x=hit[place?3:0],y=hit[place?4:1],z=hit[place?5:2];if(w.machines.occupied(w,x,y,z)){message("Für einen Antrieb reserviert");return;}if(place&&w.selected==10&&art.water(w,x,y,z))return;if(place&&w.overlapsPlayer(x,y,z)){message("Hier stehst du selbst");return;}if(place&&w.story&&w.progress.inventory[w.selected]==0){message("Erst "+World.NAMES[w.selected]+" sammeln oder herstellen");return;}if(w.online){OnlineSession session=activity.online==null?null:activity.online.session;if(session!=null)session.edit(x,y,z,place?w.selected:0);return;}int minedBlock=place?0:w.get(x,y,z);if(place?w.place(x,y,z,w.selected):w.mine(x,y,z)){renderer.dirty(x,z);if(!place)renderer.miningDebris(x,y,z,minedBlock);}else message(place?"Hier kannst du keinen Block setzen":w.miningProblem(x,y,z));}});}
+    void edit(boolean place){gl.queueEvent(()->{World w=world;synchronized(w){if(w.boat.active||w.tracks.ride.active())return;int[] hit=w.ray(6);if(drives.capture(w,hit,place)||mechanics.capture(w,hit))return;if(lookOnly){message("Umschauen · Bauen und Abbauen gesperrt");return;}if(hit==null){message("Näher an einen Block herangehen");return;}if(rail.tool>=0){rail.edit(w,hit,place);return;}if(art.spraying&&w.tracks.get(w,hit[0],hit[1],hit[2])!=null){message("Erst die Schiene entfernen");return;}if(art.spraying&&w.machines.occupied(w,hit[0],hit[1],hit[2])){message("Dieser Block gehört zu einem Antrieb");return;}if(art.spraying){art.paint(w,hit,place);return;}if(!place&&Nature.liquid(w.get(hit[0],hit[1],hit[2]))){if(w.online){OnlineSession session=activity.online==null?null:activity.online.session;if(session!=null)session.edit(hit[0],hit[1],hit[2],0);return;}message(w.scoopLiquid(hit[0],hit[1],hit[2]));renderer.dirty(hit[0],hit[2]);return;}int x=hit[place?3:0],y=hit[place?4:1],z=hit[place?5:2];if(w.machines.occupied(w,x,y,z)){message("Für einen Antrieb reserviert");return;}if(place&&w.selected==10&&art.water(w,x,y,z))return;if(place&&w.overlapsPlayer(x,y,z)){message("Hier stehst du selbst");return;}if(place&&w.story&&w.progress.inventory[w.selected]==0){message("Erst "+World.NAMES[w.selected]+" sammeln oder herstellen");return;}if(w.online){OnlineSession session=activity.online==null?null:activity.online.session;if(session!=null)session.edit(x,y,z,place?w.selected:0);return;}int minedBlock=place?0:w.get(x,y,z);if(place?w.place(x,y,z,w.selected):w.mine(x,y,z)){renderer.dirty(x,z);if(!place)renderer.miningDebris(x,y,z,minedBlock);}else message(place?"Hier kannst du keinen Block setzen":w.miningProblem(x,y,z));}});}
     void mining(float dt){World w=world;if(lookOnly||!w.story||!mineHeld){mineTime=0;miningTarget=null;miningProgress=0;return;}if(!w.online&&w.survival.attack(w)){mineTime=0;miningTarget=null;miningProgress=0;return;}int[] hit=w.ray(6);if(hit!=null&&Nature.liquid(w.get(hit[0],hit[1],hit[2]))){if(mineTime==0){if(w.online){OnlineSession session=activity.online==null?null:activity.online.session;if(session!=null)session.edit(hit[0],hit[1],hit[2],0);}else{message(w.scoopLiquid(hit[0],hit[1],hit[2]));renderer.dirty(hit[0],hit[2]);}}mineTime+=dt;miningProgress=0;return;}if(hit==null){mineTime=0;miningTarget=null;miningProgress=0;return;}String problem=w.miningProblem(hit[0],hit[1],hit[2]);if(!problem.isEmpty()){mineTime=0;miningProgress=0;miningTarget=null;if(statusUntil<System.currentTimeMillis())message(problem);return;}
         if(miningTarget==null||hit[0]!=miningTarget[0]||hit[1]!=miningTarget[1]||hit[2]!=miningTarget[2]){mineTime=0;miningTarget=hit;}
         mineTime+=dt;float duration=w.progress.seconds(w.get(hit[0],hit[1],hit[2]));miningProgress=Math.min(1,mineTime/duration);
         if(mineTime>=duration){if(w.online){OnlineSession session=activity.online==null?null:activity.online.session;if(session!=null)session.edit(hit[0],hit[1],hit[2],0);}else{int minedBlock=w.get(hit[0],hit[1],hit[2]);if(w.mine(hit[0],hit[1],hit[2])){renderer.dirty(hit[0],hit[2]);renderer.miningDebris(hit[0],hit[1],hit[2],minedBlock);}else message("Dein Vorrat ist voll");}mineTime=0;miningProgress=0;miningTarget=null;}
+    }
+    boolean boatAction(){
+        World w=world;
+        synchronized(w){
+            if(w.boat.active){
+                w.boat.leave();resetMotion();clearInput();message("Ausgestiegen");return true;
+            }
+            if(w.tracks.ride.active()||drives.editing()||mechanics.stage!=0)return false;
+            int[] hit=w.ray(5);
+            if(hit==null||w.get(hit[0],hit[1],hit[2])!=10)return false;
+            try{
+                w.boat.launch(w,hit[0],hit[1],hit[2]);
+                rail.tool=-1;art.spraying=false;resetMotion();clearInput();
+            }catch(IllegalArgumentException ex){message(ex.getMessage());}
+            return true;
+        }
+    }
+    boolean sail(World w,OnlineSession s,float dt,float fw,float st){
+        if(!w.boat.active)return false;
+        if(w.online&&(s.streaming||!s.healthy)){
+            w.boat.speed=0;w.boat.notice="Warte auf Verbindung";w.yaw=w.boat.heading;return true;
+        }
+        w.boat.tick(w,dt,fw,st);
+        if(!w.boat.active){message(w.boat.notice);resetMotion();clearInput();}
+        return true;
     }
     void tick(float dt){World w=world;OnlineSession online=activity.online==null?null:activity.online.session;if(w.online&&(online==null||online.loading))return;float tx,ty;synchronized(inputLock){tx=turnX;ty=turnY;turnX=turnY=0;}
         if(w.tracks.ride.active()){
@@ -50,8 +75,8 @@ final class GameView {
         int steps=Math.max(1,(int)Math.ceil(dt/.012f));float step=dt/steps;
         drives.step(w,dt);
         boolean portals=art.ready(w,online);
-        boolean onTrack=rail.tick(w,online,dt);
-        for(int i=0;!onTrack&&i<steps;i++){
+        boolean riding=sail(w,online,dt,fw,st)||rail.tick(w,online,dt);
+        for(int i=0;!riding&&i<steps;i++){
             float vx=dx+pushX,vz=dz+pushZ;
             if((!w.online||online.canMove(w.x+vx*step,w.z))&&!w.collides(w.x+vx*step,w.y,w.z))w.x+=vx*step;
             else vx=pushX=0;
@@ -71,7 +96,7 @@ final class GameView {
         if(!w.online)w.nature.tick(w,dt);
         w.wildlife.tick(w,art.now());
         if(online!=null&&w.online)online.position(w);
-        if(w.survival.tick(w,dt)){if(w.tracks.ride.active())w.tracks.ride.stop("");resetMotion();clearInput();}
+        if(w.survival.tick(w,dt)){w.boat.leave();if(w.tracks.ride.active())w.tracks.ride.stop("");resetMotion();clearInput();}
         mining(dt);mechanics.tick(w,dt);
         if(!w.forge.notice.isEmpty()){message(w.forge.notice);w.forge.notice="";}
         if(!w.survival.notice.isEmpty()){message(w.survival.notice);w.survival.notice="";}
@@ -101,6 +126,15 @@ final class GameView {
             {box(c,250,18,80,49,w.story&&w.progress.ready()?0xfff6d16c:0xcc153d42);center(c,w.online?"WERKBANK":"STORY",290,49,w.online?11:14,w.story&&w.progress.ready()?0xff153d42:Color.WHITE);if(w.story&&!w.online){float yy=w.online||designW<960?122:80;box(c,20,yy,designW<960?500:410,48,0xbb153d42);text(c,w.progress.goal(),31,yy+20,12,Color.WHITE);text(c,"− halten: abbauen · STORY: Auftrag / Rezepte",31,yy+38,11,0xffd1e8e6);}}
             if(hit!=null){box(c,(designW-266)/2,designW<960?82:20,266,31,0x99152c32);center(c,(w.nature.spring(hit[0],hit[1],hit[2])?"Lavaquelle · nachfüllbar":w.nature.stream(hit[0],hit[1],hit[2])?World.NAMES[w.get(hit[0],hit[1],hit[2])]+" · fließend":World.NAMES[w.get(hit[0],hit[1],hit[2])]+(w.forge.heat(hit[0],hit[1],hit[2])>0?" · glüht "+Math.round(w.forge.heat(hit[0],hit[1],hit[2])*100)+" %":"")),designW/2,designW<960?103:41,15,Color.WHITE);}
             float cx=(getWidth()/2f-offsetX)/scale,cy=(getHeight()/2f-offsetY)/scale;p.setColor(0xddffffff);p.setStrokeWidth(2);c.drawLine(cx-10,cy,cx-3,cy,p);c.drawLine(cx+3,cy,cx+10,cy,p);c.drawLine(cx,cy-10,cx,cy-3,p);c.drawLine(cx,cy+3,cx,cy+10,p);
+            if(w.boat.active){
+                joystick(c,joyX,joyY,knobX,knobY,"STEUERN");
+                box(c,designW/2-180,designH-76,360,48,0xe6153d42);
+                String state=w.boat.notice.isEmpty()?Math.round(Math.abs(w.boat.speed)*3.6f)+" km/h":w.boat.notice;
+                center(c,state+"   ·   ⚙ Aussteigen",designW/2,designH-46,17,0xffffdb76);
+                c.restore();return;
+            }
+            if(hit!=null&&w.get(hit[0],hit[1],hit[2])==10&&!w.tracks.ride.active())
+                center(c,"⚙ Schiff starten",designW/2,designH/2+45,16,0xffffdb76);
             if(w.tracks.ride.active()){
                 box(c,designW/2-145,designH-76,290,48,0xe6153d42);
                 box(c,designW/2-75,designH-137,150,49,0xffffdb76);
@@ -173,7 +207,7 @@ final class GameView {
             if(action==MotionEvent.ACTION_CANCEL){clearInput();return true;}
             if(activity.paused){clearInput();return true;}
             if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
-                if(x>=designW-180&&x<=designW-108&&y>=18&&y<67){if(!rail.use()&&!drives.use())mechanics.use();return true;}
+                if(x>=designW-180&&x<=designW-108&&y>=18&&y<67){if(!boatAction()&&!rail.use()&&!drives.use())mechanics.use();return true;}
                 if(world.tracks.ride.active()){
                     if(x>designW-100&&y<78)activity.menu();
                     else if(Math.abs(x-designW/2)<=75&&y>=designH-137&&y<=designH-88){
@@ -184,6 +218,12 @@ final class GameView {
                             }
                         }
                     }else if(lookId<0){lookId=id;lookX=x;lookY=y;}
+                    return true;
+                }
+                if(world.boat.active){
+                    if(x>designW-100&&y<78){clearInput();activity.menu();return true;}
+                    if(x<240&&y>(designH==540?250:designH/2)&&moveId<0){moveId=id;updateMove(x,y);}
+                    else if(lookId<0){lookId=id;lookX=x;lookY=y;}
                     return true;
                 }
                 if(x>=designW-170&&x<=designW-25&&Math.abs(y-actionY+68)<=26&&rail.boardNearby())return true;

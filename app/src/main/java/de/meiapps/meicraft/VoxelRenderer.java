@@ -171,6 +171,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             pose.receive(player.receivedAt,targetX,player.y,targetZ,player.yaw);float[] p=pose.at(System.nanoTime());
             float remaining=(targetX-p[0])*(targetX-p[0])+(targetZ-p[2])*(targetZ-p[2]);
             float x=p[0],feet=p[1]-1.6f,z=p[2],yaw=p[3],swing=remaining>.0004f?(float)Math.sin(System.nanoTime()*1e-9*7)*.09f:0;int shirt=27+OnlineWorld.colorIndex(player.uid);
+            if(player.sailing){ship(x,p[1]-Boat.EYE,z,yaw,0);swing=0;}
             actorPart(x,feet,z,yaw,-.25f,.65f,-.15f,.5f,.55f,.3f,shirt);actorPart(x,feet,z,yaw,-.22f,1.2f,-.22f,.44f,.44f,.44f,25);
             actorPart(x,feet,z,yaw,-.24f,0,-.14f+swing,.19f,.65f,.28f,26);actorPart(x,feet,z,yaw,.05f,0,-.14f-swing,.19f,.65f,.28f,26);
             actorPart(x,feet,z,yaw,-.4f,.6f,-.13f-swing,.15f,.6f,.26f,-25);actorPart(x,feet,z,yaw,.25f,.6f,-.13f+swing,.15f,.6f,.26f,-25);
@@ -315,6 +316,26 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         }
         actorPart(x,y,z,yaw,-.45f,1.57f,-.65f,.9f,.08f,.12f,11);
     }
+    void ship(float x,float y,float z,float yaw,float speed){
+        float bob=.03f*(float)Math.sin(System.nanoTime()*3e-9);
+        y+=bob;
+        actorPart(x,y,z,yaw,-.52f,-.2f,-1.13f,1.04f,.31f,2.26f,9);
+        for(int side=-1;side<=1;side+=2){
+            actorPart(x,y,z,yaw,side*.54f-.07f,-.12f,-1.09f,.14f,.67f,2.18f,5);
+            actorPart(x,y,z,yaw,side*.54f-.08f,.55f,-1.09f,.16f,.09f,2.18f,9);
+            actorPart(x,y,z,yaw,-.42f,-.12f,side*1.16f-.16f,.84f,.78f,.32f,9);
+            actorPart(x,y,z,yaw,side*.34f-.06f,.66f,-1.22f,.12f,.29f,.12f,17);
+            actorPart(x,y,z,yaw,side*.34f-.08f,.95f,-1.24f,.16f,.17f,.16f,11);
+        }
+        actorPart(x,y,z,yaw,-.5f,.28f,.25f,1,.12f,.32f,9);
+        actorPart(x,y,z,yaw,-.48f,.78f,-.86f,.96f,.12f,.12f,5);
+        for(int side=-1;side<=1;side+=2)
+            actorPart(x,y,z,yaw,side*.42f-.05f,.1f,-.86f,.1f,.68f,.12f,5);
+        if(Math.abs(speed)>1)for(int i=0;i<8;i++){
+            float u=(float)((System.nanoTime()*1e-9*2+i*.13)%1);
+            actorPart(x,y,z,yaw,(i%2==0?1:-1)*(.57f+u*.36f),.05f,(speed>0?1:-1)*(.6f+u*1.7f),.12f,.05f,.2f,12);
+        }
+    }
     void drawWildlife(){
         for(Wildlife.Animal a:world.wildlife.nearby){
             float x=a.px,y=a.py,z=a.pz,r=a.yaw;
@@ -421,6 +442,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         drawMachines();
         drawTracks();
         drawWildlife();
+        if(world.boat.active)ship(world.x,world.y-Boat.EYE,world.z,world.yaw,world.boat.speed);
         drawPlayers();
         if(creatures.size==0)return;
         if(creatures.size>creatureBuffer.capacity())creatureBuffer=ByteBuffer.allocateDirect(Math.max(creatures.size,creatureBuffer.capacity()*2)*4).order(ByteOrder.nativeOrder()).asFloatBuffer();

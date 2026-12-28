@@ -14,6 +14,7 @@ public final class World {
     public int terrainVersion=1;
     final MaterialReactions materials=new MaterialReactions();
     final Tracks tracks=new Tracks();
+    final Boat boat=new Boat();
     final Wildlife wildlife=new Wildlife();
     final Machines machines=new Machines();
     final WorldArt art=new WorldArt();
