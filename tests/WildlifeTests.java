@@ -16,6 +16,27 @@ public final class WildlifeTests {
                 if(w.get((int)a.px,10,(int)a.pz)!=(a.kind==Wildlife.DUCK?10:1))throw new AssertionError("left habitat");
             }
         }
+        for(Wildlife.Animal a:first.nearby){
+            first.tick(w,1100);
+            w.x=a.px;w.z=a.pz+2;w.y=a.py+(a.kind==Wildlife.SHEEP?.5f:.35f);
+            w.yaw=0;w.pitch=0;
+            if(first.target(w)==a){
+                if(first.pet(w,1100)==null)throw new AssertionError("pet");
+                first.tick(w,1150);
+                if(first.nearby.stream().noneMatch(animal->animal.joy>0))throw new AssertionError("animal reaction");
+                w.set((int)w.x,(int)w.y,(int)(w.z-1),3);
+                if(first.target(w)==a)throw new AssertionError("through wall");
+                w.set((int)w.x,(int)w.y,(int)(w.z-1),0);
+                break;
+            }
+        }
+        if(first.friend==null)throw new AssertionError("no animal");
+        Weather rain=new Weather();rain.tick(777,340000);
+        if(rain.rain!=1||rain.cloud!=1||!rain.exposed(w,50,12,50))throw new AssertionError("rain");
+        w.set(50,16,50,8);
+        if(rain.exposed(w,50,12,50))throw new AssertionError("roof");
+        rain.tick(777,480000);
+        if(rain.rain!=0||rain.cloud!=0)throw new AssertionError("sun");
         if(kinds!=7||first.nearby.size()>25)throw new AssertionError("species or budget");
         for(int i=24;i<72;i++)for(int j=24;j<72;j++)w.set(i,11,j,3);
         first.tick(w,4000);

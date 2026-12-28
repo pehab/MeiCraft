@@ -137,7 +137,31 @@ public final class ShipTests {
         check(scan(limit,10,13,10).parts.size()==4096,"maximum raft");
         limit.set(10,14,10,9);reject(()->scan(limit,10,13,10));
     }
+    static void liveRide()throws Exception{
+        World w=sea();w.online=true;
+        Hull h=scan(w,22,13,23);h.bow=0;
+        h.pilot=h.pilotToken("captain",23.5f,23.5f);h.until=18000;
+        w.ships.update(w,h.helm,h.encode());h=w.ships.all.get(h.helm);
+        String saved=h.encode();
+        check(!h.preview("guest",10100,10100,23.5f,w.y,22.5f,0),"passenger cannot steer");
+        check(!h.preview("captain",9100,10100,23.5f,w.y,22.5f,0),"expired sample");
+        check(!h.preview("captain",10100,10100,23.5f,w.y,4,0),"ignore outlier");
+        check(h.preview("captain",10100,10100,23.5f,w.y,22.5f,0),"fast raft sample");
+        w.ships.step(w,.05f,-1,10150);
+        check(w.z<23.2f&&w.z>22.5f&&h.ox==0&&h.encode().equals(saved),"passenger starts before journal update");
+        w.ships.step(w,.08f,-1,10230);
+        check(Math.abs(w.z-22.5f)<.01f,"same deck");
+        w.ships.step(w,.2f,-1,10800);
+        check(w.z==23.5f,"return to confirmed position after lost signal");
+        Trail trail=w.ships.trail;Rider guest=new Rider();float[] p=new float[4];
+        trail.sample(h,11000);
+        check(guest.project(trail,h,11000,11000,22.5f,w.y,24.5f,p),"rider anchor");
+        h.pose(0,-5,0);trail.sample(h,11400);
+        check(guest.project(trail,h,11200,11400,22.5f,w.y,24.5f,p)&&p[2]==19.5f,"delayed rider follows fast raft");
+        check(!guest.project(trail,h,11500,11500,32,w.y,24.5f,p),"walk off");
+    }
     public static void main(String[] args)throws Exception{
+        liveRide();
         pirate();
         maneuver();
         speedTest(3,0,7.2f);

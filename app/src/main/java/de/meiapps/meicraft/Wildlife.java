@@ -7,7 +7,8 @@ final class Wildlife {
     static final int SHEEP=0,HARE=1,DUCK=2;
     static final class Animal {
         final int kind,x,y,z,dx,dz,length,offset;
-        float px,py,pz,yaw,stride,graze;
+        float px,py,pz,yaw,stride,graze,joy;
+        String name(){return kind==DUCK?"Ente":kind==HARE?"Hase":"Schaf";}
         Animal(int kind,int x,int y,int z,int dx,int dz,int length,int offset){
             this.kind=kind;this.x=x;this.y=y;this.z=z;this.dx=dx;this.dz=dz;this.length=length;this.offset=offset;
         }
@@ -28,15 +29,46 @@ final class Wildlife {
     }
     final ArrayList<Animal> nearby=new ArrayList<>();
     int cx=-1,cz=-1,revision;
-    long checked;
+    long checked,petTime;
+    Animal friend;
+    Animal target(World w){
+        if(w.boat.active||w.tracks.ride.active())return null;
+        double cp=Math.cos(w.pitch),vx=-Math.sin(w.yaw)*cp,vy=Math.sin(w.pitch),vz=-Math.cos(w.yaw)*cp;
+        Animal best=null;double score=1;
+        for(Animal a:nearby){
+            float y=a.py+(a.kind==SHEEP?.5f:.35f);
+            double dx=a.px-w.x,dy=y-w.y,dz=a.pz-w.z,d2=dx*dx+dy*dy+dz*dz;
+            if(d2>16)continue;
+            double t=dx*vx+dy*vy+dz*vz,miss=d2-t*t;
+            if(t<=0||miss>.48||miss+.02*t>=score||!w.clearLine(w.x,w.y,w.z,a.px,y,a.pz,true))continue;
+            best=a;score=miss+.02*t;
+        }
+        return best;
+    }
+    String pet(World w,long now){
+        Animal a=target(w);if(a==null)return null;
+        friend=a;petTime=now;
+        return a.kind==DUCK?"Quak! Die Ente freut sich.":a.kind==HARE?"Der Hase hüpft vor Freude!":"Mäh! Das Schaf mag dich.";
+    }
     void tick(World w,long now){
-        int a=(int)w.x/12,b=(int)w.z/12;
-        if(a!=cx||b!=cz||now<checked||now-checked>=2000||revision!=w.revision&&now-checked>=250){
-            cx=a;cz=b;revision=w.revision;checked=now;nearby.clear();
-            for(int i=Math.max(0,a-2);i<=a+2&&i*12<w.width;i++)
+        int patchX=(int)w.x/12,b=(int)w.z/12;
+        if(patchX!=cx||b!=cz||now<checked||now-checked>=2000||revision!=w.revision&&now-checked>=250){
+            cx=patchX;cz=b;revision=w.revision;checked=now;nearby.clear();
+            for(int i=Math.max(0,patchX-2);i<=patchX+2&&i*12<w.width;i++)
                 for(int j=Math.max(0,b-2);j<=b+2&&j*12<w.depth;j++)find(w,i,j);
         }
-        for(Animal animal:nearby)animal.pose(now);
+        if(now-petTime>=2200||now<petTime)friend=null;
+        for(Animal a:nearby){
+            a.pose(now);a.joy=0;
+            if(friend==null||friend.x!=a.x||friend.y!=a.y||friend.z!=a.z||friend.kind!=a.kind)continue;
+            float t=(now-petTime)/2200f;
+            a.joy=(float)Math.sin(t*Math.PI);
+            float facing=(float)Math.atan2(a.px-w.x,a.pz-w.z);
+            a.yaw+=(float)Math.IEEEremainder(facing-a.yaw,Math.PI*2)*Math.min(1,a.joy*3);
+            float bounce=Math.abs((float)Math.sin(t*Math.PI*5))*a.joy;
+            a.py+=bounce*(a.kind==HARE?.42f:a.kind==DUCK?.12f:.08f);
+            a.graze=a.kind==SHEEP?bounce*.7f:0;
+        }
     }
     static boolean clear(World w,int x,int y,int z,int ground){
         return w.get(x,y,z)==ground&&w.get(x,y+1,z)==0&&w.get(x,y+2,z)==0

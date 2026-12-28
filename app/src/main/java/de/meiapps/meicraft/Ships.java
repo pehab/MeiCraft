@@ -37,6 +37,47 @@ final class Ships {
     static final int[][] DIR={{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
     final Map<Integer,Hull> all=new LinkedHashMap<>();
     boolean fullMap;
+    // Recent deck transforms on the steering device. A passenger position
+    // returns after two network trips, during which a fast raft travels metres.
+    static final class Trail {
+        final long[] time=new long[32];
+        final float[] x=new float[32],z=new float[32],cs=new float[32],sn=new float[32];
+        int helm=-1,head=-1,count;
+        void sample(Hull h,long now){
+            if(h==null){count=0;helm=-1;return;}
+            if(helm!=h.helm){count=0;helm=h.helm;}
+            if(count>0&&now>=time[head]&&now-time[head]<25)return;
+            head=(head+1)%32;count=Math.min(32,count+1);
+            time[head]=now;x[head]=h.cx();z[head]=h.cz();cs[head]=h.cos;sn[head]=h.sin;
+        }
+    }
+    final Trail trail=new Trail();
+    static final class Rider {
+        int helm=-1;
+        float side,along;
+        long seen;
+        boolean project(Trail trail,Hull h,long stamp,long now,float a,float b,float c,float[] out){
+            if(h==null||trail.helm!=h.helm||now-stamp>800||stamp>now+150){helm=-1;return false;}
+            if(stamp!=seen||helm!=h.helm){
+                float best=helm==h.helm?1.44f:Float.MAX_VALUE;
+                boolean found=false;float u=0,v=0;
+                for(int n=0;n<trail.count;n++){
+                    int i=(trail.head+32-n)%32;
+                    if(trail.time[i]<stamp-600||trail.time[i]>stamp+120)continue;
+                    float dx=a-trail.x[i],dz=c-trail.z[i];
+                    float sx=trail.cs[i]*dx-trail.sn[i]*dz,sz=trail.sn[i]*dx+trail.cs[i]*dz;
+                    float error=helm==h.helm?(sx-side)*(sx-side)+(sz-along)*(sz-along):n;
+                    if(error>=best)continue;
+                    if(!h.deck(h.cx()+h.cos*sx+h.sin*sz,b,h.cz()-h.sin*sx+h.cos*sz))continue;
+                    found=true;best=error;u=sx;v=sz;
+                }
+                if(!found){helm=-1;return false;}
+                side=u;along=v;seen=stamp;helm=h.helm;
+            }
+            out[0]=h.cx()+h.cos*side+h.sin*along;out[2]=h.cz()-h.sin*side+h.cos*along;
+            return true;
+        }
+    }
     final BitSet hidden=new BitSet();
     static void require(boolean ok,String message){if(!ok)throw new IllegalArgumentException(message);}
     static int key(int x,int y,int z){return (y<<20)|(x<<10)|z;}
@@ -72,7 +113,7 @@ final class Ships {
     static float wrap(float r){return (float)Math.IEEEremainder(r,Math.PI*2);}
     static final class Hull {
         final int helm;
-        final Set<Integer> parts=new LinkedHashSet<>();
+        Set<Integer> parts=new LinkedHashSet<>();
         // Confirmed pose is kept separate from the on-screen pose, including on the pilot's device.
         float dx,dz,angle,ox,oz,yaw,cos=1,sin,speed,bow=Float.NaN;
         int pilot;
@@ -96,6 +137,41 @@ final class Ships {
             surface=Arrays.copyOf(visible,count);faces=Arrays.copyOf(masks,count);
         }
         float blend;
+        // The existing 32-bit pilot field carries a short presence identifier and
+        // two deck offsets (1/24 block). Ownership still uses the entire token.
+        int pilotToken(String uid,float a,float c){
+            int i=Math.round((localX(a,c)-x(helm)-.5f)*24)+64;
+            int k=Math.round((localZ(a,c)-z(helm)-.5f)*24)+64;
+            return (uid.hashCode()<<14)|(i<<7)|k;
+        }
+        boolean pilotMatches(String uid){return pilot!=0&&(pilot>>>14)==((uid.hashCode()<<14)>>>14);}
+        float seatX(){return ((pilot>>7&127)-64)/24f;}
+        float seatZ(){return ((pilot&127)-64)/24f;}
+        float liveX,liveZ,liveAngle,liveBlend;
+        long liveTime;
+        boolean preview(String uid,long stamp,long now,float a,float b,float c,float heading){
+            if(!pilotMatches(uid)||!Float.isFinite(bow)||now>=until||stamp<=liveTime||
+                stamp<until-8100||now-stamp>=450||stamp>now+150||Math.abs(b-y(helm)-2.6f)>1.2f)return false;
+            float r=wrap(heading-bow),cs=(float)Math.cos(r),sn=(float)Math.sin(r);
+            float nx=a-x(helm)-.5f-cs*seatX()-sn*seatZ(),nz=c-z(helm)-.5f+sn*seatX()-cs*seatZ();
+            if(!(Math.hypot(nx-dx,nz-dz)<=9)||Math.abs(wrap(r-angle))>1.3f)return false;
+            liveX=nx;liveZ=nz;liveAngle=r;liveTime=stamp;liveBlend=.115f;
+            return true;
+        }
+        void follow(World w,float dt,long now){
+            if(liveTime>0&&now<until&&now-liveTime<450){
+                if(liveBlend<=0)return;
+                float f=Math.min(1,dt/liveBlend);
+                if(move(w,ox+(liveX-ox)*f,oz+(liveZ-oz)*f,yaw+wrap(liveAngle-yaw)*f,true)){
+                    liveBlend=Math.max(0,liveBlend-dt);return;
+                }
+            }
+            if(liveTime>0){liveTime=0;blend=.18f;}
+            if(blend<=0)return;
+            float f=Math.min(1,dt/blend);
+            move(w,ox+(dx-ox)*f,oz+(dz-oz)*f,yaw+wrap(angle-yaw)*f,false);
+            blend=Math.max(0,blend-dt);
+        }
         boolean straightening;
         int bankX,bankZ;
         float reach;
@@ -113,7 +189,7 @@ final class Ships {
             return parts.contains(key((int)Math.floor(localX(a,c)),b,(int)Math.floor(localZ(a,c))));
         }
         Hull copy(){
-            Hull h=new Hull(helm);h.parts.addAll(parts);h.layout=layout;
+            Hull h=new Hull(helm);h.parts=parts;h.layout=layout;
             h.pose(ox,oz,yaw);h.dx=ox;h.dz=oz;h.angle=yaw;h.bow=bow;
             h.pilot=pilot;h.until=until;return h;
         }
@@ -373,7 +449,7 @@ final class Ships {
                 int count=buf.getShort()&65535;
                 Hull prior=w.ships.all.get(helm);
                 if(prior!=null&&prior.shape()[0]==12&&Arrays.equals(prior.layout,layoutOf(buf))){
-                    h.parts.addAll(prior.parts);h.layout=prior.layout;
+                    h.parts=prior.parts;h.layout=prior.layout;
                     h.surface=prior.surface;h.faces=prior.faces;
                 }else restore(w,h,a,b,c,l,m,n,count);
                 for(int p:h.parts)require(h.px(p)>=0&&h.pz(p)>=0&&h.px(p)<w.width&&h.pz(p)<w.depth,"Position");
@@ -399,11 +475,15 @@ final class Ships {
     void update(World w,int helm,String value)throws IOException{
         Hull old=all.get(helm);
         if(!tag(value)&&old==null)return;
+        if(old!=null&&value.equals(old.original))return;
         Hull next=tag(value)?decode(w,helm,value):null;
         if(next!=null&&old!=null){
-            if(value.equals(old.original))return;
+            if(next.pilot==old.pilot&&old.liveTime>=next.until-8000&&old.liveTime>0){
+                next.liveTime=old.liveTime;next.liveX=old.liveX;next.liveZ=old.liveZ;
+                next.liveAngle=old.liveAngle;next.liveBlend=old.liveBlend;
+            }
             next.pose(old.ox,old.oz,old.yaw);next.speed=old.speed;next.straightening=old.straightening;
-            next.blend=.32f;
+            next.blend=.20f;
         }
         if(next==null)all.remove(helm);else all.put(helm,next);
         if(old==null||next==null||!next.parts.equals(old.parts)){
@@ -433,12 +513,10 @@ final class Ships {
         for(Hull h:all.values())if(h.deck(w.x,w.y,w.z))return h;return null;
     }
     void step(World w,float dt,int local){
-        for(Hull h:all.values()){
-            if(h.helm==local||h.blend<=0)continue;
-            float f=Math.min(1,dt/h.blend);
-            h.move(w,h.ox+(h.dx-h.ox)*f,h.oz+(h.dz-h.oz)*f,h.yaw+wrap(h.angle-h.yaw)*f,false);
-            h.blend=Math.max(0,h.blend-dt);
-        }
+        step(w,dt,local,System.currentTimeMillis());
+    }
+    void step(World w,float dt,int local,long now){
+        for(Hull h:all.values())if(h.helm!=local)h.follow(w,dt,now);
     }
     void write(DataOutputStream out)throws IOException{
         out.writeInt(all.size());

@@ -17,6 +17,7 @@ public final class World {
     final Ships ships=new Ships();
     final Boat boat=new Boat();
     final Wildlife wildlife=new Wildlife();
+    final Weather weather=new Weather();
     final Machines machines=new Machines();
     final WorldArt art=new WorldArt();
     final Mechanics mechanics=new Mechanics();

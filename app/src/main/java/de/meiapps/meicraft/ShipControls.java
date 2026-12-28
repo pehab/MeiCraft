@@ -6,7 +6,7 @@ import static de.meiapps.meicraft.Ships.*;
 /** The wheel controls the hull. Other players keep their ordinary movement controls. */
 final class ShipControls {
     final GameView game;
-    final int token=new java.util.Random().nextInt()|1;
+    int token;
     volatile int driving=-1;
     volatile boolean busy;
     volatile String line="";
@@ -73,11 +73,14 @@ final class ShipControls {
             if(Math.hypot(w.x-h.cx(),w.z-h.cz())>2.25||Math.abs(w.y-2.6f-y(h.helm))>1.1){
                 game.message("Zum goldenen Steuerblock gehen");return true;
             }
+            if(w.online&&game.activity.online.session==null)return true;
             if(h.pilot!=token&&h.until>game.art.now()){game.message("Steuer besetzt · du fährst mit");return true;}
             game.clearInput();game.resetMotion();driving=h.helm;releasing=false;retry=0;
             if(Float.isNaN(h.bow))h.bow=wrap(w.yaw-h.yaw);
             w.yaw=wrap(h.bow+h.yaw);h.speed=0;h.blend=0;
-            if(w.online){Hull next=h.copy();next.pilot=token;next.until=game.art.now()+8000;save(w,h,next);}
+            if(w.online){
+                token=h.pilotToken(game.activity.online.session.firebase.uid,w.x,w.z);
+                Hull next=h.copy();next.pilot=token;next.until=game.art.now()+8000;save(w,h,next);}
             return true;
         }
     }
@@ -140,13 +143,18 @@ final class ShipControls {
     }
     boolean tick(World w,OnlineSession s,float dt,float fw,float st,float swipe){
         if(w.ships.all.isEmpty()){driving=-1;line="";return false;}
-        w.ships.step(w,dt,driving);
+        long now=game.art.now();
+        if(w.online&&s!=null&&!s.streaming&&s.healthy){
+            for(Hull ship:w.ships.all.values())if(ship.helm!=driving&&ship.pilot!=0&&ship.until>now)
+                for(OnlineSession.Player p:s.players)if(!p.uid.equals(s.firebase.uid)&&!p.sailing&&p.serverTime>ship.liveTime)
+                    ship.preview(p.uid,p.serverTime,now,p.sector%s.side*World.W+p.x,p.y,p.sector/s.side*World.D+p.z,p.yaw);
+        }
+        w.ships.step(w,dt,driving,now);
         Hull h=w.ships.all.get(driving);
         if(h==null||!h.deck(w.x,w.y,w.z)){
             driving=-1;line=w.ships.aboard(w)==null?"":"Mitfahrt · ⚙ am Steuerblock";return false;
         }
         if(releasing){release(w);return true;}
-        long now=game.art.now();
         if(w.online){
             if(s.streaming||!s.healthy){line="Warte auf Verbindung";return true;}
             if(h.pilot!=token||h.until<=now){
