@@ -170,18 +170,22 @@ public final class SmokeInstrumentation extends Instrumentation {
    onGl(game,()->{
     for(int a=16;a<=18;a++)for(int c=29;c<=31;c++)w.set(a,19,c,9);
     Ships.Hull hull=Ships.scan(w,17,19,30);
-    game.helm.save(w,null,hull,0);
+    game.helm.save(w,null,hull);
     w.x=17.5f;w.z=30.5f;w.y=21.61f;w.yaw=0;w.pitch=-.8f;
     check(game.helm.use()&&game.helm.driving==hull.helm,"take helm");
     game.forward=1;
     for(int i=0;i<15;i++)game.tick(.05f);
     check(w.z<29.5f&&w.ships.aboard(w)!=null,"ride custom deck");
+    game.strafe=1;
+    for(int i=0;i<8;i++)game.tick(.05f);
+    // GameView normalizes simultaneous full forward and right input to a unit vector.
+    float expectedTurn=(float)(-1.65*8*.05/Math.sqrt(2));
+    Ships.Hull turning=w.ships.aboard(w);
+    check(turning!=null&&Math.abs(turning.yaw-expectedTurn)<.001f&&w.x>17.55f,"turn custom deck with stick");
+    check(Math.abs(w.yaw-expectedTurn)<.001f&&Math.abs(turning.px(Ships.key(17,19,29))-w.x+Math.sin(expectedTurn))<.001,"bow and camera turn together");
     check(game.helm.use()&&game.helm.driving<0,"release helm");
     for(int i=0;i<15;i++)game.tick(.05f);
     check(w.ships.aboard(w)!=null,"keep passenger on deck");
-    Story cargo=new Story();cargo.inventory[15]=1;
-    ShipControls.transfer(cargo,1);check(cargo.inventory[15]==0&&cargo.buckets==1,"load lava");
-    ShipControls.transfer(cargo,-1);check(cargo.inventory[15]==1&&cargo.buckets==0,"unload lava");
    });
    onGlAfterFrame(game,()->checkGl("block ship and helm"));
    onGl(game,()->{

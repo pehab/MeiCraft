@@ -455,17 +455,14 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             for(int p:h.parts){
                 int a=Ships.x(p),b=Ships.y(p),c=Ships.z(p),type=world.get(a,b,c);
                 if(type==0)continue;
-                cube(a+h.ox,b,c+h.oz,1,1,1,Materials.tile(type));
+                float px=h.px(p),pz=h.pz(p);
+                actorPart(px,b,pz,h.yaw,-.5f,0,-.5f,1,1,1,Materials.tile(type));
                 if(h.activeMotor(world,p))
-                    cube(a+h.ox-.01f,b+.1f,c+h.oz-.01f,1.02f,.1f,1.02f,11);
+                    actorPart(px,b,pz,h.yaw,-.51f,.1f,-.51f,1.02f,.1f,1.02f,11);
                 if(p==h.helm){
-                    cube(a+h.ox-.015f,b+.66f,c+h.oz-.015f,1.03f,.12f,1.03f,11);
-                    cube(a+h.ox+.22f,b+1,c+h.oz+.22f,.56f,.03f,.56f,11);
+                    actorPart(px,b,pz,h.yaw,-.515f,.66f,-.515f,1.03f,.12f,1.03f,11);
+                    actorPart(px,b,pz,h.yaw,-.28f,1,-.28f,.56f,.03f,.56f,11);
                 }
-            }
-            for(int p:h.lava){
-                float a=Ships.x(p)+h.ox,b=Ships.y(p),c=Ships.z(p)+h.oz;
-                cube(a,b,c,1,.96f,1,18);
             }
         }
         drawTracks();

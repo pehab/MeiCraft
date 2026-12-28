@@ -4,7 +4,7 @@ import java.io.*;
 import java.util.*;
 
 /** One helm tag per vessel. Original blocks stay reserved like lift parts.
- * Offsets are measured in world cells. Cargo has its own layer, never a fluid source. */
+ * The helm is the common pivot for the hull, deck and passengers. */
 final class Ships {
     static final int LIMIT=320;
     static final int[][] DIR={{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
@@ -17,7 +17,7 @@ final class Ships {
     static int y(int p){return p>>>20;}
     static int z(int p){return p&1023;}
     static int near(int p,int[] d){return key(x(p)+d[0],y(p)+d[1],z(p)+d[2]);}
-    static boolean tag(String s){return s.startsWith("mech_C")&&s.length()>6&&"ghijklmnopqrstuv".indexOf(s.charAt(6))>=0;}
+    static boolean tag(String s){return s.startsWith("mech_C")&&s.length()>6&&"ghijklmnopqrstuvwxyz0123456789-_".indexOf(s.charAt(6))>=0;}
     static Hull scan(World w,int a,int b,int c){
         require(w.solid(a,b,c),"Einen festen Steuerblock anvisieren");
         Hull h=new Hull(key(a,b,c));
@@ -38,147 +38,170 @@ final class Ships {
             }
         }
         require(afloat,"Kein Kontakt zum Wasser");
-        // Only sources placed on deck are cargo. Do not collect neighbouring pools or streams.
-        for(int p:h.parts){
-            int i=x(p),j=y(p)+1,k=z(p);
-            while(w.get(i,j,k)==15&&!w.nature.stream(i,j,k)&&!w.nature.spring(i,j,k)){
-                require(!w.machines.occupied(w,i,j,k),"Ladung bereits belegt");
-                h.lava.add(key(i,j++,k));
-                require(h.parts.size()+h.lava.size()<=LIMIT,"Schiff mit Ladung zu groß");
-            }
-        }
         h.encode();
         return h;
     }
+    static float wrap(float r){return (float)Math.IEEEremainder(r,Math.PI*2);}
     static final class Hull {
         final int helm;
-        final Set<Integer> parts=new LinkedHashSet<>(),lava=new LinkedHashSet<>();
-        int dx,dz,pilot;
+        final Set<Integer> parts=new LinkedHashSet<>();
+        // Confirmed pose is kept separate from the on-screen pose, including on the pilot's device.
+        float dx,dz,angle,ox,oz,yaw,cos=1,sin,speed,bow=Float.NaN;
+        int pilot;
         long until;
-        float ox,oz;
+        String original;
+        float blend;
         Hull(int helm){this.helm=helm;}
-        Hull copy(){
-            Hull h=new Hull(helm);h.parts.addAll(parts);h.lava.addAll(lava);
-            h.dx=dx;h.dz=dz;h.ox=ox;h.oz=oz;h.pilot=pilot;h.until=until;return h;
+        void pose(float a,float b,float r){
+            ox=a;oz=b;yaw=wrap(r);cos=(float)Math.cos(yaw);sin=(float)Math.sin(yaw);
         }
-        boolean contains(int p){return parts.contains(p)||lava.contains(p);}
-        boolean adjacent(int p){for(int[] d:DIR)if(parts.contains(near(p,d)))return true;return false;}
-        boolean wet(World w,int p,int a,int b){
+        float cx(){return x(helm)+.5f+ox;}
+        float cz(){return z(helm)+.5f+oz;}
+        float px(int p){return cx()+cos*(x(p)-x(helm))+sin*(z(p)-z(helm));}
+        float pz(int p){return cz()-sin*(x(p)-x(helm))+cos*(z(p)-z(helm));}
+        float localX(float a,float c){return x(helm)+.5f+cos*(a-cx())-sin*(c-cz());}
+        float localZ(float a,float c){return z(helm)+.5f+sin*(a-cx())+cos*(c-cz());}
+        boolean at(float a,int b,float c){
+            return parts.contains(key((int)Math.floor(localX(a,c)),b,(int)Math.floor(localZ(a,c))));
+        }
+        Hull copy(){
+            Hull h=new Hull(helm);h.parts.addAll(parts);
+            h.pose(ox,oz,yaw);h.dx=ox;h.dz=oz;h.angle=yaw;h.bow=bow;
+            h.pilot=pilot;h.until=until;return h;
+        }
+        boolean wet(World w,int p){
+            float a=px(p),c=pz(p);
             for(int[] d:DIR){
-                int q=near(p,d);
-                if(!contains(q)&&w.get(x(p)+a+d[0],y(p)+d[1],z(p)+b+d[2])==10)return true;
+                if(parts.contains(near(p,d)))continue;
+                int u=(int)Math.floor(a+cos*d[0]+sin*d[2]),t=(int)Math.floor(c-sin*d[0]+cos*d[2]);
+                if(w.get(u,y(p)+d[1],t)==10)return true;
             }
             return false;
         }
-        boolean activeMotor(World w,int p){
-            return w.get(x(p),y(p),z(p))==Materials.EMBER&&wet(w,p,Math.round(ox),Math.round(oz));
-        }
+        boolean activeMotor(World w,int p){return w.get(x(p),y(p),z(p))==Materials.EMBER&&wet(w,p);}
         int thrust(World w){
-            int n=0;
-            for(int p:parts)if(activeMotor(w,p)&&++n==12)break;
+            int n=0;for(int p:parts)if(activeMotor(w,p)&&++n==12)break;
             return n;
         }
-        void loadDeck(World w){
-            for(int p:lava)require(w.get(x(p),y(p),z(p))==15&&!w.ships.hidden.get(w.idx(x(p),y(p),z(p))),"Ladung geändert");
-            for(int p:lava)w.set(x(p),y(p),z(p),0);
+        // Separating axes of the ship cell and the world cell.
+        boolean overlaps(float a,float c,float half){
+            float r=.4999f+half*(Math.abs(cos)+Math.abs(sin));
+            return Math.abs(a*cos-c*sin)<r&&Math.abs(a*sin+c*cos)<r;
         }
-        boolean supported(int p){
-            if(adjacent(p))return true;
-            for(int j=y(p)-1;j>0;j--){
-                int below=key(x(p),j,z(p));
-                if(parts.contains(below))return true;
-                if(!lava.contains(below))return false;
-            }
-            return false;
-        }
-        boolean fits(World w,int a,int b){
-            // A nearby online player must always have the helm's region in view.
-            if(w.online&&!w.ships.fullMap&&Math.hypot(a,b)>56)return false;
+        boolean fits(World w){
+            if(w.online&&!w.ships.fullMap&&Math.hypot(ox,oz)>56)return false;
             boolean water=false;
+            float radius=.5f*(Math.abs(cos)+Math.abs(sin))-.0001f;
             for(int p:parts){
-                if(!clear(w,p,a,b))return false;
-                int u=x(p)+a,v=y(p),t=z(p)+b;
-                if(w.get(u,v-1,t)==10||w.get(u,v,t)==10||wet(w,p,a,b))water=true;
+                float a=px(p),c=pz(p);int b=y(p);
+                for(int u=(int)Math.floor(a-radius);u<=Math.floor(a+radius);u++)
+                    for(int t=(int)Math.floor(c-radius);t<=Math.floor(c+radius);t++){
+                        if(!overlaps(u+.5f-a,t+.5f-c,.5f))continue;
+                        if(u<=0||t<=0||u>=w.width-1||t>=w.depth-1)return false;
+                        int k=w.idx(u,b,t),block=w.get(u,b,t);
+                        if((block!=0&&block!=10&&!parts.contains(key(u,b,t)))||w.machines.reserved.get(k))return false;
+                        if(block==10||w.get(u,b-1,t)==10)water=true;
+                    }
+                if(!water&&wet(w,p))water=true;
+                for(Hull other:w.ships.all.values())if(other.helm!=helm&&other.at(a,b,c))return false;
             }
-            for(int p:lava)if(!clear(w,p,a,b))return false;
             return water;
-        }
-        boolean clear(World w,int p,int a,int b){
-            int u=x(p)+a,v=y(p),t=z(p)+b;
-            if(u<=0||t<=0||u>=w.width-1||t>=w.depth-1||v<=0||v>=World.H)return false;
-            if(!parts.contains(key(u,v,t))&&(w.solid(u,v,t)||w.get(u,v,t)==15&&!(a==0&&b==0&&lava.contains(p))||w.machines.reserved.get(w.idx(u,v,t))))return false;
-            for(Hull other:w.ships.all.values())if(other.helm!=helm&&other.contains(key(u-other.dx,v,t-other.dz)))return false;
-            return true;
-        }
-        Hull cargo(World w,int p,boolean add){
-            Hull h=copy();
-            if(add){
-                require(!contains(p)&&supported(p)&&clear(w,p,dx,dz),"Lava direkt am freien Rumpf anbringen");
-                h.lava.add(p);
-            }else{
-                require(h.lava.remove(p),"Kein Lavablock");
-                for(int q:h.lava)require(h.supported(q),"Zuerst die obere Lava entladen");
-            }
-            h.encode();return h;
         }
         boolean deck(float a,float b,float c){
             float feet=b-1.6f;
             int top=Math.round(feet);
-            return Math.abs(feet-top)<.075f&&parts.contains(key((int)Math.floor(a-ox),top-1,(int)Math.floor(c-oz)));
+            return Math.abs(feet-top)<.075f&&at(a,top-1,c);
         }
         boolean hit(float a,float b,float c){
-            for(int i=(int)Math.floor(a-ox-.28f);i<=Math.floor(a-ox+.28f);i++)
+            float i=localX(a,c),k=localZ(a,c);
+            for(int u=(int)Math.floor(i-.28f);u<=Math.floor(i+.28f);u++)
                 for(int j=(int)Math.floor(b-1.6f);j<=Math.floor(b+.15f);j++)
-                    for(int k=(int)Math.floor(c-oz-.28f);k<=Math.floor(c-oz+.28f);k++)
-                        if(parts.contains(key(i,j,k)))return true;
+                    for(int t=(int)Math.floor(k-.28f);t<=Math.floor(k+.28f);t++)
+                        if(parts.contains(key(u,j,t)))return true;
             return false;
         }
-        // Two occupancy masks in at most 104 bytes, within the existing journal limit.
+        // Rotate a standing passenger about the same pivot as the deck.
+        boolean move(World w,float a,float b,float r,boolean validate){
+            boolean carry=deck(w.x,w.y,w.z);
+            float oldX=ox,oldZ=oz,oldYaw=yaw,rx=w.x-cx(),rz=w.z-cz();
+            float turn=wrap(r-yaw);
+            pose(a,b,r);
+            if(validate&&!fits(w)){pose(oldX,oldZ,oldYaw);return false;}
+            if(carry){
+                float cs=(float)Math.cos(turn),sn=(float)Math.sin(turn);
+                float nx=cx()+cs*rx+sn*rz,nz=cz()-sn*rx+cs*rz;
+                if(!w.collides(nx,w.y,nz)){w.x=nx;w.z=nz;w.yaw=wrap(w.yaw+turn);}
+                else if(validate){pose(oldX,oldZ,oldYaw);return false;}
+            }
+            if(hit(w.x,w.y,w.z))w.machines.escape(w);
+            return true;
+        }
+        boolean drive(World w,float dt,float forward,float steer,float swipe){
+            float goal=forward*(forward<0?2:2+thrust(w));
+            float turn=swipe-steer*dt*1.65f;
+            int steps=Math.max(1,(int)Math.ceil(Math.max(dt/.012f,Math.abs(turn)*100)));
+            float step=dt/steps;
+            boolean clear=true;
+            for(int i=0;i<steps;i++){
+                float change=step*(goal==0?9:7);
+                speed+=Math.max(-change,Math.min(change,goal-speed));
+                float r=yaw+turn/steps;
+                float course=r+bow;
+                float a=ox-(float)Math.sin(course)*speed*step,b=oz-(float)Math.cos(course)*speed*step;
+                if(!move(w,a,b,r,true)){
+                    clear=false;speed=0;
+                    if(turn==0||!move(w,ox,oz,r,true))break;
+                }
+            }
+            return clear;
+        }
         String encode(){
             int a=999,b=999,c=999,u=0,v=0,t=0;
-            for(int p:union()){
+            for(int p:parts){
                 a=Math.min(a,x(p));b=Math.min(b,y(p));c=Math.min(c,z(p));
                 u=Math.max(u,x(p));v=Math.max(v,y(p));t=Math.max(t,z(p));
             }
             int l=u-a+1,m=v-b+1,n=t-c+1;
             require(l<=24&&m<=16&&n<=24&&l*m*n<=LIMIT,"Zu groß · Länge × Breite × Höhe maximal 320");
-            java.nio.ByteBuffer buf=java.nio.ByteBuffer.allocate(23+2*((l*m*n+7)/8));
-            buf.put((byte)10).put((byte)(a-x(helm))).put((byte)(b-y(helm))).put((byte)(c-z(helm)));
-            buf.put((byte)l).put((byte)m).put((byte)n).putShort((short)dx).putShort((short)dz).putInt(pilot).putLong(until);
-            for(Set<Integer> set:List.of(parts,lava)){
-                byte[] mask=new byte[(l*m*n+7)/8];
-                for(int p:set){int i=((y(p)-b)*n+z(p)-c)*l+x(p)-a;mask[i/8]|=1<<(i%8);}
-                buf.put(mask);
-            }
+            byte[] mask=new byte[(l*m*n+7)/8];
+            for(int p:parts){int i=((y(p)-b)*n+z(p)-c)*l+x(p)-a;mask[i/8]|=1<<(i%8);}
+            java.nio.ByteBuffer buf=java.nio.ByteBuffer.allocate(35+mask.length);
+            buf.put((byte)11).put((byte)(a-x(helm))).put((byte)(b-y(helm))).put((byte)(c-z(helm)));
+            buf.put((byte)l).put((byte)m).put((byte)n).putFloat(dx).putFloat(dz).putFloat(angle).putFloat(bow);
+            buf.putInt(pilot).putLong(until).put(mask);
             return "mech_"+Base64.getUrlEncoder().withoutPadding().encodeToString(buf.array());
         }
-        Set<Integer> union(){Set<Integer> set=new LinkedHashSet<>(parts);set.addAll(lava);return set;}
     }
     static Hull decode(World w,int helm,String value)throws IOException{
         try{
             require(value.length()<=145&&tag(value),"Schiff");
             java.nio.ByteBuffer buf=java.nio.ByteBuffer.wrap(Base64.getUrlDecoder().decode(value.substring(5)));
-            require(buf.get()==10,"Version");
+            int version=buf.get();
+            require(version==10||version==11,"Version");
             int a=x(helm)+buf.get(),b=y(helm)+buf.get(),c=z(helm)+buf.get();
             int l=buf.get(),m=buf.get(),n=buf.get();
             require(l>0&&m>0&&n>0&&l<=24&&m<=16&&n<=24&&l*m*n<=LIMIT,"Größe");
-            Hull h=new Hull(helm);
-            h.ox=h.dx=buf.getShort();h.oz=h.dz=buf.getShort();h.pilot=buf.getInt();h.until=buf.getLong();
-            for(Set<Integer> set:List.of(h.parts,h.lava)){
-                byte[] mask=new byte[(l*m*n+7)/8];buf.get(mask);
-                for(int i=0;i<l*m*n;i++)if((mask[i/8]&(1<<(i%8)))!=0){
-                    int u=a+i%l,v=b+i/(n*l),t=c+i/l%n;
-                    require(v>0&&w.contains(u,v,t)&&w.contains(u+h.dx,v,t+h.dz),"Position");
-                    set.add(key(u,v,t));
-                }
+            Hull h=new Hull(helm);h.original=value;
+            if(version==10){h.dx=buf.getShort();h.dz=buf.getShort();}
+            else{
+                h.dx=buf.getFloat();h.dz=buf.getFloat();h.angle=buf.getFloat();h.bow=buf.getFloat();
+                require(Float.isFinite(h.angle)&&!Float.isInfinite(h.bow),"Winkel");
             }
-            require(h.parts.contains(helm)&&Collections.disjoint(h.parts,h.lava),"Steuerblock");
+            h.pose(h.dx,h.dz,h.angle);h.pilot=buf.getInt();h.until=buf.getLong();
+            byte[] mask=new byte[(l*m*n+7)/8];buf.get(mask);
+            require(buf.remaining()==(version==10?mask.length:0),"Länge");
+            for(int i=0;i<l*m*n;i++)if((mask[i/8]&(1<<(i%8)))!=0){
+                int u=a+i%l,v=b+i/(n*l),t=c+i/l%n,p=key(u,v,t);
+                require(v>0&&w.contains(u,v,t)&&h.px(p)>=0&&h.pz(p)>=0&&h.px(p)<w.width&&h.pz(p)<w.depth,"Position");
+                h.parts.add(p);
+            }
+            require(h.parts.contains(helm),"Steuerblock");
             Set<Integer> left=new HashSet<>(h.parts);left.remove(helm);
             ArrayDeque<Integer> q=new ArrayDeque<>();q.add(helm);
             while(!q.isEmpty()){int p=q.remove();for(int[] d:DIR)if(left.remove(near(p,d)))q.add(near(p,d));}
             require(left.isEmpty(),"Rumpf");
-            for(int p:h.lava)require(h.supported(p),"Ladung");
-            require(value.equals(h.encode()),"Kodierung");return h;
+            if(version==11)require(value.equals(h.encode()),"Kodierung");
+            return h;
         }catch(RuntimeException e){throw new IOException("Ungültiges Schiff",e);}
     }
     void update(World w,int helm,String value)throws IOException{
@@ -186,8 +209,9 @@ final class Ships {
         if(!tag(value)&&old==null)return;
         Hull next=tag(value)?decode(w,helm,value):null;
         if(next!=null&&old!=null){
-            next.ox=old.ox;next.oz=old.oz;
-            if(old.encode().equals(value))return;
+            if(value.equals(old.original))return;
+            next.pose(old.ox,old.oz,old.yaw);next.speed=old.speed;
+            next.blend=.32f;
         }
         if(next==null)all.remove(helm);else all.put(helm,next);
         if(old==null||next==null||!next.parts.equals(old.parts)){
@@ -199,8 +223,7 @@ final class Ships {
     boolean occupied(World w,int i,int j,int k){
         if(all.isEmpty())return false;
         if(w.contains(i,j,k)&&hidden.get(w.idx(i,j,k)))return true;
-        for(Hull h:all.values())if(h.contains(key(i-h.dx,j,k-h.dz))||
-            h.contains(key(i-Math.round(h.ox),j,k-Math.round(h.oz))))return true;
+        for(Hull h:all.values())if(h.at(i+.5f,j,k+.5f))return true;
         return false;
     }
     boolean collides(float a,float b,float c){
@@ -210,24 +233,17 @@ final class Ships {
     Hull aboard(World w){
         for(Hull h:all.values())if(h.deck(w.x,w.y,w.z))return h;return null;
     }
-    void step(World w,float dt){
+    void step(World w,float dt,int local){
         for(Hull h:all.values()){
-            float a=h.dx-h.ox,b=h.dz-h.oz;
-            if(a==0&&b==0)continue;
-            boolean carry=h.deck(w.x,w.y,w.z);
-            float f=Math.min(1,dt*(2+Math.min(12,h.thrust(w)))/(float)Math.hypot(a,b));
-            float oldX=h.ox,oldZ=h.oz;
-            h.ox=f==1?h.dx:h.ox+a*f;h.oz=f==1?h.dz:h.oz+b*f;
-            if(carry){
-                float nx=w.x+(h.ox-oldX),nz=w.z+(h.oz-oldZ);
-                if(!w.collides(nx,w.y,nz)){w.x=nx;w.z=nz;}
-            }
-            if(h.hit(w.x,w.y,w.z))w.machines.escape(w);
+            if(h.helm==local||h.blend<=0)continue;
+            float f=Math.min(1,dt/h.blend);
+            h.move(w,h.ox+(h.dx-h.ox)*f,h.oz+(h.dz-h.oz)*f,h.yaw+wrap(h.angle-h.yaw)*f,false);
+            h.blend=Math.max(0,h.blend-dt);
         }
     }
     void write(DataOutputStream out)throws IOException{
         out.writeInt(all.size());
-        for(Hull h:all.values()){out.writeInt(h.helm);out.writeUTF(h.encode());}
+        for(Hull h:all.values()){out.writeInt(h.helm);out.writeUTF(h.copy().encode());}
     }
     void read(DataInputStream in,World w)throws IOException{
         int count=in.readInt();if(count<0||count>4096)throw new IOException("Schiffslimit");
