@@ -157,7 +157,12 @@ final class DiscoveryBook {
     }
     final class Stamp extends View {
         final int item;final boolean found,badge;final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        Stamp(int i,boolean known,boolean medal){super(a);item=i;found=known;badge=medal;}
+        final Picture drawing=new Picture();
+        Stamp(int i,boolean known,boolean medal){
+            super(a);item=i;found=known;badge=medal;
+            illustrate(drawing.beginRecording(64,64));
+            drawing.endRecording();
+        }
         void rect(Canvas c,int color,int x,int y,int w,int h){
             p.setColor(found?color:0xff52686a);c.drawRect(x,y,x+w,y+h,p);
         }
@@ -167,7 +172,12 @@ final class DiscoveryBook {
             path.close();p.setColor(found?color:0xff52686a);c.drawPath(path,p);
         }
         @Override protected void onDraw(Canvas c){
+            int save=c.save();
             c.scale(getWidth()/64f,getHeight()/64f);
+            drawing.draw(c);
+            c.restoreToCount(save);
+        }
+        void illustrate(Canvas c){
             p.setColor(found?0xffd5f1e7:0xffced7cf);c.drawCircle(32,32,31,p);
             if(badge){
                 rect(c,0xffdb6552,20,27,24,28);
