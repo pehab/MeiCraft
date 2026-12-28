@@ -2,13 +2,14 @@ package de.meiapps.meicraft;
 
 import java.util.ArrayList;
 
-/** A small, deterministic habitat per 12 x 12 patch. No network writes or saved entities. */
+/** A small, deterministic habitat per 12 x 12 patch. Tamed animals replace their wild counterparts. */
 final class Wildlife {
-    static final int SHEEP=0,HARE=1,DUCK=2;
+    static final int SHEEP=0,HARE=1,DUCK=2,DOG=3,CAT=4;
     static final class Animal {
         final int kind,x,y,z,dx,dz,length,offset;
         float px,py,pz,yaw,stride,graze,joy;
-        String name(){return kind==DUCK?"Ente":kind==HARE?"Hase":"Schaf";}
+        Pets.Pet pet;
+        String name(){return kind==DOG?"Hund":kind==CAT?"Katze":kind==DUCK?"Ente":kind==HARE?"Hase":"Schaf";}
         Animal(int kind,int x,int y,int z,int dx,int dz,int length,int offset){
             this.kind=kind;this.x=x;this.y=y;this.z=z;this.dx=dx;this.dz=dz;this.length=length;this.offset=offset;
         }
@@ -47,7 +48,12 @@ final class Wildlife {
     }
     String pet(World w,long now){
         Animal a=target(w);if(a==null)return null;
+        return stroke(a,now);
+    }
+    String stroke(Animal a,long now){
         friend=a;petTime=now;
+        if(a.kind==CAT)return "Schnurr …";
+        if(a.kind==DOG)return "Wuff! Der Hund wedelt mit dem Schwanz.";
         return a.kind==DUCK?"Quak! Die Ente freut sich.":a.kind==HARE?"Der Hase hüpft vor Freude!":"Mäh! Das Schaf mag dich.";
     }
     void tick(World w,long now){
@@ -57,9 +63,17 @@ final class Wildlife {
             for(int i=Math.max(0,patchX-2);i<=patchX+2&&i*12<w.width;i++)
                 for(int j=Math.max(0,b-2);j<=b+2&&j*12<w.depth;j++)find(w,i,j);
         }
+        nearby.removeIf(a->a.pet!=null);
+        for(Pets.Pet p:w.pets.all.values()){
+            if(p.owner==w.pets.local)p.leader(w.x,w.y,w.z,now);
+            boolean follows=p.mode==Pets.FOLLOW&&p.seen!=0&&Math.abs(now-p.seen)<2500;
+            if(Math.abs((follows?p.leaderX:p.x)-w.x)>32||Math.abs((follows?p.leaderZ:p.z)-w.z)>32)continue;
+            p.pose(w,now);
+            if(p.model.py>=0)nearby.add(p.model);
+        }
         if(now-petTime>=2200||now<petTime)friend=null;
         for(Animal a:nearby){
-            a.pose(now);a.joy=0;
+            if(a.pet==null)a.pose(now);a.joy=0;
             if(friend==null||friend.x!=a.x||friend.y!=a.y||friend.z!=a.z||friend.kind!=a.kind)continue;
             float t=(now-petTime)/2200f;
             a.joy=(float)Math.sin(t*Math.PI);
@@ -74,7 +88,16 @@ final class Wildlife {
         return w.get(x,y,z)==ground&&w.get(x,y+1,z)==0&&w.get(x,y+2,z)==0
             &&w.tracks.get(w,x,y,z)==null&&!w.machines.occupied(w,x,y+1,z);
     }
+    static int species(long seed,int i,int j,boolean water){
+        // Independent rolls keep sparse habitats stable across reloads.
+        int chance=(int)Math.floorMod(Materials.hash(seed,i,73,j),100L);
+        if(water)return chance<80?DUCK:-1;
+        if(chance>=60)return -1;
+        int kind=(int)Math.floorMod(Materials.hash(seed,i,97,j),100L);
+        return kind<45?SHEEP:kind<85?HARE:kind<95?DOG:CAT;
+    }
     void find(World w,int i,int j){
+        if(w.pets.all.containsKey(i+24*j))return;
         long seed=Materials.hash(w.seed,i,0,j);
         for(int k=0;k<16;k++){
             long h=Materials.hash(seed,k,1,1);
@@ -87,7 +110,9 @@ final class Wildlife {
             int count=0;
             while(count<6&&clear(w,x+dx*count,y,z+dz*count,ground))count++;
             if(count<3)continue;
-            nearby.add(new Animal(ground==10?DUCK:(int)(seed&1),x,y,z,dx,dz,count-1,(int)(h&65535)));
+            int kind=species(w.seed,i,j,ground==10);
+            if(kind<0)return;
+            nearby.add(new Animal(kind,x,y,z,dx,dz,count-1,(int)(h&65535)));
             return;
         }
     }

@@ -2,7 +2,7 @@ package de.meiapps.meicraft;
 
 /** One decision for both the yellow HUD button and its tap handler. */
 enum PlayActions {
-    NONE(""), PET("Streicheln"), HELM("Steuern"), RELEASE("Loslassen"),
+    NONE(""), PET("Tier"), HELM("Steuern"), RELEASE("Loslassen"),
     BOAT("Boot starten"), LAND("Aussteigen"), BOARD("Einsteigen"), EXIT("Aussteigen"),
     POINTS("Weiche stellen"), SWITCH("Schalten"), CALL("Aufzug rufen"),
     FLOOR("Etage wählen"), MOTOR("Motor"), START("Starten"), STOP("Anhalten"),
