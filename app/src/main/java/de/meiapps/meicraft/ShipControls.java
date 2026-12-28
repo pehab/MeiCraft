@@ -155,7 +155,7 @@ final class ShipControls {
             }
         }
         boolean ok=h.drive(w,dt,Math.abs(fw)<.08f?0:fw,Math.abs(st)<.08f?0:st,swipe);
-        line=ok?Math.round(Math.abs(h.speed)*3.6f)+" km/h · Motoren "+h.thrust(w)+" · ⚙ Loslassen":"Weg blockiert · ⚙ Loslassen";
+        line=ok?Math.round(Math.abs(h.speed)*3.6f)+" km/h · Motoren "+h.thrust(w)+" · ⚙ Loslassen":"Blockiert · Richtung wechseln";
         if(w.online){
             if(!busy&&!s.pending&&now>=retry&&(h.dx!=h.ox||h.dz!=h.oz||h.angle!=h.yaw)){
                 Hull next=h.copy();next.until=now+8000;retry=now+300;
