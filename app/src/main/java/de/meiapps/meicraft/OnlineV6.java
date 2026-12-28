@@ -44,6 +44,7 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
         if(s.world!=null)cachePrimed=false;if(s.regionCache!=null)s.regionCache.close();s.regionCache=new OnlineRegionCache(new File(s.activity.getCacheDir(),"online-regions-v6-"+epoch+"-t"+s.terrainVersion),s.invitation.id,s.seed,s.side);
         if(s.world==null){s.world=World.onlineSpace(s.seed,s.side,s.terrainVersion);World origin=OnlineTerrain.region(s.seed,0,s.side,s.terrainVersion);s.world.x=origin.x;s.world.y=origin.y;s.world.z=origin.z;s.px=origin.x;s.py=origin.y;s.pz=origin.z;}
         OnlineInventory.apply(s.world.progress,s.inventory);
+        s.world.pets.local=Pets.owner(f.uid);
         syncVisible(true);
         if(s.closed)return;
         if(portalNetwork&&s.readyRegions.size()!=s.side*s.side)
@@ -118,6 +119,8 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
         // Extend the current join before exposing the world to the player.
         List<Integer> ids=new ArrayList<>();
         for(int id:OnlineWorld.visibleSectors(s.px,s.pz,s.side,portalNetwork?420:82))ids.add(id);
+        // Keep the shared pet registry in sync when a companion crosses a sector.
+        if(!ids.contains(0))ids.add(0);
         try{for(int index=0;index<ids.size();index++){
             int id=ids.get(index);
             if(initial)s.report(portalNetwork?s.activity.getString(R.string.loading_portal):s.activity.getString(R.string.loading_spawn),index,ids.size());
@@ -161,6 +164,8 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
         String key=x+"_"+y+"_"+z;if(tag.isEmpty())r.tags.remove(key);else r.tags.put(key,tag);
         World world=s.world;if(world==null)return;int gx=r.id%s.side*World.W+x,gz=r.id/s.side*World.D+z;
         synchronized(world){
+            world.pets.metadata(world,gx,y,gz,tag);
+            if(Pets.tag(tag))tag="";
             boolean art=WorldArt.special(tag),machine=Machines.tag(tag);
             if(machine||!world.machines.rigs.isEmpty())
                 world.machines.update(world,new Mechanics.Block(gx,y,gz,type),tag);
@@ -281,6 +286,37 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
             mechanisms.refresh();
         },done);
     }
+    void pet(Pets.Pet old,Pets.Pet next){
+        mechanisms.submit(()->{
+            OnlineSession.Region region=s.regions.get(0);
+            if(region==null||!region.generated)throw new IllegalArgumentException("Die Tierliste lädt noch");
+            int id=old==null?next.id:old.id,slot=-1;
+            synchronized(s.world){
+                if(s.world.pets.all.get(id)!=old||old!=null&&old.owner!=Pets.owner(f.uid)||
+                    next!=null&&(next.id!=id||next.owner!=Pets.owner(f.uid)))
+                    throw new IllegalArgumentException("Das Tier hat sich inzwischen geändert");
+                if(old!=null)slot=old.slot;
+                else for(int i=0;i<16;i++){
+                    int x=(id%24)*4+i%4,z=id/24*4+i/4;
+                    String key=x+"_1_"+z;
+                    if(s.world.get(x,1,z)==3&&(!region.versions.containsKey(key)&&!region.types.containsKey(key)||
+                        "user".equals(region.tags.get(key))&&region.types.getOrDefault(key,0)==3)&&
+                        !s.world.machines.occupied(s.world,x,1,z)){
+                        slot=z*96+x;break;
+                    }
+                }
+            }
+            if(slot<0)throw new IllegalArgumentException("Kein freier Tierplatz");
+            int x=slot%96,z=slot/96;String key=x+"_1_"+z;
+            if(old!=null&&!old.encode().equals(region.tags.get(key)))throw new IllegalArgumentException("Tierliste erneut öffnen");
+            OnlineChange c=new OnlineChange(sequence+1,0,x,1,z,3,false,OnlineWorld.randomId(),
+                OnlineChange.nonce(region.versions.getOrDefault(key,"")),f.uid,next==null?"user":next.encode());
+            commit(s.inventory,c,"Haustier");mechanisms.refresh();
+        },error->{
+            if(error==null&&s.activity.game.world==s.world)
+                s.activity.game.message(next==null?"Zurück in der Wildnis":next.name+" · "+Pets.MODES[next.mode]);
+        });
+    }
     void mark(WorldArt.Mark m,boolean add){
         if(!s.beginAction())return;
         long started=s.actionStarted;
@@ -320,7 +356,9 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
         });
     }
     @Override void edit(int x,int y,int z,int type){
-        if(!activated){super.edit(x,y,z,type);return;}World target=s.world;if(target==null||!target.contains(x,y,z)||y==0||type<0||type>=World.NAMES.length||!s.beginAction())return;int r=OnlineWorld.sectorAt(x,z,s.side),lx=x-r%s.side*World.W,lz=z-r/s.side*World.D,expected=target.get(x,y,z);long started=s.actionStarted;
+        if(!activated){super.edit(x,y,z,type);return;}World target=s.world;
+        if(target!=null&&target.pets.reserved(x,y,z)){s.activity.game.message("Dieser Stein gehört zu einem Haustier");return;}
+        if(target==null||!target.contains(x,y,z)||y==0||type<0||type>=World.NAMES.length||!s.beginAction())return;int r=OnlineWorld.sectorAt(x,z,s.side),lx=x-r%s.side*World.W,lz=z-r/s.side*World.D,expected=target.get(x,y,z);long started=s.actionStarted;
         s.worker.execute(()->{try{OnlineSession.Region data=s.regions.get(r);if(data==null||!data.generated)return;String key=lx+"_"+y+"_"+lz;if(data.types.containsKey(key)&&data.types.get(key)!=expected||type!=0&&expected!=0){s.activity.game.message("Der Block wurde inzwischen geändert. Bitte erneut versuchen.");return;}
             Story next=OnlineInventory.copy(s.inventory);String problem=type==0?OnlineInventory.harvest(next,expected):OnlineInventory.place(next,type);if(!problem.isEmpty()){s.activity.game.message(problem);return;}
             boolean water=type==0&&expected==10&&(data.renewable.getOrDefault(key,false)||!data.versions.containsKey(key));OnlineChange c=new OnlineChange(sequence+1,r,lx,y,lz,water?10:type,water,OnlineWorld.randomId(),OnlineChange.nonce(data.versions.getOrDefault(key,"")),f.uid,designation(type,x,y,z));

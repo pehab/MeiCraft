@@ -267,8 +267,19 @@ final class JournalChecks {
             for(int frame=0;frame<16;frame++)b.world.ships.step(b.world,.05f,-1);
             check(Math.abs(b.world.x-36.5f)<.01f&&Math.abs(b.world.z-55.3f)<.01f,"peer turns with deck");
             check(a.inventory.inventory[15]==supply,"no inventory change");
+            int petId=Pets.id(52,52);
+            Pets.Pet cat=new Pets.Pet(petId,Wildlife.CAT,Pets.owner("parent"),"Mimi",Pets.FOLLOW,52,17,52);
+            ready(a);v(a).pet(null,cat);drain(a,game);
+            Pets.Pet adopted=w.pets.all.get(petId);
+            check(adopted!=null&&adopted.slot>=0,"adoption persisted in journal");
+            v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
+            Pets.Pet guestCat=b.world.pets.all.get(petId);
+            check(guestCat!=null&&guestCat.owner!=b.world.pets.local&&guestCat.name.equals("Mimi"),"guest sees pet");
+            ready(a);v(a).pet(adopted,adopted.change(w.pets.local,"Minka",Pets.WAIT));drain(a,game);
+            v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
+            check(b.world.pets.all.get(petId).mode==Pets.WAIT,"guest sees command");
         }finally{finish(a);finish(b);}
-        OnlineSession warm=session(activity,backend,invite,"parent");try{v(warm).start(false,"",2);test.onGl(game,()->{});check(warm.inventory.inventory[18]>=999,"test supplies survive reconnect");check(warm.world.mechanics.links.containsKey(warm.world.idx(90,44,90)),"warm region cache retains switch metadata after reconnect");check(warm.world.ships.all.get(Ships.key(35,43,55)).dx==1,"reconnect at destination");}finally{finish(warm);}
+        OnlineSession warm=session(activity,backend,invite,"parent");try{v(warm).start(false,"",2);test.onGl(game,()->{});check(warm.inventory.inventory[18]>=999,"test supplies survive reconnect");check(warm.world.pets.all.get(Pets.id(52,52)).name.equals("Minka"),"named pet survives reconnect");check(warm.world.mechanics.links.containsKey(warm.world.idx(90,44,90)),"warm region cache retains switch metadata after reconnect");check(warm.world.ships.all.get(Ships.key(35,43,55)).dx==1,"reconnect at destination");}finally{finish(warm);}
     }
     void pressureTick(GameView game,World w)throws Exception{test.onGl(game,()->{game.mechanics.nextPlateScan=0;game.mechanics.plateRetry.clear();game.mechanics.tick(w,.25f);});}
     void pressureSelf(MainActivity activity,GameView game,OnlineSession a,Backend backend,Mechanics.Link plates)throws Exception{

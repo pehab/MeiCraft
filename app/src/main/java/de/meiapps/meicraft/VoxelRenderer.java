@@ -423,19 +423,35 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             actorPart(x,y,z,0,0,0,0,.018f,.23f,.018f,12);
         }
     }
+    volatile java.util.List<PlayerLabel> petLabels=java.util.Collections.emptyList();
     void drawWildlife(){
+        java.util.List<PlayerLabel> names=null;
         for(Wildlife.Animal a:world.wildlife.nearby){
             float x=a.px,y=a.py,z=a.pz,r=a.yaw;
             if((x-world.x)*(x-world.x)+(z-world.z)*(z-world.z)>22*22||Math.abs(y-world.y)>18)continue;
             if(!frustum.intersects(x-1,y-.2f,z-1,x+1,y+2,z+1))continue;
             boolean duck=a.kind==Wildlife.DUCK,hare=a.kind==Wildlife.HARE;
-            float scale=hare?.63f:duck?.72f:1;
+            float scale=hare?.63f:duck?.72f:a.kind>=Wildlife.DOG?.8f:1;
             if(a.joy>0){
                 float s=.105f*a.joy,base=y+1.05f*scale+.32f*a.joy;
                 for(int side=-1;side<=1;side+=2)
                     actorPart(x,base,z,world.yaw,side*s*.85f-s*.72f,s,-s*.4f,1.44f*s,1.15f*s,s,7);
                 actorPart(x,base,z,world.yaw,-s,0,-s*.4f,2*s,1.15f*s,s,7);
                 actorPart(x,base,z,world.yaw,-s*.42f,-s*.68f,-s*.4f,.84f*s,s,s,7);
+            }
+            if(a.pet!=null){
+                actorPart(x,y,z,r,-.34f*scale,.44f*scale,-.49f*scale,.68f*scale,.14f*scale,.14f*scale,7);
+                actorPart(x,y,z,r,-.065f*scale,.32f*scale,-.54f*scale,.13f*scale,.14f*scale,.07f*scale,11);
+                float[] screen=playerScreen;
+                if(view.showPlayerHints&&Math.abs(x-world.x)<13&&Math.abs(z-world.z)<13&&
+                    GLU.gluProject(x,y+1.4f*scale,z,look,0,projection,0,viewport,0,screen,0)==1&&screen[2]>0&&screen[2]<1&&
+                    world.clearLine(world.x,world.y,world.z,x,y+.55f,z,true)){
+                    if(names==null)names=new java.util.ArrayList<>();
+                    names.add(new PlayerLabel(a.pet.name,screen[0],height-screen[1],a.pet.owner==world.pets.local?0xffffdb76:0xffffffff));
+                }
+            }
+            if(a.kind==Wildlife.DOG||a.kind==Wildlife.CAT){
+                companion(a,x,y,z,r,a.kind==Wildlife.CAT);continue;
             }
             int coat=hare?2:12;
             float head=y+(duck?.20f:0)-a.graze*.36f*scale;
@@ -457,6 +473,25 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                 }
             }
         }
+        petLabels=names==null?java.util.Collections.emptyList():names;
+    }
+    void companion(Wildlife.Animal a,float x,float y,float z,float r,boolean cat){
+        int coat=cat?3:9;
+        float head=y+.04f*a.joy;
+        actorPart(x,y,z,r,-.235f,.23f,-.41f,.47f,.4f,.82f,coat);
+        actorPart(x,head,z,r,-.24f,.43f,-.73f,.48f,.44f,.42f,coat);
+        actorPart(x,head,z,r,-.16f,.45f,cat?-.80f:-.91f,.32f,.18f,cat?.10f:.2f,12);
+        actorPart(x,head,z,r,-.065f,.55f,cat?-.82f:-.93f,.13f,.095f,.04f,33);
+        for(int side=-1;side<=1;side+=2){
+            actorPart(x,head,z,r,side*.13f-.04f,.68f,-.75f,.08f,.095f,.03f,33);
+            actorPart(x,head,z,r,side*(cat?.16f:.265f)-.055f,cat?.83f:.56f,-.58f,.11f,cat?.18f:.29f,.19f,cat?3:5);
+            for(int end=-1;end<=1;end+=2){
+                float stride=side*end*a.stride*.11f;
+                actorPart(x,y,z,r,side*.15f-.065f,0,end*.28f-.07f+stride,.13f,.29f,.14f,coat);
+            }
+        }
+        float wag=(float)Math.sin(world.wildlife.checked*.001+a.stride+12*a.joy)*(.025f+.16f*a.joy);
+        for(int i=0;i<4;i++)actorPart(x,y,z,r,-.055f+wag*i*.33f,.49f+i*(cat?.12f:.065f),.37f+i*(cat?.04f:.09f),.11f,.15f,.14f,i==3?12:coat);
     }
     void drawTracks(){
         Tracks tracks=world.tracks;

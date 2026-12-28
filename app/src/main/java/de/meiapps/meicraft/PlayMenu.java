@@ -54,6 +54,7 @@ final class PlayMenu {
     void main(OnlineSession s){
         Page p=new Page(s==null?a.active.label():s.name+" · Online");
         p.row("Weiterbauen","Zurück in die Welt",null,0xffffdb76);
+        p.row("Meine Haustiere","Rufen, warten lassen oder umbenennen",()->new PetControls(g).list());
         p.row("Bauwerkzeuge","Schalter, Aufzüge, Bahnen, Schiffe und Farben",this::tools);
         p.row("Baumaterial wählen","Blöcke und Vorräte",a::palette);
         if(s!=null){
@@ -103,7 +104,7 @@ final class PlayMenu {
     void help(){
         a.paused=true;
         new AlertDialog.Builder(a).setTitle("So geht’s").setMessage(
-            "Links läufst du, rechts wischst du zum Umsehen. Schau ein Tier an und tippe auf die gelbe Taste »Streicheln«."+
+            "Links läufst du, rechts wischst du zum Umsehen. Schau ein Tier an und tippe auf »Tier«. Dort kannst du streicheln oder ein Leckerli zum Zähmen geben."+
             "\n\nAn einer Station erscheint »Einsteigen«. Am Steuerblock kannst du das Schiff steuern. Im Aufzug bringen dich die Pfeile nach oben und unten."+
             "\n\nMit + baust du, mit − baust du ab. Unter »Bauen« richtest du Schalter und Fahrzeuge ein. Zum Erkunden ohne Abbauen wähle den Spielmodus »Umschauen«.")
             .setPositiveButton("Los geht’s",null).setOnDismissListener(d->a.resumePlay()).show();

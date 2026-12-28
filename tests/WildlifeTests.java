@@ -1,7 +1,48 @@
 package de.meiapps.meicraft;
 
 public final class WildlifeTests {
-    public static void main(String[] args){
+    static void pets()throws Exception{
+        int[] counts=new int[5];
+        for(int seed=1;seed<=100;seed++)for(int x=0;x<10;x++)for(int z=0;z<10;z++){
+            int kind=Wildlife.species(seed,x,z,false);
+            if(kind>=0)counts[kind]++;
+            if(Wildlife.species(seed,x,z,true)==Wildlife.DUCK)counts[Wildlife.DUCK]++;
+        }
+        int land=counts[0]+counts[1]+counts[3]+counts[4];
+        if(land<5700||land>6300||counts[2]<7700||counts[2]>8300||counts[3]<480||counts[3]>720||
+            counts[4]<200||counts[4]>400)throw new AssertionError("habitat weights");
+        System.out.println("Habitat sample "+java.util.Arrays.toString(counts));
+        World w=World.emptyOnlineTile(777);w.story=w.online=false;
+        for(int x=12;x<72;x++)for(int z=12;z<72;z++)w.set(x,10,z,1);
+        w.x=26.5f;w.z=26.5f;w.y=12.61f;
+        int id=Pets.id(26,26);
+        Pets.Pet dog=new Pets.Pet(id,Wildlife.DOG,1,"Flocke",Pets.FOLLOW,26,10,26);
+        w.pets.install(w,dog);
+        for(int i=0;i<80;i++){w.x+=.05f;w.wildlife.tick(w,1000+i*50);}
+        if(dog.px<28||w.wildlife.nearby.stream().filter(a->Pets.id(a.x,a.z)==id).count()!=1)
+            throw new AssertionError("follow without duplicate");
+        Pets.Pet stay=dog.change(1,"Fiffi",Pets.WAIT);
+        w.pets.install(w,stay);
+        World copy=World.decode(w.encode());Pets.Pet saved=copy.pets.all.get(id);
+        if(!saved.encode().equals(stay.encode()))throw new AssertionError("restore pet");
+        copy.x+=10;copy.wildlife.tick(copy,7000);
+        if(saved.px!=saved.x+.5f||saved.mode!=Pets.WAIT)throw new AssertionError("stay");
+        try{saved.change(9,"Nein",Pets.FOLLOW);throw new AssertionError("foreign command");}catch(IllegalArgumentException ok){}
+        Pets.Pet loose=saved.change(1,"Mäuschen 🐾",Pets.ROAM);
+        copy.pets.install(copy,loose);
+        for(int i=0;i<50;i++)copy.wildlife.tick(copy,7100+i*50);
+        if(loose.px==saved.px&&loose.pz==saved.pz)throw new AssertionError("explore");
+        if(!Pets.decode(copy,loose.encode()).name.equals(loose.name))throw new AssertionError("Unicode");
+        OnlineChange c=new OnlineChange(1,0,8,1,8,3,false,OnlineWorld.randomId(),"","parent",loose.encode());
+        OnlineChange.decode(c.encode(),"parent");
+        World peer=World.onlineSpace(777,3);
+        peer.pets.metadata(peer,8,1,8,loose.encode());
+        if(!peer.pets.reserved(8,1,8)||peer.pets.all.size()!=1)throw new AssertionError("shared pet");
+        peer.pets.metadata(peer,8,1,8,"user");
+        if(peer.pets.reserved(8,1,8)||!peer.pets.all.isEmpty())throw new AssertionError("release");
+    }
+    public static void main(String[] args)throws Exception{
+        pets();
         World w=World.emptyOnlineTile(777);
         for(int i=24;i<72;i++)for(int j=24;j<72;j++)w.set(i,10,j,i<36?10:1);
         Wildlife first=w.wildlife,peer=new Wildlife();
@@ -37,7 +78,7 @@ public final class WildlifeTests {
         if(rain.exposed(w,50,12,50))throw new AssertionError("roof");
         rain.tick(777,480000);
         if(rain.rain!=0||rain.cloud!=0)throw new AssertionError("sun");
-        if(kinds!=7||first.nearby.size()>25)throw new AssertionError("species or budget");
+        if((kinds&7)!=7||first.nearby.size()>25)throw new AssertionError("species or budget");
         for(int i=24;i<72;i++)for(int j=24;j<72;j++)w.set(i,11,j,3);
         first.tick(w,4000);
         if(!first.nearby.isEmpty())throw new AssertionError("blocked habitat");

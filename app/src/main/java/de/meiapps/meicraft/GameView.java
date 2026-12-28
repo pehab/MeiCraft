@@ -43,9 +43,9 @@ final class GameView {
         World w=world;
         synchronized(w){
             if(helm.driving>=0||drives.editing()||mechanics.stage!=0)return false;
-            String response=w.wildlife.pet(w,art.now());
-            if(response==null)return false;
-            message(response);return true;
+            Wildlife.Animal animal=w.wildlife.target(w);
+            if(animal==null)return false;
+            new PetControls(this).interact(animal);return true;
         }
     }
     boolean boatAction(){
@@ -106,6 +106,15 @@ final class GameView {
         }
         if(!w.online)w.nature.tick(w,dt);
         long time=art.now();
+        if(w.online&&online!=null&&!w.pets.all.isEmpty()){
+            for(OnlineSession.Player remote:online.players){
+                if(remote.uid.equals(online.firebase.uid)||time-remote.serverTime>4500)continue;
+                long who=Pets.owner(remote.uid);
+                for(Pets.Pet pet:w.pets.all.values())if(pet.owner==who&&pet.mode==Pets.FOLLOW)
+                    pet.leader(remote.x+remote.sector%online.side*World.W,remote.y,
+                        remote.z+remote.sector/online.side*World.D,time);
+            }
+        }
         w.wildlife.tick(w,time);w.weather.tick(w.seed,time);
         if(online!=null&&w.online)online.position(w);
         if(w.survival.tick(w,dt)){w.boat.leave();if(w.tracks.ride.active())w.tracks.ride.stop("");resetMotion();clearInput();}
@@ -136,6 +145,11 @@ final class GameView {
             box(c,20,16,221,55,0xbb153d42);text(c,"meiCraft",34,41,23,0xffffdb76);text(c,world.online?"ONLINE · "+Story.TOOLS[world.progress.tool()]:world.story?"STORY · "+Story.TOOLS[world.progress.tool()]:"OFFLINE · KREATIV",35,59,11,0xffd1e8e6);
             box(c,designW-93,18,72,49,0xcc153d42);center(c,"☰",designW-57,51,25,Color.WHITE);
             World w=world;int[] hit=target;
+            if(showPlayerHints)for(VoxelRenderer.PlayerLabel label:renderer.petLabels){
+                float xx=(label.x-offsetX)/scale,yy=(label.y-offsetY)/scale;
+                p.setTextSize(13);p.setTypeface(medium);float half=p.measureText(label.name)/2+9;
+                box(c,xx-half,yy-15,half*2,21,0xdd153d42);center(c,label.name,xx,yy,13,label.color);
+            }
             box(c,designW-200,18,96,49,0xdd153d42);
             center(c,"Bauen",designW-152,49,16,Color.WHITE);
             shown=PlayActions.choose(GameView.this,w,hit);
