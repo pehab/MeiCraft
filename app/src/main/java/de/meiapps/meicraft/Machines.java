@@ -200,7 +200,7 @@ final class Machines {
         return false;
     }
     boolean occupied(World w,int x,int y,int z){
-        return w.contains(x,y,z)&&(controls.get(w.idx(x,y,z))||reserved.get(w.idx(x,y,z)));
+        return w.ships.occupied(w,x,y,z)||w.contains(x,y,z)&&(controls.get(w.idx(x,y,z))||reserved.get(w.idx(x,y,z)));
     }
     // Reserve swept volumes at configuration time. No terrain is erased or copied.
     Set<Integer> validate(World w,Rig r){
@@ -251,7 +251,7 @@ final class Machines {
     void rebuild(World w){
         if(!dirty&&checked==w.revision)return;
         checked=w.revision;dirty=false;
-        if(rigs.isEmpty()&&hidden.isEmpty()&&controls.isEmpty())return;
+        if(w.ships.all.isEmpty()&&rigs.isEmpty()&&hidden.isEmpty()&&controls.isEmpty())return;
         BitSet before=(BitSet)hidden.clone();hidden.clear();reserved.clear();controls.clear();
         for(Rig r:rigs.values()){
             try{
@@ -261,6 +261,7 @@ final class Machines {
                 r.active=true;
             }catch(IllegalArgumentException blocked){r.active=false;}
         }
+        hidden.or(w.ships.hidden);
         if(!before.equals(hidden))meshDirty=true;
     }
     void step(World w,long time){

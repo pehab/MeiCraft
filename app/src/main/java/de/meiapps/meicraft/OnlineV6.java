@@ -155,11 +155,12 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
             boolean art=WorldArt.special(tag),machine=Machines.tag(tag);
             if(machine||!world.machines.rigs.isEmpty())
                 world.machines.update(world,new Mechanics.Block(gx,y,gz,type),tag);
+            world.ships.update(world,Ships.key(gx,y,gz),tag);
             world.tracks.update(world,gx,y,gz,tag);
-            world.mechanics.update(world,gx,y,gz,type,art||machine||Tracks.tag(tag)?"":tag);
+            world.mechanics.update(world,gx,y,gz,type,art||machine||Ships.tag(tag)||Tracks.tag(tag)?"":tag);
             world.art.update(world,gx,y,gz,type,tag);
             if(!portalNetwork&&art&&world.art.marks.get(world.idx(gx,y,gz)).gate()){
-                portalNetwork=true;if(!s.loading)s.requestRealtimeSync();
+                portalNetwork=true;world.ships.fullMap=true;if(!s.loading)s.requestRealtimeSync();
             }
         }
     }
@@ -185,6 +186,39 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
     String designation(int type,int x,int y,int z){if(type!=6)return "user";World w=s.world;boolean single=w!=null&&w.get(x+1,y,z)!=6&&w.get(x-1,y,z)!=6&&w.get(x,y,z+1)!=6&&w.get(x,y,z-1)!=6&&w.get(x,y+1,z)!=6;return single&&(w.get(x,y-1,z)==1||w.get(x,y-1,z)==2)?"tree_0_"+day()+"_"+(System.currentTimeMillis()+db.serverOffset):"decor";}
     // A portal is attached to the address stone. A single journal operation
     // charges the water and publishes the mechanism without creating a source.
+    void ship(Ships.Hull old,Ships.Hull next,int cargo,OnlineMechanics.Completion done){
+        if(!s.beginAction())throw new IllegalArgumentException("Laufende Aktion abwarten");
+        long started=s.actionStarted;
+        s.worker.execute(()->{
+            Exception error=null;
+            try{
+                int p=(old==null?next:old).helm,a=Ships.x(p),b=Ships.y(p),c=Ships.z(p);
+                int id=OnlineWorld.sectorAt(a,c,s.side),x=a%World.W,z=c%World.D;
+                OnlineSession.Region region=s.regions.get(id);
+                Ships.require(region!=null&&region.generated,"Bauplatz wird geladen");
+                String key=x+"_"+b+"_"+z,prior=region.tags.getOrDefault(key,"");
+                Ships.require(old==null?(prior.isEmpty()||prior.equals("user")||prior.equals("decor")):
+                    old.encode().equals(prior),"Schiff inzwischen geändert");
+                int type;
+                synchronized(s.world){
+                    type=s.world.get(a,b,c);
+                    Ships.require(s.world.ships.all.get(p)==old&&s.world.solid(a,b,c),"Steuerblock geändert");
+                    if(old==null)Ships.require(Ships.scan(s.world,a,b,c).parts.equals(next.parts),"Rumpf geändert");
+                    if(next!=null)Ships.require(next.fits(s.world,next.dx,next.dz),"Wasserweg blockiert");
+                }
+                Story inventory=OnlineInventory.copy(s.inventory);
+                ShipControls.transfer(inventory,cargo);
+                OnlineChange change=new OnlineChange(sequence+1,id,x,b,z,type,false,OnlineWorld.randomId(),
+                    OnlineChange.nonce(region.versions.getOrDefault(key,"")),f.uid,next==null?"user":next.encode());
+                commit(inventory,change,"Schiff");
+                region.versions.put(key,change.token);region.types.put(key,type);region.renewable.put(key,false);
+                region.own.add(change);region.ownChanges++;metadata(region,x,b,z,type,change.nature);
+                sequence++;revision++;s.inventory=inventory;s.inventoryVersion=Long.toString(revision);
+                s.applyInventory(inventory,started);
+            }catch(Exception e){error=e;if(e instanceof IOException)s.mutationFailed(e);}
+            finally{s.pending=false;Exception result=error;s.activity.runOnUiThread(()->{if(!s.closed)done.done(result);});}
+        });
+    }
     void rail(Tracks.Node old,Tracks.Node next,int type){
         Tracks.Node b=old==null?next:old;
         mechanisms.submit(()->{
