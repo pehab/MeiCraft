@@ -38,6 +38,15 @@ final class Ships {
             }
         }
         require(afloat,"Kein Kontakt zum Wasser");
+        // Only sources placed on deck are cargo. Do not collect neighbouring pools or streams.
+        for(int p:h.parts){
+            int i=x(p),j=y(p)+1,k=z(p);
+            while(w.get(i,j,k)==15&&!w.nature.stream(i,j,k)&&!w.nature.spring(i,j,k)){
+                require(!w.machines.occupied(w,i,j,k),"Ladung bereits belegt");
+                h.lava.add(key(i,j++,k));
+                require(h.parts.size()+h.lava.size()<=LIMIT,"Schiff mit Ladung zu groß");
+            }
+        }
         h.encode();
         return h;
     }
@@ -61,8 +70,26 @@ final class Ships {
             }
             return false;
         }
+        boolean activeMotor(World w,int p){
+            return w.get(x(p),y(p),z(p))==Materials.EMBER&&wet(w,p,Math.round(ox),Math.round(oz));
+        }
         int thrust(World w){
-            int n=0;for(int p:lava)if(wet(w,p,dx,dz))n++;return n;
+            int n=0;
+            for(int p:parts)if(activeMotor(w,p)&&++n==12)break;
+            return n;
+        }
+        void loadDeck(World w){
+            for(int p:lava)require(w.get(x(p),y(p),z(p))==15&&!w.ships.hidden.get(w.idx(x(p),y(p),z(p))),"Ladung geändert");
+            for(int p:lava)w.set(x(p),y(p),z(p),0);
+        }
+        boolean supported(int p){
+            if(adjacent(p))return true;
+            for(int j=y(p)-1;j>0;j--){
+                int below=key(x(p),j,z(p));
+                if(parts.contains(below))return true;
+                if(!lava.contains(below))return false;
+            }
+            return false;
         }
         boolean fits(World w,int a,int b){
             // A nearby online player must always have the helm's region in view.
@@ -79,16 +106,19 @@ final class Ships {
         boolean clear(World w,int p,int a,int b){
             int u=x(p)+a,v=y(p),t=z(p)+b;
             if(u<=0||t<=0||u>=w.width-1||t>=w.depth-1||v<=0||v>=World.H)return false;
-            if(!parts.contains(key(u,v,t))&&(w.solid(u,v,t)||w.get(u,v,t)==15||w.machines.reserved.get(w.idx(u,v,t))))return false;
+            if(!parts.contains(key(u,v,t))&&(w.solid(u,v,t)||w.get(u,v,t)==15&&!(a==0&&b==0&&lava.contains(p))||w.machines.reserved.get(w.idx(u,v,t))))return false;
             for(Hull other:w.ships.all.values())if(other.helm!=helm&&other.contains(key(u-other.dx,v,t-other.dz)))return false;
             return true;
         }
         Hull cargo(World w,int p,boolean add){
             Hull h=copy();
             if(add){
-                require(!contains(p)&&adjacent(p)&&clear(w,p,dx,dz),"Lava direkt am freien Rumpf anbringen");
+                require(!contains(p)&&supported(p)&&clear(w,p,dx,dz),"Lava direkt am freien Rumpf anbringen");
                 h.lava.add(p);
-            }else require(h.lava.remove(p),"Kein Lavablock");
+            }else{
+                require(h.lava.remove(p),"Kein Lavablock");
+                for(int q:h.lava)require(h.supported(q),"Zuerst die obere Lava entladen");
+            }
             h.encode();return h;
         }
         boolean deck(float a,float b,float c){
@@ -147,7 +177,7 @@ final class Ships {
             ArrayDeque<Integer> q=new ArrayDeque<>();q.add(helm);
             while(!q.isEmpty()){int p=q.remove();for(int[] d:DIR)if(left.remove(near(p,d)))q.add(near(p,d));}
             require(left.isEmpty(),"Rumpf");
-            for(int p:h.lava)require(h.adjacent(p),"Ladung");
+            for(int p:h.lava)require(h.supported(p),"Ladung");
             require(value.equals(h.encode()),"Kodierung");return h;
         }catch(RuntimeException e){throw new IOException("Ungültiges Schiff",e);}
     }

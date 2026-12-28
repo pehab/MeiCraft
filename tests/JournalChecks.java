@@ -229,7 +229,7 @@ final class JournalChecks {
             v(b).readSync();check(OnlineInventory.same(peer,b.inventory),"test supplies stay personal");
             check(a.world.progress.inventory[18]>=999&&a.world.progress.inventory[10]>=999,"test supplies reach online hotbar");
             // Transport across two independent clients, through the same journal as player edits.
-            for(int[] cell:new int[][]{{35,42,55,10},{36,42,55,10},{35,43,55,9}}){
+            for(int[] cell:new int[][]{{35,42,55,10},{36,42,55,10},{35,43,55,Materials.EMBER},{35,44,55,15}}){
                 OnlineChange event=new OnlineChange(v(a).sequence+1,0,cell[0],cell[1],cell[2],cell[3],false,OnlineWorld.randomId(),"","parent","user");
                 v(a).commit(a.inventory,event);v(a).readSync();v(a).syncVisible(false);test.onGl(game,()->{});
             }
@@ -237,11 +237,10 @@ final class JournalChecks {
             Ships.Hull ship=Ships.scan(w,35,43,55);
             ready(a);v(a).ship(null,ship,0,e->{});drain(a,game);
             Ships.Hull registered=w.ships.all.get(helm);
-            check(registered!=null,"ship registered on owner");
-            v(a).ship(registered,registered.cargo(w,load,true),1,e->{});drain(a,game);
+            check(registered!=null&&registered.lava.contains(load)&&w.get(35,44,55)==0&&a.inventory.inventory[15]==supply,"preloaded ship registered once");
             v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
             Ships.Hull passenger=b.world.ships.all.get(helm);
-            check(passenger!=null&&passenger.lava.contains(load)&&passenger.thrust(b.world)==0&&a.inventory.inventory[15]==supply-1,"dry cargo replicated and debited once");
+            check(passenger!=null&&passenger.lava.contains(load)&&passenger.thrust(b.world)==1&&b.world.get(35,44,55)==0,"dry cargo and water-cooled ember replicated");
             Ships.Hull loaded=w.ships.all.get(helm),moved=loaded.copy();moved.dx=1;
             v(a).ship(loaded,moved,0,e->{});drain(a,game);
             b.world.x=35.5f;b.world.y=45.61f;b.world.z=55.5f;
@@ -251,7 +250,7 @@ final class JournalChecks {
             Ships.Hull arrived=w.ships.all.get(helm);
             v(a).ship(arrived,arrived.cargo(w,load,false),-1,e->{});drain(a,game);
             v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
-            check(b.world.ships.all.get(helm).lava.isEmpty()&&a.inventory.inventory[15]==supply,"cargo unloaded once");
+            check(b.world.ships.all.get(helm).lava.isEmpty()&&a.inventory.inventory[15]==supply+1,"cargo unloaded once");
         }finally{finish(a);finish(b);}
         OnlineSession warm=session(activity,backend,invite,"parent");try{v(warm).start(false,"",2);test.onGl(game,()->{});check(warm.inventory.inventory[18]>=999,"test supplies survive reconnect");check(warm.world.mechanics.links.containsKey(warm.world.idx(90,44,90)),"warm region cache retains switch metadata after reconnect");check(warm.world.ships.all.get(Ships.key(35,43,55)).dx==1,"reconnect at destination");}finally{finish(warm);}
     }
