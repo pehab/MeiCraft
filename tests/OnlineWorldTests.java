@@ -26,7 +26,7 @@ public final class OnlineWorldTests {
         byte[] staticBlocks=a.blocks.clone();float staticTime=a.survival.time;
         for(int i=0;i<1200;i++){a.nature.tick(a,.1f);a.survival.tick(a,.1f);}
         check(java.util.Arrays.equals(staticBlocks,a.blocks),"Online terrain stays static: no flow, growth or reactions");
-        check(a.survival.time==staticTime&&a.survival.mobs.isEmpty(),"No online day/night cycle or enemies");
+        check(a.survival.time==staticTime&&a.survival.mobs.isEmpty(),"Online sky does not start survival or enemies");
         check(!World.decode(a.encode()).online,"Online session never leaks into offline save format");
         System.out.println("Online protocol, region boundaries and offline format checks passed");
     }

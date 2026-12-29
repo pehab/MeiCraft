@@ -37,7 +37,8 @@ public final class World {
     public World(long seed,boolean story){this(seed,story,true,1);}
     public static World fresh(long seed,boolean story){return new World(seed,story,true,Materials.TERRAIN);}
     World(long seed,boolean story,boolean caves){this(seed,story,caves,1);}
-    World(long seed,boolean story,boolean caves,int terrain){this();terrainVersion=terrain;this.seed=seed;this.story=story;flying=!story;selected=story?2:1;generate();if(terrainVersion>=2)MaterialTerrain.decorate(this,0,0,false);nature.capture(this);survival.spawnX=x;survival.spawnZ=z;if(caves){nature.addCaves(this);if(story)Forge.ruin(this);}forge.initialize(this);}
+    static World fresh(long seed,boolean story,int profile){return new World(seed,story,true,Materials.TERRAIN+profile);}
+    World(long seed,boolean story,boolean caves,int terrain){this();int profile=Math.max(0,terrain-2);terrainVersion=terrain;this.seed=seed;this.story=story;flying=!story;selected=story?2:1;generate(profile);if(terrainVersion>=2)MaterialTerrain.decorate(this,0,0,false);nature.capture(this);survival.spawnX=x;survival.spawnZ=z;if(caves){nature.addCaves(this);if(story)Forge.ruin(this);}forge.initialize(this);}
     private World(){this(W,D);}
     private World(int width,int depth){this.width=width;this.depth=depth;blocks=new byte[width*H*depth];}
     static World onlineSpace(long seed,int side){if(side!=2&&side!=3)throw new IllegalArgumentException("Invalid online world size");World world=new World(W*side,D*side);world.seed=seed;world.online=true;world.story=true;world.progress.onlineTools=true;world.flying=false;world.selected=2;world.nature.flowEnabled=false;world.survival.enemiesEnabled=false;return world;}
@@ -87,18 +88,19 @@ public final class World {
     public boolean solid(int x,int y,int z){int b=get(x,y,z);return b!=0&&b!=10&&b!=15;}
     private double hash(int x,int z){long a=seed+x*374761393L+z*668265263L;a=(a^(a>>>13))*1274126177L;return (a&0xffff)/65535.;}
     private double noise(double x,double z){int a=(int)Math.floor(x),b=(int)Math.floor(z);double u=x-a,v=z-b;u=u*u*(3-2*u);v=v*v*(3-2*v);return (hash(a,b)*(1-u)+hash(a+1,b)*u)*(1-v)+(hash(a,b+1)*(1-u)+hash(a+1,b+1)*u)*v;}
-    private void generate(){
+    private void generate(int profile){
         int[][] top=new int[W][D];
         for(int a=0;a<W;a++)for(int c=0;c<D;c++){
-            int h=8+(int)(noise(a/23.,c/23.)*13+noise(a/8.,c/8.)*3);top[a][c]=h;
-            for(int b=0;b<=Math.max(h,SEA);b++) blocks[index(a,b,c)]=(byte)(b>h?10:b==h?(h<=SEA+1?4:story&&h>=21?12:1):b>h-4?2:3);
+            int h=profile==1?OnlineTerrain.height(seed,2*a-48,2*c-48,3):
+                profile>0?OnlineTerrain.height(seed,a,c,profile+2):8+(int)(noise(a/23.,c/23.)*13+noise(a/8.,c/8.)*3);top[a][c]=h;
+            for(int b=0;b<=Math.max(h,SEA);b++) blocks[index(a,b,c)]=(byte)(b>h?10:b==h&&profile>0?OnlineTerrain.surface(seed,a,c,h,profile+2):b==h?(h<=SEA+1?4:story&&h>=21?12:1):b>h-4?2:3);
         }
         if(story){
             Random ores=new Random(seed^47127);
             for(int a=0;a<W;a++)for(int c=0;c<D;c++)for(int b=2;b<top[a][c]-3;b++)if(get(a,b,c)==3){int roll=ores.nextInt(1000);if(roll<35)blocks[index(a,b,c)]=13;else if(b<9&&roll<40)blocks[index(a,b,c)]=11;}
         }
         Random r=new Random(seed^91238);
-        for(int n=0;n<180;n++){int a=3+r.nextInt(W-6),c=3+r.nextInt(D-6),h=top[a][c];if(h<SEA+2||get(a,h,c)==15||get(a,h,c)==3||Math.abs(a-48)+Math.abs(c-48)<5)continue;
+        for(int n=0;n<180;n++){int a=3+r.nextInt(W-6),c=3+r.nextInt(D-6),h=top[a][c];if(profile>0&&get(a,h,c)!=1||h<SEA+2||get(a,h,c)==15||get(a,h,c)==3||Math.abs(a-48)+Math.abs(c-48)<5)continue;
             for(int b=1;b<5;b++)blocks[index(a,h+b,c)]=5;
             for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++)for(int dy=3;dy<=6;dy++)if(Math.abs(dx)+Math.abs(dz)+(dy==6?2:0)<=4&&get(a+dx,h+dy,c+dz)==0)blocks[index(a+dx,h+dy,c+dz)]=6;
         }
@@ -128,7 +130,7 @@ public final class World {
     private static boolean validCount(int value){return value>=0&&value<=1000000;}
     public static World decode(byte[] bytes)throws IOException{
         World w=new World();try(DataInputStream in=new DataInputStream(new GZIPInputStream(new ByteArrayInputStream(bytes)))){
-            if(in.readInt()!=0x4d454943)throw new IOException("Unbekannter Spielstand");int format=in.readInt();if(format<1||format>14)throw new IOException("Unbekannte Speicher-Version");w.seed=in.readLong();if(format>=7){w.terrainVersion=in.readInt();if(w.terrainVersion<1||w.terrainVersion>2)throw new IOException("Unbekannte Landschaftsversion");}w.x=in.readFloat();w.y=in.readFloat();w.z=in.readFloat();w.yaw=in.readFloat();w.pitch=in.readFloat();w.selected=in.readInt();w.flying=in.readBoolean();
+            if(in.readInt()!=0x4d454943)throw new IOException("Unbekannter Spielstand");int format=in.readInt();if(format<1||format>14)throw new IOException("Unbekannte Speicher-Version");w.seed=in.readLong();if(format>=7){w.terrainVersion=in.readInt();if(w.terrainVersion<1||w.terrainVersion>5)throw new IOException("Unbekannte Landschaftsversion");}w.x=in.readFloat();w.y=in.readFloat();w.z=in.readFloat();w.yaw=in.readFloat();w.pitch=in.readFloat();w.selected=in.readInt();w.flying=in.readBoolean();
             if(!Float.isFinite(w.x)||!Float.isFinite(w.y)||!Float.isFinite(w.z)||!Float.isFinite(w.yaw)||!Float.isFinite(w.pitch)||w.x<.3f||w.x>W-.3f||w.z<.3f||w.z>D-.3f||w.y<1.62f||w.y>H+16||w.selected<1||w.selected>=(format<5?16:format<7?17:NAMES.length))throw new IOException("Ungültiger Spielstand");
             if(in.readInt()!=w.blocks.length)throw new IOException("Ungültige Weltgröße");in.readFully(w.blocks);for(byte b:w.blocks)if(b<0||b>=(format<5?16:format<7?17:NAMES.length))throw new IOException("Ungültiger Block");if(format>=2){w.story=in.readBoolean();w.progress.chapter=in.readInt();w.progress.iron=in.readInt();w.progress.placed=in.readInt();w.progress.glassPlaced=in.readInt();if(w.progress.chapter<0||w.progress.chapter>7||!validCount(w.progress.iron)||!validCount(w.progress.placed)||!validCount(w.progress.glassPlaced))throw new IOException("Ungültiger Story-Fortschritt");int count=in.readInt();if(count!=(format==2?15:format<5?16:format<7?17:w.progress.inventory.length))throw new IOException("Ungültiges Inventar");for(int i=0;i<count;i++){w.progress.inventory[i]=in.readInt();if(!validCount(w.progress.inventory[i]))throw new IOException("Ungültiger Vorrat");}if(w.story)w.flying=false;}
             if(format>=3){w.progress.buckets=in.readInt();w.progress.sword=in.readBoolean();if(!validCount(w.progress.buckets))throw new IOException("Ungültige Eimer");w.survival.read(in);}else{w.survival.spawnX=w.x;w.survival.spawnZ=w.z;}

@@ -60,8 +60,8 @@ final class Atlas {
             int i=z*n+x,h=World.H-1,type=0;
             boolean preview=ready!=null&&!ready.contains(x/96+z/96*(n/96));
             if(preview){
-                h=OnlineTerrain.height(seed,x,z);
-                type=h<World.SEA?10:h<=World.SEA+1?4:h>31?12:h>25?3:1;
+                h=OnlineTerrain.height(seed,x,z,w.terrainVersion);
+                type=h<World.SEA?10:OnlineTerrain.surface(seed,x,z,h,w.terrainVersion);
                 h=Math.max(h,World.SEA);
             }else for(;h>=0;h--){
                 int k=h*area+i;

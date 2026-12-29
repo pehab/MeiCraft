@@ -15,6 +15,10 @@ final class PetControls {
     void interact(Wildlife.Animal animal){
         if(animal.pet!=null){manage(animal.pet,true);return;}
         PlayMenu.Page page=menu.new Page(animal.name());
+        if(animal.kind>=Habitats.FISH){
+            page.row("Begrüßen",Habitats.HINTS[animal.kind-Habitats.FISH],()->stroke(animal));
+            page.row("Zurück zum Spiel","",null);page.show();return;
+        }
         page.row("Streicheln","Eine kleine Freude machen",()->stroke(animal));
         page.row("Leckerli geben","Zähmen und einen Namen aussuchen",()->name(animal,null),0xffffdb76);
         page.row("Zurück zum Spiel","",null);page.show();

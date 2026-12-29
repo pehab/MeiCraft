@@ -341,7 +341,19 @@ final class JournalChecks {
         }finally{finish(a);finish(b);}
         OnlineSession warm=session(activity,backend,invite,"parent");try{v(warm).start(false,"",2);long generation=v(warm).fetchHead().generation;check(!v(warm).resources.wave()&&v(warm).fetchHead().generation==generation,"owner restart and checkpoint reload never duplicate deposits");Backend.put(backend.root,v(warm).storage()+"/resources",JSONObject.NULL);v(warm).resources=new OnlineResources(v(warm));int waves=0;while(v(warm).resources.wave()&&waves++<15){}check(waves<15&&v(warm).fetchHead().generation==generation,"checkpointed cell history reconstructs lost secondary progress without refilling deposits");}finally{finish(warm);}
     }
+    void landscapes(MainActivity activity,GameView game)throws Exception{
+        Backend backend=new Backend();
+        OnlineWorld invite=new OnlineWorld(OnlineWorld.landscapeId(1),OnlineWorld.randomId());
+        OnlineSession host=session(activity,backend,invite,"parent"),guest=session(activity,backend,OnlineWorld.decode(invite.encode()),"child");
+        try{
+            v(host).start(true,"Inseln",2);ready(host);
+            v(guest).start(false,"",2);ready(guest);test.onGl(game,()->{});
+            check(host.world.terrainVersion==3&&guest.world.terrainVersion==3,"shared water world");
+            check(java.util.Arrays.equals(host.world.blocks,guest.world.blocks),"matching island shores");
+        }finally{finish(guest);finish(host);}
+    }
     void materials(MainActivity activity,GameView game)throws Exception{
+        landscapes(activity,game);
         Backend backend=new Backend();OnlineWorld invite=new OnlineWorld(OnlineWorld.randomId(),OnlineWorld.randomId());OnlineSession a=session(activity,backend,invite,"parent"),b=session(activity,backend,invite,"child");
         try{
             OnlineV6 engine=v(a);engine.start(true,"Materials",2);ready(a);v(b).start(false,"",2);ready(b);

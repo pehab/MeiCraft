@@ -1,6 +1,6 @@
 package de.meiapps.meicraft;
 
-/** Applied ONLY to fresh generation version 2. Never overlays a loaded/edited world. */
+/** Applied only to fresh landscapes from version 2 onwards. Never overlays a loaded/edited world. */
 final class MaterialTerrain {
     static void decorate(World w,int ox,int oz,boolean online){
         for(int z=0;z<w.depth;z++)for(int x=0;x<w.width;x++)for(int y=2;y<World.H-5;y++)if(w.get(x,y,z)==3){
@@ -12,7 +12,7 @@ final class MaterialTerrain {
             long h=Materials.hash(w.seed^0x4352595354414cL,cx,0,cz);int gx=cx*64+16+(int)Math.floorMod(h,32),gz=cz*64+16+(int)Math.floorMod(h>>>9,32),cy=4+(int)Math.floorMod(h>>>20,3);
             if(gx<5||gz<5)continue;boolean safe=true;
             for(int dx=-4;dx<=4&&safe;dx++)for(int dz=-4;dz<=4;dz++){
-                if(online){if(OnlineTerrain.height(w.seed,gx+dx,gz+dz)<cy+6)safe=false;}
+                if(online){if(OnlineTerrain.height(w.seed,gx+dx,gz+dz,w.terrainVersion)<cy+6)safe=false;}
                 else {int x=gx+dx-ox,z=gz+dz-oz;if(x<1||z<1||x>=w.width-1||z>=w.depth-1){safe=false;break;}for(int y=cy-2;y<=cy+4;y++){int b=w.get(x,y,z);if(b!=3&&b!=13&&b!=11&&b!=Materials.COAL_ORE&&b!=Materials.BASALT)safe=false;}}
             }
             if(!safe)continue;

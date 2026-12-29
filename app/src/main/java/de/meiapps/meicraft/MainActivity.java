@@ -60,7 +60,14 @@ public final class MainActivity extends Activity {
   disk.execute(()->{try{WorldLibrary.write(destination,data);if(announce)runOnUiThread(()->toast("Welt gespeichert"));}
    catch(IOException e){runOnUiThread(()->toast("Spielstand konnte nicht gespeichert werden"));}});
  }
- void openWorld(SavedWorld target,Long seed){
+ Spinner landscape(LinearLayout form){
+  Spinner choice=new Spinner(this);
+  choice.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
+    new String[]{"Gemischt · wie bisher","Wasserwelt · Meer und Inseln","Wüste · Dünen und Oasen","Bergwelt · Gipfel und Täler"}));
+  form.addView(choice);return choice;
+ }
+ void openWorld(SavedWorld target,Long seed){openWorld(target,seed,0);}
+ void openWorld(SavedWorld target,Long seed,int profile){
   if(busy||disk.isShutdown())return;
   if(seed==null&&active!=null&&active.id.equals(target.id)){resumeFromHome();return;}
   final byte[] outgoing;final AtomicFile outgoingFile=file;
@@ -74,7 +81,7 @@ public final class MainActivity extends Activity {
     if(seed!=null){
      if(library.nameUsed(target.name,target.mode,target.id))throw new IOException("Dieser Weltname ist in diesem Modus schon vergeben.");
      if(library.file(target).getBaseFile().exists())throw new IOException("Diese Welt existiert bereits.");
-     next=World.fresh(seed,target.mode==1);WorldLibrary.write(library.file(target),next.encode());library.describe(target);
+     next=World.fresh(seed,target.mode==1,profile);WorldLibrary.write(library.file(target),next.encode());library.describe(target);
     }else next=library.read(target);
     runOnUiThread(()->{
      if(isFinishing()||isDestroyed())return;
@@ -150,14 +157,14 @@ public final class MainActivity extends Activity {
   LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);int pad=(int)(16*getResources().getDisplayMetrics().density);form.setPadding(pad,0,pad,0);
   EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Weltname, z. B. Meine Burg");name.setContentDescription("Weltname");name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(48)});form.addView(name);
   EditText seed=new EditText(this);seed.setSingleLine(true);seed.setHint("Seed: Zahl oder Text (optional)");seed.setContentDescription("Seed");form.addView(seed);
-  RadioGroup modes=new RadioGroup(this);modes.setOrientation(LinearLayout.HORIZONTAL);RadioButton creative=new RadioButton(this),story=new RadioButton(this);creative.setId(View.generateViewId());story.setId(View.generateViewId());creative.setText(de.meiapps.meicraft.R.string.mode_creative);story.setText(de.meiapps.meicraft.R.string.mode_story);modes.addView(creative);modes.addView(story);modes.check(slot==1?story.getId():creative.getId());form.addView(modes);
+  RadioGroup modes=new RadioGroup(this);modes.setOrientation(LinearLayout.HORIZONTAL);RadioButton creative=new RadioButton(this),story=new RadioButton(this);creative.setId(View.generateViewId());story.setId(View.generateViewId());creative.setText(de.meiapps.meicraft.R.string.mode_creative);story.setText(de.meiapps.meicraft.R.string.mode_story);modes.addView(creative);modes.addView(story);modes.check(slot==1?story.getId():creative.getId());form.addView(modes);Spinner landscape=landscape(form);
   ScrollView scroll=new ScrollView(this);scroll.addView(form);
   AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Neue Welt anlegen").setView(scroll).setPositiveButton("Welt erstellen",null).setNegativeButton("Abbrechen",null).setOnDismissListener(d->resumePlay()).create();dialog.show();
   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
    final SavedWorld target;try{target=SavedWorld.create(name.getText().toString(),modes.getCheckedRadioButtonId()==story.getId()?1:0);}
    catch(IllegalArgumentException e){name.setError(e.getMessage());return;}
    String text=seed.getText().toString().trim();long value=text.isEmpty()?System.currentTimeMillis():text.hashCode();try{value=Long.parseLong(text);}catch(NumberFormatException ignored){}
-   final long worldSeed=value;dialog.dismiss();handler.post(()->openWorld(target,worldSeed));
+   final long worldSeed=value;dialog.dismiss();handler.post(()->openWorld(target,worldSeed,landscape.getSelectedItemPosition()));
   });
  }
  void renameWorld(){if(active!=null)renameWorld(active);}

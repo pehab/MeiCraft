@@ -46,7 +46,7 @@ final class GameView {
             if(helm.driving>=0||drives.editing()||mechanics.stage!=0)return false;
             Wildlife.Animal animal=w.wildlife.target(w);
             if(animal==null)return false;
-            book.collect(Discovery.bit(animal.kind));
+            book.collect(Discovery.bit(Habitats.entry(animal.kind)));
             new PetControls(this).interact(animal);return true;
         }
     }
@@ -117,7 +117,10 @@ final class GameView {
                         remote.z+remote.sector/online.side*World.D,time);
             }
         }
-        w.wildlife.tick(w,time);w.weather.tick(w.seed,time);
+        boolean beforeRainbow=w.weather.rainbow;
+        w.weather.tick(w.seed,time);w.wildlife.tick(w,time);
+        if(!beforeRainbow&&w.weather.rainbow&&w.wildlife.bow!=null)
+            message("Regenbogen! Schau auf die Weltkarte unter Ziele.");
         if(!activity.paused)book.observe(w,dt,target);
         if(online!=null&&w.online)online.position(w);
         if(w.survival.tick(w,dt)){w.boat.leave();if(w.tracks.ride.active())w.tracks.ride.stop("");resetMotion();clearInput();}
@@ -161,7 +164,7 @@ final class GameView {
                 box(c,actionLeft,actionY-94,151,52,0xffffdb76);
                 center(c,"⚙ "+shown.label,actionLeft+75,actionY-62,16,0xff153d42);
             }
-            OnlineSession online=activity.online==null?null:activity.online.session;if(w.online&&online!=null){box(c,20,80,340,32,0xbb153d42);text(c,online.loading||online.streaming?"Umgebung wird nachgeladen …":online.healthy?(online.side*World.W)+" × "+(online.side*World.D)+" · X "+(int)w.x+" / Z "+(int)w.z:"Verbindung unterbrochen · Bauen pausiert",30,101,12,Color.WHITE);drawWorldMap(c,online);if(showPlayerHints)for(VoxelRenderer.PlayerLabel label:renderer.playerLabels){float xx=(label.x-offsetX)/scale,yy=(label.y-offsetY)/scale;center(c,label.name,xx,yy,12,label.color);}}
+            OnlineSession online=activity.online==null?null:activity.online.session;if(w.online&&online!=null){box(c,20,80,340,32,0xbb153d42);text(c,online.loading||online.streaming?"Umgebung wird nachgeladen …":online.healthy?(online.side*World.W)+" × "+(online.side*World.D)+" · X "+(int)w.x+" / Z "+(int)w.z+" · "+w.weather.phase():"Verbindung unterbrochen · Bauen pausiert",30,101,12,Color.WHITE);drawWorldMap(c,online);if(showPlayerHints)for(VoxelRenderer.PlayerLabel label:renderer.playerLabels){float xx=(label.x-offsetX)/scale,yy=(label.y-offsetY)/scale;center(c,label.name,xx,yy,12,label.color);}}
             {box(c,250,18,80,49,w.story&&w.progress.ready()?0xfff6d16c:0xcc153d42);center(c,w.online?"WERKBANK":w.story?"STORY":"MODUS",290,49,w.online?11:14,w.story&&w.progress.ready()?0xff153d42:Color.WHITE);if(w.story&&!w.online){float yy=w.online||designW<960?122:80;box(c,20,yy,designW<960?500:410,48,0xbb153d42);text(c,w.progress.goal(),31,yy+20,12,Color.WHITE);text(c,"− halten: abbauen · STORY: Auftrag / Rezepte",31,yy+38,11,0xffd1e8e6);}}
             String route=map.route(w,online);
             if(route!=null){float top=w.online?116:w.story?(designW<960?174:132):80;

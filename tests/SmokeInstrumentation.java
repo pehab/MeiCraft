@@ -716,7 +716,7 @@ public final class SmokeInstrumentation extends Instrumentation {
    runOnMainSync(controller::menu);clickText("Weltkarte");clickText("Ich");clickText("Ziele");
    clickText("Mitspieler");clickText("Als Ziel");check(!activity.paused&&game.map.goal!=null,"select map destination");
    runOnMainSync(()->{game.showPlayerHints=false;check(game.map.route(wide,session)==null,"hide and seek cancels player navigation");game.showPlayerHints=true;});
-   runOnMainSync(controller::menu);clickText("Entdeckerbuch");clickText("Materialien");
+   runOnMainSync(controller::menu);clickText("Entdeckerbuch");clickText("Wildtiere");clickText("Materialien");
    clickText("Geheimrezepte");clickText("Wechseln");clickText("Buch 2");
    check(game.book.slot==1,"switch personal book");
    runOnMainSync(()->check(game.map.new Sheet().personal.isEmpty(),"personal map follows profile"));
