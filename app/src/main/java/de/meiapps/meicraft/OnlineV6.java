@@ -333,8 +333,10 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
                     next!=null&&(next.id!=id||next.owner!=Pets.owner(f.uid)))
                     throw new IllegalArgumentException("Das Tier hat sich inzwischen geändert");
                 if(old!=null)slot=old.slot;
-                else for(int i=0;i<16;i++){
-                    int x=(id%24)*4+i%4,z=id/24*4+i/4;
+                else for(int i=0;i<(id>=Zoo.FIRST?Zoo.CELLS:16);i++){
+                    int cell=(id-Zoo.FIRST)*Zoo.CELLS+i;
+                    int x=id>=Zoo.FIRST?cell%96:(id%24)*4+i%4;
+                    int z=id>=Zoo.FIRST?cell/96:id/24*4+i/4;
                     String key=x+"_1_"+z;
                     if(s.world.get(x,1,z)==3&&(!region.versions.containsKey(key)&&!region.types.containsKey(key)||
                         "user".equals(region.tags.get(key))&&region.types.getOrDefault(key,0)==3)&&
@@ -351,7 +353,7 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
             commit(s.inventory,c,"Haustier");mechanisms.refresh();
         },error->{
             if(error==null&&s.activity.game.world==s.world)
-                s.activity.game.message(next==null?"Zurück in der Wildnis":next.name+" · "+Pets.MODES[next.mode]);
+                s.activity.game.message(next==null?(old.mode==Pets.ZOO?"Zurück in der Sammlung":"Zurück in der Wildnis"):next.name+" · "+Pets.MODES[next.mode]);
         });
     }
     void mark(WorldArt.Mark m,boolean add){

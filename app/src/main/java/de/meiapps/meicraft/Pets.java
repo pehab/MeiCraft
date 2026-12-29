@@ -5,8 +5,8 @@ import java.util.*;
 
 /** One animal per natural habitat. Only explicit commands are persisted. */
 final class Pets {
-    static final int FOLLOW=0,WAIT=1,ROAM=2;
-    static final String[] MODES={"Folgen","Warten","Freilaufen"};
+    static final int FOLLOW=0,WAIT=1,ROAM=2,ZOO=3;
+    static final String[] MODES={"Folgen","Warten","Freilaufen","Im Zoo"};
     final Map<Integer,Pet> all=new LinkedHashMap<>();
     // Natural stone at depth 1 in the start sector carries only the journal
     // metadata. Keep it unchanged and skip mechanisms and non-stone cells.
@@ -25,7 +25,7 @@ final class Pets {
             return;
         }
         Pet p=decode(w,value);
-        if(p.id!=x/4+24*(z/4))throw new IOException("Ungültiger Tierplatz");
+        if(p.id!=(p.mode==ZOO?Zoo.FIRST+cell/Zoo.CELLS:x/4+24*(z/4)))throw new IOException("Ungültiger Tierplatz");
         p.slot=cell;homes.set(cell);install(w,p);
     }
     static long owner(String uid){
@@ -48,15 +48,19 @@ final class Pets {
         int slot=-1;
         float px,py,pz,heading,step;
         long last,seen;
+        int rangeRevision,lo,hi,dx,dz;
+        boolean visible;
         float leaderX,leaderY,leaderZ;
         Pet(int id,int kind,long owner,String name,int mode,int x,int y,int z){
             this.id=id;this.kind=kind;this.owner=owner;this.name=clean(name);this.mode=mode;
             this.x=x;this.y=y;this.z=z;px=x+.5f;py=y+1;pz=z+.5f;
-            model=new Wildlife.Animal(kind,id%24*12,0,id/24*12,0,0,0,id);
+            model=mode==ZOO?new Wildlife.Animal(kind,x,y,z,0,0,0,id):
+                new Wildlife.Animal(kind,id%24*12,0,id/24*12,0,0,0,id);
             model.pet=this;
         }
         Pet change(long who,String next,int command){
             if(who!=owner)throw new IllegalArgumentException("Das Tier gehört jemand anderem");
+            if((command==ZOO)!=(mode==ZOO))throw new IllegalArgumentException("Unpassender Tierbefehl");
             boolean keep=command==mode;
             return new Pet(id,kind,owner,next,command,keep?x:(int)px,keep?y:Math.round(py)-1,keep?z:(int)pz);
         }
@@ -83,6 +87,7 @@ final class Pets {
             return -1;
         }
         void pose(World w,long now){
+            if(mode==ZOO){Zoo.pose(w,this,now);return;}
             float dt=last==0?0:Math.min(.1f,Math.max(0,now-last)/1000f);last=now;
             float a=x+.5f,c=z+.5f;int b=y;
             boolean follow=mode==FOLLOW&&seen!=0&&Math.abs(now-seen)<2500;
@@ -129,14 +134,15 @@ final class Pets {
             int id=d.readUnsignedShort(),kind=d.readUnsignedByte();long owner=d.readLong();int mode=d.readUnsignedByte();
             int x=d.readUnsignedShort(),y=d.readUnsignedByte(),z=d.readUnsignedShort();
             Pet p=new Pet(id,kind,owner,d.readUTF(),mode,x,y,z);
-            if(kind>Wildlife.CAT||mode>ROAM||owner==0||!w.contains(x,y,z)||y<1||
-                !w.contains(id%24*12,1,id/24*12)||!p.encode().equals(value))throw new IOException("Haustierdaten");
+            boolean valid=mode==ZOO?Zoo.validId(id,kind):
+                kind<=Wildlife.CAT&&mode<=ROAM&&w.contains(id%24*12,1,id/24*12);
+            if(!valid||owner==0||!w.contains(x,y,z)||y<1||!p.encode().equals(value))throw new IOException("Haustierdaten");
             return p;
         }catch(IllegalArgumentException ex){throw new IOException("Haustierdaten",ex);}
     }
     void install(World w,Pet p){
         Pet old=all.put(p.id,p);
-        if(old!=null){
+        if(old!=null&&p.mode!=ZOO){
             p.px=old.px;p.py=old.py;p.pz=old.pz;p.heading=old.heading;
         }
         w.wildlife.cx=-1;
@@ -145,7 +151,7 @@ final class Pets {
         out.writeInt(all.size());for(Pet p:all.values())out.writeUTF(p.encode());
     }
     void read(DataInputStream in,World w)throws IOException{
-        int count=in.readInt();if(count<0||count>64)throw new IOException("Haustierzahl");
+        int count=in.readInt();if(count<0||count>64+Zoo.LIMIT)throw new IOException("Haustierzahl");
         while(count-->0){
             Pet p=decode(w,in.readUTF());if(all.put(p.id,p)!=null)throw new IOException("Doppeltes Haustier");
         }
