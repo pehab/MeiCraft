@@ -25,6 +25,21 @@ public final class WorldTests {
  }
  public static void main(String[]args)throws Exception{
   discovery();
+  World chart=World.emptyOnlineTile(3);
+  Atlas.Pin flag=new Atlas.Pin(17,12,22,2,4,"Häfen ⚓");
+  String encoded=flag.encode();
+  check(encoded.matches("mech_[A-Za-z0-9_-]{20,140}")&&Atlas.Pin.decode(encoded,96).name.equals(flag.name),"map codec");
+  try{Atlas.Pin.decode(encoded,20);throw new AssertionError("map bounds");}catch(IOException expected){}
+  chart.atlas.metadata(chart,2,2,4,encoded);
+  check(chart.machines.occupied(chart,2,2,4)&&!chart.atlas.reserved(2,1,4),"map slot");
+  chart.atlas.metadata(chart,2,2,4,"user");
+  check(!chart.atlas.reserved(2,2,4),"release slot");
+  chart.set(4,8,7,1);chart.set(4,9,7,2);
+  int[] palette={0,0xff00ff00,0xffff0000};
+  check((Atlas.pixels(chart,null,0,palette)[7*96+4]&0xff0000)!=0,"roof on map");
+  chart.machines.hidden.set(chart.idx(4,9,7));
+  check((Atlas.pixels(chart,null,0,palette)[7*96+4]&0x00ff00)!=0,"skip hidden roof");
+  check(Atlas.arrow(1,0,0).equals("→")&&Atlas.arrow(1,0,-(float)Math.PI/2).equals("↑")&&Atlas.arrow(0,1,0).equals("↓"),"camera-relative route");
   RenderMetrics metrics=new RenderMetrics();
   metrics.frame(5000000,90000000);
   check(!metrics.reduced,"ignore isolated stutter");

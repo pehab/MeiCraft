@@ -164,6 +164,8 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
         String key=x+"_"+y+"_"+z;if(tag.isEmpty())r.tags.remove(key);else r.tags.put(key,tag);
         World world=s.world;if(world==null)return;int gx=r.id%s.side*World.W+x,gz=r.id/s.side*World.D+z;
         synchronized(world){
+            world.atlas.metadata(world,gx,y,gz,tag);
+            if(tag.startsWith(Atlas.PREFIX))tag="";
             world.pets.metadata(world,gx,y,gz,tag);
             if(Pets.tag(tag))tag="";
             boolean art=WorldArt.special(tag),machine=Machines.tag(tag);
@@ -286,6 +288,40 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
             mechanisms.refresh();
         },done);
     }
+    // Sector zero is synchronized for everyone. Only use untouched natural
+    // stone, separate from the pet registry, and preserve the block itself.
+    void pin(int slot,Atlas.Pin old,Atlas.Pin next){
+        mechanisms.submit(()->{
+            OnlineSession.Region region=s.regions.get(0);
+            if(region==null||!region.generated)throw new IllegalArgumentException("Die Karte lädt noch");
+            int cell=slot;
+            long owner=Pets.owner(f.uid);
+            synchronized(s.world){
+                if(old==null&&next==null||old!=null&&(old.owner!=owner||s.world.atlas.shared.get(slot)!=old)||
+                    next!=null&&(next.owner!=owner||next.x>=s.world.width||next.z>=s.world.depth))
+                    throw new IllegalArgumentException("Bitte die Karte neu öffnen");
+                if(old==null){
+                    cell=-1;
+                    int start=Math.floorMod(next.encode().hashCode(),9216);
+                    for(int i=0;i<9216;i++){
+                        int candidate=(start+i)%9216,x=candidate%96,z=candidate/96;
+                        String key=x+"_2_"+z;
+                        if(s.world.get(x,2,z)==3&&!region.versions.containsKey(key)&&!region.types.containsKey(key)&&
+                            !s.world.machines.occupied(s.world,x,2,z)){cell=candidate;break;}
+                    }
+                }
+            }
+            if(cell<0)throw new IllegalArgumentException("Kein freier Kartenplatz");
+            int x=cell%96,z=cell/96;
+            String key=x+"_2_"+z;
+            if(old!=null&&!old.encode().equals(region.tags.get(key)))throw new IllegalArgumentException("Bitte die Karte neu öffnen");
+            OnlineChange c=new OnlineChange(sequence+1,0,x,2,z,3,false,OnlineWorld.randomId(),
+                OnlineChange.nonce(region.versions.getOrDefault(key,"")),f.uid,next==null?"user":next.encode());
+            commit(s.inventory,c,"Kartenmarkierung");mechanisms.refresh();
+        },error->{
+            if(error==null&&s.activity.game.world==s.world)s.activity.game.message(next==null?"Markierung entfernt":next.name+" · Für alle markiert");
+        });
+    }
     void pet(Pets.Pet old,Pets.Pet next){
         mechanisms.submit(()->{
             OnlineSession.Region region=s.regions.get(0);
@@ -357,6 +393,7 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
     }
     @Override void edit(int x,int y,int z,int type){
         if(!activated){super.edit(x,y,z,type);return;}World target=s.world;
+        if(target!=null&&target.atlas.reserved(x,y,z)){s.activity.game.message("Dieser Stein trägt eine Kartenmarkierung");return;}
         if(target!=null&&target.pets.reserved(x,y,z)){s.activity.game.message("Dieser Stein gehört zu einem Haustier");return;}
         if(target==null||!target.contains(x,y,z)||y==0||type<0||type>=World.NAMES.length||!s.beginAction())return;int r=OnlineWorld.sectorAt(x,z,s.side),lx=x-r%s.side*World.W,lz=z-r/s.side*World.D,expected=target.get(x,y,z);long started=s.actionStarted;
         s.worker.execute(()->{try{OnlineSession.Region data=s.regions.get(r);if(data==null||!data.generated)return;String key=lx+"_"+y+"_"+lz;if(data.types.containsKey(key)&&data.types.get(key)!=expected||type!=0&&expected!=0){s.activity.game.message("Der Block wurde inzwischen geändert. Bitte erneut versuchen.");return;}

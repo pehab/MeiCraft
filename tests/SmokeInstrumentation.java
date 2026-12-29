@@ -708,6 +708,9 @@ public final class SmokeInstrumentation extends Instrumentation {
    String report=String.valueOf(clipboard.getPrimaryClip().getItemAt(0).getText());
    check(report.contains("HTTP 429")&&report.contains("RESOURCE_EXHAUSTED")&&!report.contains(rest.key),"diagnostic report copies useful errors without API keys");
    runOnMainSync(controller::workbench);clickText("Weiterbauen");check(!activity.paused,"online workbench returns to the same world");
+   runOnMainSync(controller::menu);clickText("Weltkarte");clickText("Ich");clickText("Ziele");
+   clickText("Mitspieler");clickText("Als Ziel");check(!activity.paused&&game.map.goal!=null,"select map destination");
+   runOnMainSync(()->{game.showPlayerHints=false;check(game.map.route(wide,session)==null,"hide and seek cancels player navigation");game.showPlayerHints=true;});
    runOnMainSync(controller::menu);clickText("Entdeckerbuch");clickText("Materialien");
    clickText("Geheimrezepte");clickText("Wechseln");clickText("Buch 2");
    check(game.book.slot==1,"switch personal book");

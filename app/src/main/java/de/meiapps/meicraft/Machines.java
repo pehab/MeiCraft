@@ -200,7 +200,7 @@ final class Machines {
         return false;
     }
     boolean occupied(World w,int x,int y,int z){
-        return w.pets.reserved(x,y,z)||w.ships.occupied(w,x,y,z)||w.contains(x,y,z)&&(controls.get(w.idx(x,y,z))||reserved.get(w.idx(x,y,z)));
+        return w.atlas.reserved(x,y,z)||w.pets.reserved(x,y,z)||w.ships.occupied(w,x,y,z)||w.contains(x,y,z)&&(controls.get(w.idx(x,y,z))||reserved.get(w.idx(x,y,z)));
     }
     // Reserve swept volumes at configuration time. No terrain is erased or copied.
     Set<Integer> validate(World w,Rig r){
