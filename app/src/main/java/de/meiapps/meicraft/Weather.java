@@ -4,9 +4,24 @@ package de.meiapps.meicraft;
 final class Weather {
     float cloud,rain,drift,fall;
     float dusk;
+    // The shared sky advances independently of the offline survival simulation.
+    float solarTime;
+    boolean onlineNight(){return solarTime>=Survival.NIGHT&&solarTime<Survival.DAWN;}
+    String phase(){
+        return solarTime<Survival.DUSK?"Tag":solarTime<Survival.NIGHT?"Abend":onlineNight()?"Nacht":"Morgen";
+    }
+    float onlineShade(){return fade((long)(solarTime*1000),450000,720000,30000);}
+    float light(World w){
+        if(w.online)return 1-.64f*onlineShade();
+        return w.story?w.survival.daylight():1-.38f*dusk;
+    }
+    boolean dark(World w){
+        return w.online?onlineNight():w.story?w.survival.night():dusk>.6f;
+    }
     boolean rainbow,magic,active;
     void tick(long seed,long now){
         long phase=Math.floorMod(now+Math.floorMod(seed,480000L),480000L);
+        solarTime=Math.floorMod(now+Math.floorMod(seed,720000L),720000L)/1000f;
         active=true;
         dusk=fade(phase,65000,210000,35000);
         rainbow=phase>=390000;

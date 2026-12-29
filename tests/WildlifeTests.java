@@ -58,6 +58,18 @@ public final class WildlifeTests {
         w.set(4,14,4,10);w.set(4,13,4,10);w.set(3,14,4,4);
         if(Habitats.species(w,4,14,4,0,false)!=Habitats.FISH||Habitats.species(w,3,14,4,0,false)!=Habitats.TURTLE||
             Habitats.species(w,5,14,4,0,false)!=Habitats.FROG)throw new AssertionError("pond");
+        Weather peerSky=new Weather();
+        for(long time:new long[]{0,449999,465000,480000,689999,705000,720000}){
+            w.weather.tick(0,time);
+            peerSky.tick(0,time+720000);
+            if(peerSky.light(w)!=w.weather.light(w)||!peerSky.phase().equals(w.weather.phase()))
+                throw new AssertionError("independent online clocks");
+            boolean night=time>=480000&&time<690000;
+            if(w.weather.dark(w)!=night||night&&w.weather.light(w)>.4f)throw new AssertionError("online night");
+            w.wildlife.tick(w,time);
+            boolean lights=w.wildlife.nearby.stream().anyMatch(a->a.kind==Habitats.FIREFLY);
+            if(lights!=night)throw new AssertionError("online fireflies");
+        }
         w.weather.tick(0,350000);
         if(Habitats.species(w,5,14,4,0,false)!=Habitats.RAIN_FROG||w.weather.rainbow)throw new AssertionError("rain frog");
         if(Habitats.species(w,48,14,48,0,true)!=Habitats.FIREFLY)throw new AssertionError("night");

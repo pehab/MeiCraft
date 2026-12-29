@@ -91,7 +91,12 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             if(!view.activity.paused)view.tick(dt);
             if(world.machines.meshDirty){for(Mesh m:meshes)m.dirty=true;world.machines.meshDirty=false;}
             long changed=world.online?0:world.nature.takeDirtyChunks();for(int i=0;i<meshes.length&&i<64;i++)if((changed&(1L<<i))!=0)meshes[i].dirty=true;
-            float daylight=world.story&&!world.online?world.survival.daylight():1-.38f*world.weather.dusk;float skyR=.025f+.505f*daylight*daylight,skyG=.035f+.725f*daylight*daylight,skyB=.09f+.77f*daylight*daylight;
+            float daylight=world.weather.light(world);float skyR=.025f+.505f*daylight*daylight,skyG=.035f+.725f*daylight*daylight,skyB=.09f+.77f*daylight*daylight;
+            if(world.online){
+                float shade=world.weather.onlineShade();
+                float amber=4*shade*(1-shade);
+                skyR+=.40f*amber;skyG+=.08f*amber;skyB-=.06f*amber;
+            }
             float overcast=world.weather.cloud;
             skyR*=1-.15f*overcast;skyG*=1-.32f*overcast;skyB*=1-.33f*overcast;
             daylight*=1-.18f*overcast-.08f*world.weather.rain;
@@ -493,6 +498,15 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         }
     }
     void drawWeather(){
+        if(world.online){
+            float time=world.weather.solarTime;
+            boolean moon=time>=465&&time<705;
+            float fraction=moon?(time-465)/240:((time+15)%720)/480;
+            double angle=fraction*Math.PI;
+            float x=world.x+34*(float)Math.cos(angle),y=world.y+30*(float)Math.sin(angle),z=world.z-10;
+            if(frustum.intersects(x-2,y-2,z-2,x+2,y+2,z+2))
+                actorPart(x,y,z,0,-1.6f,-1.6f,-1.6f,3.2f,3.2f,3.2f,moon?0xd4eaff:0xffe26b);
+        }
         rainbow();
         Weather weather=world.weather;
         if(weather.cloud>0)for(int i=0;i<16;i++){

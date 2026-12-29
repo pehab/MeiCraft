@@ -61,7 +61,7 @@ final class Wildlife {
     }
     void tick(World w,long now){
         int patchX=(int)w.x/12,b=(int)w.z/12;
-        boolean dark=w.story&&!w.online?w.survival.night():w.weather.dusk>.6f;
+        boolean dark=w.weather.dark(w);
         int state=(dark?1:0)+(w.weather.rain>.7f?2:0)+(w.weather.rainbow?4:0)+(w.weather.magic?8:0);
         if(state!=conditions||patchX!=cx||b!=cz||now<checked||now-checked>=2000||revision!=w.revision&&now-checked>=250){
             conditions=state;cx=patchX;cz=b;revision=w.revision;checked=now;nearby.clear();
