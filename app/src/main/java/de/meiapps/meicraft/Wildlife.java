@@ -94,7 +94,10 @@ final class Wildlife {
         if(water)return chance<80?DUCK:-1;
         if(chance>=60)return -1;
         int kind=(int)Math.floorMod(Materials.hash(seed,i,97,j),100L);
-        return kind<45?SHEEP:kind<85?HARE:kind<95?DOG:CAT;
+        int species=kind<45?SHEEP:kind<85?HARE:kind<95?DOG:CAT;
+        // Thin out only existing wild hares and dogs (45 instead of 60 rolls).
+        if((species==HARE||species==DOG)&&chance>=45)return -1;
+        return species;
     }
     void find(World w,int i,int j){
         if(w.pets.all.containsKey(i+24*j))return;

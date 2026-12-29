@@ -54,6 +54,7 @@ final class PlayMenu {
     void main(OnlineSession s){
         Page p=new Page(s==null?a.active.label():s.name+" · Online");
         p.row("Weiterbauen","Zurück in die Welt",null,0xffffdb76);
+        p.row("Weltkarte","Orte markieren und Ziele finden",g.map::open);
         p.row("Entdeckerbuch",g.book.summary(),g.book::open);
         p.row("Meine Haustiere","Rufen, warten lassen oder umbenennen",()->new PetControls(g).list());
         p.row("Bauwerkzeuge","Schalter, Aufzüge, Bahnen, Schiffe und Farben",this::tools);
