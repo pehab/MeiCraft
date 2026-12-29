@@ -46,8 +46,39 @@ public final class WildlifeTests {
         peer.pets.metadata(peer,8,1,8,"user");
         if(peer.pets.reserved(8,1,8)||!peer.pets.all.isEmpty())throw new AssertionError("release");
     }
+    static void encounters()throws Exception{
+        World w=World.emptyOnlineTile(0);
+        for(int x=0;x<96;x++)for(int z=0;z<96;z++)w.set(x,14,z,1);
+        w.set(4,14,4,4);
+        if(Habitats.species(w,4,14,4,0,false)==Habitats.CAMEL)throw new AssertionError("camel outside desert");
+        w.terrainVersion=4;
+        if(Habitats.species(w,4,14,4,0,false)!=Habitats.CAMEL)throw new AssertionError("desert camel");
+        w.set(4,14,4,12);
+        if(Habitats.species(w,4,14,4,0,false)!=Habitats.FOX)throw new AssertionError("snow fox");
+        w.set(4,14,4,10);w.set(4,13,4,10);w.set(3,14,4,4);
+        if(Habitats.species(w,4,14,4,0,false)!=Habitats.FISH||Habitats.species(w,3,14,4,0,false)!=Habitats.TURTLE||
+            Habitats.species(w,5,14,4,0,false)!=Habitats.FROG)throw new AssertionError("pond");
+        w.weather.tick(0,350000);
+        if(Habitats.species(w,5,14,4,0,false)!=Habitats.RAIN_FROG||w.weather.rainbow)throw new AssertionError("rain frog");
+        if(Habitats.species(w,48,14,48,0,true)!=Habitats.FIREFLY)throw new AssertionError("night");
+        for(int i=0;i<6;i++){
+            long now=395000+i*480000L;
+            w.weather.tick(0,now);w.wildlife.tick(w,now);
+            Wildlife peer=new Wildlife();w.x=70;peer.tick(w,now);
+            if(!w.weather.rainbow||w.wildlife.bow.x!=peer.bow.x||w.wildlife.bow.z!=peer.bow.z)throw new AssertionError("shared endpoint");
+            long count=w.wildlife.nearby.stream().filter(a->a.kind==Habitats.UNICORN).count();
+            if(count!=(i%3==0?1:0))throw new AssertionError("unique unicorn");
+            w.weather.tick(0,now+90000);w.wildlife.tick(w,now+90000);
+            if(w.wildlife.bow!=null||w.wildlife.nearby.stream().anyMatch(a->a.kind==Habitats.UNICORN))throw new AssertionError("rainbow expired");
+        }
+        Discovery d=new Discovery();
+        for(int i=0;i<5;i++)d.look(Habitats.entry(Habitats.UNICORN),.1f);
+        long bits=d.take();
+        if(!Discovery.won(bits,6)||Discovery.count(bits,2)!=0||Discovery.count(bits,3)!=1)throw new AssertionError("wild discovery");
+    }
     public static void main(String[] args)throws Exception{
         pets();
+        encounters();
         World w=World.emptyOnlineTile(777);
         for(int i=24;i<72;i++)for(int j=24;j<72;j++)w.set(i,10,j,i<36?10:1);
         Wildlife first=w.wildlife,peer=new Wildlife();

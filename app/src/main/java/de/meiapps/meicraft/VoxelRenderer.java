@@ -10,7 +10,7 @@ import javax.microedition.khronos.egl.EGLConfig;
 final class VoxelRenderer implements GLSurfaceView.Renderer {
     // Glass uses view-dependent sky/ground color. Constant face shades identify the normal axis
     // without derivatives, extra vertex attributes or imprecise world-coordinate fractions.
-    static final String FRAGMENT_SHADER="precision mediump float;uniform sampler2D uTex;uniform vec3 uFog;uniform float uAmbient;uniform float uGlassPass;uniform vec3 uGlassEye;uniform float uLiquidTime;uniform vec4 uLamps[8];varying vec3 vWorld;varying vec2 vUv;varying float vLight;varying float vDistance;void main(){float brightness=uAmbient;if(uAmbient<1.0){for(int i=0;i<8;i++){brightness=max(brightness,uLamps[i].w*max(0.0,1.0-distance(vWorld,uLamps[i].xyz)/6.0));}}vec3 c=texture2D(uTex,vUv).rgb*min(vLight,1.0)*(vLight>1.1?1.0:brightness);float tile=floor(vUv.x*64.0);float liquid=step(9.5,tile)*step(tile,10.5)+step(17.5,tile)*step(tile,18.5);float shimmer=sin(vWorld.x*2.3+vWorld.z*1.7+uLiquidTime*2.1)*sin(vWorld.y*2.7-uLiquidTime*1.4);c*=1.0+liquid*step(0.001,uLiquidTime)*0.075*shimmer;float fogStart=27.0;float fogEnd=55.0;float haze=step(0.001,uLiquidTime)*(0.75+0.25*sin(uLiquidTime*0.11+vWorld.x*0.035+vWorld.z*0.045));float f=smoothstep(fogStart,fogEnd,vDistance);f=clamp(f+haze*0.045*smoothstep(18.0,48.0,vDistance),0.0,1.0);float alpha=1.0;if(uGlassPass>0.5){float ax=min(abs(vLight-0.82),abs(vLight-0.66));float ay=min(abs(vLight-1.0),abs(vLight-0.49));float az=min(abs(vLight-0.88),abs(vLight-0.73));vec3 n=vec3(0.0,0.0,1.0);if(ax<ay&&ax<az)n=vec3(1.0,0.0,0.0);else if(ay<az)n=vec3(0.0,1.0,0.0);vec3 eye=uGlassEye-vWorld;vec3 viewDir=eye/max(length(eye),0.001);float rim=1.0-clamp(abs(dot(n,viewDir)),0.0,1.0);rim=rim*rim*rim;vec3 reflected=reflect(-viewDir,n);vec3 environment=mix(vec3(0.20,0.25,0.24),uFog*1.1+vec3(0.05),smoothstep(-0.4,0.6,reflected.y))*brightness;float shine=pow(max(dot(reflect(-normalize(vec3(-0.4,0.85,0.25)),n),viewDir),0.0),24.0);c=mix(c,environment,0.10+rim*0.30)+vec3(shine*0.12*brightness);alpha=0.34+rim*0.20;}gl_FragColor=vec4(mix(c,uFog,f),alpha);}";
+    static final String FRAGMENT_SHADER="precision mediump float;uniform sampler2D uTex;uniform vec3 uFog;uniform float uAmbient;uniform float uGlassPass;uniform vec3 uGlassEye;uniform float uLiquidTime;uniform vec4 uLamps[8];varying vec3 vWorld;varying vec2 vUv;varying float vLight;varying float vDistance;void main(){float brightness=uAmbient;if(uAmbient<1.0){for(int i=0;i<8;i++){brightness=max(brightness,uLamps[i].w*max(0.0,1.0-distance(vWorld,uLamps[i].xyz)/6.0));}}vec3 c=texture2D(uTex,vUv).rgb*min(vLight,1.0)*(vLight>1.1?1.0:brightness);if(vLight>1.9)c=vec3(vUv,vLight-2.0);float tile=floor(vUv.x*64.0);float liquid=step(9.5,tile)*step(tile,10.5)+step(17.5,tile)*step(tile,18.5);float shimmer=sin(vWorld.x*2.3+vWorld.z*1.7+uLiquidTime*2.1)*sin(vWorld.y*2.7-uLiquidTime*1.4);c*=1.0+liquid*step(0.001,uLiquidTime)*0.075*shimmer;float fogStart=27.0;float fogEnd=55.0;float haze=step(0.001,uLiquidTime)*(0.75+0.25*sin(uLiquidTime*0.11+vWorld.x*0.035+vWorld.z*0.045));float f=smoothstep(fogStart,fogEnd,vDistance);f=clamp(f+haze*0.045*smoothstep(18.0,48.0,vDistance),0.0,1.0);float alpha=1.0;if(uGlassPass>0.5){float ax=min(abs(vLight-0.82),abs(vLight-0.66));float ay=min(abs(vLight-1.0),abs(vLight-0.49));float az=min(abs(vLight-0.88),abs(vLight-0.73));vec3 n=vec3(0.0,0.0,1.0);if(ax<ay&&ax<az)n=vec3(1.0,0.0,0.0);else if(ay<az)n=vec3(0.0,1.0,0.0);vec3 eye=uGlassEye-vWorld;vec3 viewDir=eye/max(length(eye),0.001);float rim=1.0-clamp(abs(dot(n,viewDir)),0.0,1.0);rim=rim*rim*rim;vec3 reflected=reflect(-viewDir,n);vec3 environment=mix(vec3(0.20,0.25,0.24),uFog*1.1+vec3(0.05),smoothstep(-0.4,0.6,reflected.y))*brightness;float shine=pow(max(dot(reflect(-normalize(vec3(-0.4,0.85,0.25)),n),viewDir),0.0),24.0);c=mix(c,environment,0.10+rim*0.30)+vec3(shine*0.12*brightness);alpha=0.34+rim*0.20;}gl_FragColor=vec4(mix(c,uFog,f),alpha);}";
     final GameView view;
     final ArtRenderer art=new ArtRenderer();
     World world;
@@ -91,7 +91,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             if(!view.activity.paused)view.tick(dt);
             if(world.machines.meshDirty){for(Mesh m:meshes)m.dirty=true;world.machines.meshDirty=false;}
             long changed=world.online?0:world.nature.takeDirtyChunks();for(int i=0;i<meshes.length&&i<64;i++)if((changed&(1L<<i))!=0)meshes[i].dirty=true;
-            float daylight=world.story&&!world.online?world.survival.daylight():1;float skyR=.025f+.505f*daylight*daylight,skyG=.035f+.725f*daylight*daylight,skyB=.09f+.77f*daylight*daylight;
+            float daylight=world.story&&!world.online?world.survival.daylight():1-.38f*world.weather.dusk;float skyR=.025f+.505f*daylight*daylight,skyG=.035f+.725f*daylight*daylight,skyB=.09f+.77f*daylight*daylight;
             float overcast=world.weather.cloud;
             skyR*=1-.15f*overcast;skyG*=1-.32f*overcast;skyB*=1-.33f*overcast;
             daylight*=1-.18f*overcast-.08f*world.weather.rain;
@@ -169,6 +169,10 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
     void actorPart(float cx,float feet,float cz,float yaw,float ox,float oy,float oz,float sx,float sy,float sz,int tile){
         float sin=(float)Math.sin(yaw),cos=(float)Math.cos(yaw);
         for(int face=0;face<6;face++)for(int corner:ORDER){float[] f=F[face];float xx=ox+f[corner*3]*sx,zz=oz+f[corner*3+2]*sz;boolean plainSkin=Math.abs(tile)==25&&(tile<0||face!=5);int atlas=Math.abs(tile);
+            if(tile>255){
+                pigment(cx+xx*cos+zz*sin,feet+oy+f[corner*3+1]*sy,cz-xx*sin+zz*cos,tile,.4f+.6f*SHADE[face]);
+                continue;
+            }
             float u=(atlas*32+(plainSkin?2.5f:(corner==0||corner==1)?.5f:31.5f))/2048f,v=plainSkin?2.5f/32:(corner==0||corner==3)?31.5f/32:.5f/32;
             creatures.add(cx+xx*cos+zz*sin,feet+oy+f[corner*3+1]*sy,cz-xx*sin+zz*cos,u,v,SHADE[face]);
         }
@@ -398,7 +402,98 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             actorPart(x,y,z,yaw,(i%2==0?1:-1)*(.57f+u*.36f),.05f,(speed>0?1:-1)*(.6f+u*1.7f),.12f,.05f,.2f,12);
         }
     }
+    // Direct RGB for the small wildlife models. Keep them in the existing creature batch.
+    static final int[] SPECTRUM={0xff595e,0xff963a,0xffdf46,0x68db72,0x44c6ff,0x6570ed,0xcf74ff};
+    void pigment(float x,float y,float z,int rgb,float shade){
+        creatures.add(x,y,z,shade*((rgb>>16)&255)/255f,shade*((rgb>>8)&255)/255f,2+shade*(rgb&255)/255f);
+    }
+    void rainbow(){
+        Wildlife.Animal a=world.wildlife.bow;
+        if(a==null||Math.hypot(a.x-world.x,a.z-world.z)>78)return;
+        int n=lightEffects?16:32;
+        float cx=a.x+12.5f,y=a.y+1,z=a.z+.5f;
+        for(int i=0;i<n;i++){
+            double t=Math.PI*i/n,u=Math.PI*(i+1)/n;
+            float ax=(float)Math.cos(t),ay=(float)Math.sin(t),bx=(float)Math.cos(u),by=(float)Math.sin(u);
+            for(int j=0;j<SPECTRUM.length;j++){
+                float r=13.4f-.4f*j;
+                for(int face=0;face<2;face++)for(int k:ORDER){
+                    int v=face==0?k:3-k;
+                    float radius=v<2?r:r-.4f;
+                    boolean first=v==0||v==3;
+                    pigment(cx+radius*(first?ax:bx),y+radius*(first?ay:by),z,SPECTRUM[j],1);
+                }
+            }
+        }
+    }
+    static final int EYE=0x182338,WHITE=0xfffbef,GOLD=0xffc635;
+    void visitor(Wildlife.Animal a,float x,float y,float z,float r){
+        int kind=a.kind;
+        float t=a.stride;
+        if(kind==Habitats.FIREFLY){
+            float s=.055f+.025f*t+.03f*a.joy;
+            actorPart(x,y,z,r,-s,0,-s,2*s,2*s,2*s,0xf6ff67);
+            if(!lightEffects)for(int side=-1;side<=1;side+=2)
+                actorPart(x,y,z,r,side*.09f-.045f,s+.035f*t,0,.09f,.018f,.05f,0xb7f3f6);
+            return;
+        }
+        if(kind==Habitats.FISH||kind==Habitats.BIRD){
+            boolean bird=kind==Habitats.BIRD;
+            int coat=bird?0x387ed1:0xff8540;
+            actorPart(x,y,z,r,-.13f,0,-.28f,.26f,.26f,.53f,coat);
+            actorPart(x,y,z,r,-.095f,.015f,-.3f,.19f,.095f,.35f,WHITE);
+            actorPart(x,y,z,r,-.08f+(bird?0:t*.1f),.05f,.24f,.16f,bird?.07f:.22f,.19f,bird?0x254493:GOLD);
+            if(bird)actorPart(x,y,z,r,-.06f,.1f,-.41f,.12f,.09f,.14f,GOLD);
+            for(int side=-1;side<=1;side+=2){
+                actorPart(x,y,z,r,side*.12f-.03f,.15f,-.26f,.06f,.06f,.06f,EYE);
+                if(bird)actorPart(x,y,z,r,side<0?-.44f:.11f,.13f+.09f*t,-.11f,.33f,.065f,.29f,0x79cfff);
+                else actorPart(x,y,z,r,side*.15f-.04f,.05f,.02f,.08f,.13f,.12f,GOLD);
+            }
+            return;
+        }
+        if(kind==Habitats.TURTLE||kind==Habitats.FROG||kind==Habitats.RAIN_FROG){
+            boolean shell=kind==Habitats.TURTLE;
+            int coat=shell?0x83a846:kind==Habitats.FROG?0x8ed646:0x26c4f5;
+            actorPart(x,y,z,r,-.23f,.06f,-.2f,.46f,.2f,.52f,shell?0x487040:coat);
+            actorPart(x,y,z,r,-.15f,.12f,-.39f,.30f,.17f,.23f,coat);
+            if(shell)actorPart(x,y,z,r,-.17f,.26f,-.13f,.34f,.09f,.37f,0x779144);
+            for(int side=-1;side<=1;side+=2){
+                actorPart(x,y,z,r,side*.105f-.036f,.24f,-.40f,.072f,.08f,.08f,EYE);
+                for(int end=-1;end<=1;end+=2)
+                    actorPart(x,y,z,r,side*.21f-.06f,0,end*.18f-.04f+.04f*t*side,.12f,.1f,.14f,coat);
+            }
+            return;
+        }
+        boolean fox=kind==Habitats.FOX,camel=kind==Habitats.CAMEL;
+        int coat=camel?0xd7a35f:WHITE;
+        float s=fox?.52f:1,neck=fox?.12f:camel?.72f:.54f;
+        actorPart(x,y,z,r,-.29f*s,.57f*s,-.6f*s,.58f*s,.57f*s,1.26f*s,coat);
+        actorPart(x,y,z,r,-.19f*s,.9f*s,-.64f*s,.38f*s,neck,.38f*s,coat);
+        float head=1+neck-.08f*a.joy;
+        actorPart(x,y,z,r,-.24f*s,head*s,-.96f*s,.48f*s,.41f*s,.62f*s,coat);
+        actorPart(x,y,z,r,-.18f*s,head*s,-1.12f*s,.36f*s,.20f*s,.23f*s,fox?EYE:camel?0x98603f:0xffb3cd);
+        for(int side=-1;side<=1;side+=2){
+            actorPart(x,y,z,r,(side*.19f-.04f)*s,(head+.20f)*s,-.98f*s,.08f*s,.09f*s,.06f*s,EYE);
+            actorPart(x,y,z,r,(side*.17f-.055f)*s,(head+.4f)*s,-.59f*s,.11f*s,.19f*s,.15f*s,fox?0xa9bfd2:coat);
+            for(int end=-1;end<=1;end+=2){
+                float foot=(end*.45f+side*end*t*.1f-.08f)*s;
+                actorPart(x,y,z,r,(side*.2f-.08f)*s,0,foot,.16f*s,.6f*s,.16f*s,coat);
+                actorPart(x,y,z,r,(side*.2f-.09f)*s,0,foot-.01f,.18f*s,.13f*s,.18f*s,0x574154);
+            }
+        }
+        if(camel)actorPart(x,y,z,r,-.23f,1.13f,-.1f,.46f,.3f,.49f,coat);
+        if(fox||camel)actorPart(x,y,z,r,-.1f*s,.77f*s,.58f*s,.2f*s,.22f*s,.65f*s,coat);
+        else{
+            for(int i=0;i<3;i++)actorPart(x,y,z,r,-.09f+.02f*i,head+.4f+i*.13f,-.85f,.18f-.04f*i,.14f,.15f,GOLD);
+            for(int i=0;i<7;i++){
+                actorPart(x,y,z,r,-.14f,head+.29f-i*.145f,-.35f,.28f,.15f,.22f,SPECTRUM[i]);
+                actorPart(x,y,z,r,-.09f+.04f*t,1.05f-i*.12f,.63f+i*.05f,.18f,.15f,.17f,SPECTRUM[i]);
+                if(a.joy>0)actorPart(x,y,z,r,(i-3)*.35f,1.7f+a.joy+(i%2)*.24f,-.3f,.09f,.09f,.09f,SPECTRUM[i]);
+            }
+        }
+    }
     void drawWeather(){
+        rainbow();
         Weather weather=world.weather;
         if(weather.cloud>0)for(int i=0;i<16;i++){
             float x=(float)Math.floorMod(i*37,80)+80*weather.drift;
@@ -450,6 +545,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                     names.add(new PlayerLabel(a.pet.name,screen[0],height-screen[1],a.pet.owner==world.pets.local?0xffffdb76:0xffffffff));
                 }
             }
+            if(a.kind>=Habitats.FISH){visitor(a,x,y,z,r);continue;}
             if(a.kind==Wildlife.DOG||a.kind==Wildlife.CAT){
                 companion(a,x,y,z,r,a.kind==Wildlife.CAT);continue;
             }

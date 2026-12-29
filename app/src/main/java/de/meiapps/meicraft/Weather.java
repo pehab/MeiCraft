@@ -3,8 +3,14 @@ package de.meiapps.meicraft;
 /** Server-adjusted clock online. No weather packets or block mutations. */
 final class Weather {
     float cloud,rain,drift,fall;
+    float dusk;
+    boolean rainbow,magic,active;
     void tick(long seed,long now){
         long phase=Math.floorMod(now+Math.floorMod(seed,480000L),480000L);
+        active=true;
+        dusk=fade(phase,65000,210000,35000);
+        rainbow=phase>=390000;
+        magic=rainbow&&Math.floorMod(Math.floorDiv(now+Math.floorMod(seed,480000L),480000L),3)==0;
         cloud=fade(phase,215000,450000,45000);
         rain=fade(phase,315000,390000,12000);
         drift=Math.floorMod(now,90000L)/90000f;

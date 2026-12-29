@@ -13,6 +13,18 @@ public final class OnlineWorld {
         this.id=id;this.invitation=invitation;
     }
     public static String randomId(){byte[] bytes=new byte[16];RANDOM.nextBytes(bytes);StringBuilder result=new StringBuilder(32);for(byte b:bytes){result.append("0123456789abcdef".charAt((b&255)>>>4));result.append("0123456789abcdef".charAt(b&15));}return result.toString();}
+    // A versioned namespace for new landscape IDs. Invitation secrets stay fully random.
+    private static final String LAND="24b10ceacafe";
+    static String landscapeId(int profile){
+        if(profile<0||profile>3)throw new IllegalArgumentException("Landschaft");
+        String id=randomId();
+        return profile==0?id:LAND+profile+id.substring(LAND.length()+1);
+    }
+    int terrain(int base){
+        if(base!=2||!id.startsWith(LAND))return base;
+        int n=id.charAt(LAND.length())-'0';
+        return n>=1&&n<=3?2+n:base;
+    }
     public String encode(){return PREFIX+id+":"+invitation;}
     public static OnlineWorld decode(String text){
         if(text==null||!text.startsWith(PREFIX)||text.length()!=PREFIX.length()+65)throw new IllegalArgumentException("Das ist keine meiCraft-Online-Einladung.");

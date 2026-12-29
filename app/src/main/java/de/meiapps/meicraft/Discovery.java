@@ -2,9 +2,9 @@ package de.meiapps.meicraft;
 
 /** Stable bit numbers for the device's notebooks. Never seed entries from inventory. */
 final class Discovery {
-    static final int ANIMALS=0,MATERIALS=5,RECIPES=28,END=36;
-    static final int[] FIRST={ANIMALS,MATERIALS,RECIPES,END};
-    static final String[] GROUP={"Tiere","Materialien","Geheimrezepte"};
+    static final int ANIMALS=0,MATERIALS=5,RECIPES=28,EXTRA=36,END=EXTRA+Habitats.NAMES.length;
+    static final int[] FIRST={ANIMALS,MATERIALS,RECIPES,EXTRA,END};
+    static final String[] GROUP={"Tiere","Materialien","Geheimrezepte","Wildtiere"};
     static final String[] ANIMAL={"Schaf","Hase","Ente","Hund","Katze"};
     static final String[] CLUES={
         "Auf der Wiese wächst ein weiches Fell.","Wer hüpft mit langen Ohren durchs Gras?",
@@ -42,15 +42,16 @@ final class Discovery {
         "Baue auf sechs Lavaquellen ein Rechteck aus zwei Spalten und drei Reihen.\n\nStein     Glas\nEisen     Eisen\nGlas       Stein\n\nNimm zwei Eisenblöcke. Die sechs Baublöcke werden zu einem Leuchtstein."
     };
     static String title(int i){
+        if(i>=EXTRA)return Habitats.NAMES[i-EXTRA];
         return i<MATERIALS?ANIMAL[i]:i<RECIPES?World.NAMES[i-MATERIALS+1]:World.NAMES[TO[i-RECIPES]];
     }
-    static String hint(int i){return i<RECIPES?CLUES[i]:RIDDLE[i-RECIPES];}
+    static String hint(int i){return i>=EXTRA?Habitats.HINTS[i-EXTRA]:i<RECIPES?CLUES[i]:RIDDLE[i-RECIPES];}
     static long bit(int i){return 1L<<i;}
     static long range(int start,int end){return bit(end)-bit(start);}
     static int count(long bits,int group){return Long.bitCount(bits&range(FIRST[group],FIRST[group+1]));}
-    static final String[] MEDALS={"Erste Spur","Tierfreund","Spürnase","Steinsammler","Tüftler","Meisterentdecker"};
+    static final String[] MEDALS={"Erste Spur","Tierfreund","Spürnase","Steinsammler","Tüftler","Meisterentdecker","Regenbogenfreund","Weltenbummler"};
     static final String[] GOALS={"Mach deine erste Entdeckung.","Finde alle fünf Tierarten.","Finde Hund und Katze.",
-        "Finde alle 23 Materialien.","Beobachte drei Geheimrezepte.","Fülle das ganze Buch."};
+        "Finde alle 23 Materialien.","Beobachte drei Geheimrezepte.","Fülle die ersten drei Kapitel.","Entdecke das Einhorn.","Finde alle Wildtiere in verschiedenen Welten."};
     static boolean won(long bits,int n){
         switch(n){
             case 0:return bits!=0;
@@ -58,7 +59,9 @@ final class Discovery {
             case 2:return (bits&24)==24;
             case 3:return count(bits,1)==23;
             case 4:return count(bits,2)>=3;
-            default:return (bits&range(0,END))==range(0,END);
+            case 5:return (bits&range(0,EXTRA))==range(0,EXTRA);
+            case 6:return (bits&bit(Habitats.entry(Habitats.UNICORN)))!=0;
+            default:return count(bits,3)==Habitats.NAMES.length;
         }
     }
     long pending;
@@ -66,7 +69,7 @@ final class Discovery {
     float elapsed;
     void look(int item,float dt){
         if(focus!=item){focus=item;elapsed=0;}
-        if(item>=0&&item<RECIPES&&(elapsed+=Math.min(.1f,dt))>=.5f)pending|=bit(item);
+        if(item>=0&&(item<RECIPES||item>=EXTRA&&item<END)&&(elapsed+=Math.min(.1f,dt))>=.5f)pending|=bit(item);
     }
     void reaction(World w,int x,int y,int z,int before,int after){
         if(before==after||before==0||after==0)return;

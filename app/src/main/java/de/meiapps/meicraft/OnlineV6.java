@@ -31,6 +31,7 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
             if(protocol==6){JSONObject frozen=f.get(path());state=frozen.getJSONObject("fields");}else if(protocol>6)throw new IOException("Bitte App aktualisieren.");
         }
         if(create||protocol<6)super.start(create,name,side);
+        else s.terrainVersion=s.invitation.terrain(s.terrainVersion);
         db=new RtdbRest(f);base="worlds/"+s.owner+"/"+s.invitation.id;
         // First-time guests must prove their invitation before reading protected storage.
         try(OnlineRealtime presence=new OnlineRealtime(s)){presence.initialize();}

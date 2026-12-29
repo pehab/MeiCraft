@@ -35,7 +35,7 @@ class OnlineV5 {
     void start(boolean create,String name,int side)throws Exception{
         if(create){
             if(side!=2&&side!=3)throw new IOException("Ungültige Weltgröße.");if(name.trim().isEmpty()||name.trim().length()>48)throw new IOException("Weltname: 1–48 Zeichen.");
-            s.terrainVersion=this instanceof OnlineV6?2:1;s.owner=f.uid;s.seed=new java.security.SecureRandom().nextInt(1000000000);s.side=side;s.name=name.trim();
+            s.terrainVersion=this instanceof OnlineV6||s.invitation.terrain(2)>2?2:1;s.owner=f.uid;s.seed=new java.security.SecureRandom().nextInt(1000000000);s.side=side;s.name=name.trim();
             JSONObject root=FirebaseRest.fields("owner",s.owner,"name",s.name,"seed",s.seed,"side",side,"protocol",5,"invite",s.invitation.invitation,"closed",false);if(s.terrainVersion==2)root.put("terrain",FirebaseRest.value(2));
             state=initial(new JSONObject().put(f.uid,FirebaseRest.value(true)),new JSONObject().put(f.uid,map(player(new Story()))),true);
             f.commit(new JSONArray().put(f.write(s.base(),root,null,new JSONObject().put("exists",false),false)).put(s.memberWrite()).put(f.write(path(),state,null,new JSONObject().put("exists",false),false)));
@@ -70,6 +70,7 @@ class OnlineV5 {
             JSONObject joined=new JSONObject().put("access",map(new JSONObject().put(f.uid,FirebaseRest.value(true)))).put("players",map(new JSONObject().put(f.uid,map(player(new Story())))));
             f.commit(new JSONArray().put(f.write(path(),joined,new String[]{"access."+OnlineSession.quoted(f.uid),"players."+OnlineSession.quoted(f.uid)},new JSONObject().put("exists",true),false)));readSync();
         }
+        s.terrainVersion=s.invitation.terrain(s.terrainVersion);
         s.regionCache=new OnlineRegionCache(new File(s.activity.getCacheDir(),"online-regions-v5-t"+s.terrainVersion),s.invitation.id,s.seed,s.side);
         if(s.closed){s.regionCache.close();return;}
         s.world=World.onlineSpace(s.seed,s.side,s.terrainVersion);World origin=OnlineTerrain.region(s.seed,0,s.side,s.terrainVersion);s.world.x=origin.x;s.world.y=origin.y;s.world.z=origin.z;s.px=origin.x;s.py=origin.y;s.pz=origin.z;

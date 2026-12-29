@@ -20,10 +20,38 @@ public final class WorldTests {
   check(w.get(20,6,20)==21&&d.take()==(Discovery.bit(25)|Discovery.bit(31)),"ember reaction and result");
   for(int i=0;i<8;i++)d.reaction(w,20,6,20,Discovery.FROM[i],Discovery.TO[i]);
   check(Discovery.count(d.take(),2)==8,"all recipes");
-  for(int i=0;i<Discovery.MEDALS.length;i++)check(!Discovery.won(0,i)&&Discovery.won(Discovery.range(0,36),i),"medal "+i);
+  for(int i=0;i<Discovery.MEDALS.length;i++)check(!Discovery.won(0,i)&&Discovery.won(Discovery.range(0,Discovery.END),i),"medal "+i);
   check(!Discovery.won(8,2)&&Discovery.won(24,2),"both rare species required");
  }
+ static void landscapes()throws Exception{
+  check(Arrays.equals(World.fresh(901,true).blocks,World.fresh(901,true,0).blocks),"mixed unchanged");
+  for(int profile=1;profile<=3;profile++){
+   OnlineWorld invite=new OnlineWorld(OnlineWorld.landscapeId(profile),OnlineWorld.randomId());
+   int terrain=OnlineWorld.decode(invite.encode()).terrain(2);
+   check(terrain==2+profile,"landscape survives invitation");
+   World local=World.fresh(901,true,profile),restored=World.decode(local.encode());
+   check(restored.terrainVersion==terrain&&Arrays.equals(local.blocks,restored.blocks),"local landscape restore");
+   check(!local.collides(local.x,local.y,local.z)&&local.y>World.SEA+2,"dry safe spawn");
+   World left=OnlineTerrain.region(901,0,3,terrain),right=OnlineTerrain.region(901,1,3,terrain);
+   World overlap=OnlineTerrain.area(901,48,0,terrain);
+   for(int x=0;x<96;x++)for(int z=0;z<96;z++)for(int y=0;y<48;y++)
+    if(overlap.get(x,y,z)!=(x<48?left:right).get((x+48)%96,y,z))throw new AssertionError("landscape seam "+profile+" "+x+" "+y+" "+z);
+   int sea=0,sand=0,snow=0;
+   for(int x=0;x<288;x++)for(int z=0;z<288;z++){
+    int h=OnlineTerrain.height(901,x,z,terrain);
+    if(h<12)sea++;
+    else if(OnlineTerrain.surface(901,x,z,h,terrain)==4)sand++;
+    else if(OnlineTerrain.surface(901,x,z,h,terrain)==12)snow++;
+    if(profile==1&&(Math.abs(x-88)<17||Math.abs(z-88)<17)&&h>9)throw new AssertionError("shipping lane");
+   }
+   if(profile==1)check(sea>57000,"ocean");
+   if(profile==2)check(sand>60000&&sea>200,"dunes and oases");
+   if(profile==3)check(snow>5000,"snow caps");
+   System.out.println("Terrain "+profile+" sea/sand/snow "+sea+"/"+sand+"/"+snow);
+  }
+ }
  public static void main(String[]args)throws Exception{
+  landscapes();
   discovery();
   World chart=World.emptyOnlineTile(3);
   Atlas.Pin flag=new Atlas.Pin(17,12,22,2,4,"Häfen ⚓");

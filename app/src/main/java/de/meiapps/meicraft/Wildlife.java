@@ -9,7 +9,7 @@ final class Wildlife {
         final int kind,x,y,z,dx,dz,length,offset;
         float px,py,pz,yaw,stride,graze,joy;
         Pets.Pet pet;
-        String name(){return kind==DOG?"Hund":kind==CAT?"Katze":kind==DUCK?"Ente":kind==HARE?"Hase":"Schaf";}
+        String name(){return kind>=Habitats.FISH?Habitats.NAMES[kind-Habitats.FISH]:kind==DOG?"Hund":kind==CAT?"Katze":kind==DUCK?"Ente":kind==HARE?"Hase":"Schaf";}
         Animal(int kind,int x,int y,int z,int dx,int dz,int length,int offset){
             this.kind=kind;this.x=x;this.y=y;this.z=z;this.dx=dx;this.dz=dz;this.length=length;this.offset=offset;
         }
@@ -26,12 +26,14 @@ final class Wildlife {
             stride=local<travel?(float)Math.sin(local*Math.PI/300):0;
             graze=local>travel&&turn==0?(float)Math.sin((local-travel)*Math.PI/1600):0;
             py=y+1+(kind==DUCK?-.12f+.035f*(float)Math.sin(phase*.004):kind==HARE?.24f*Math.abs(stride):0);
+            if(kind>=Habitats.FISH)Habitats.pose(this,now);
         }
     }
     final ArrayList<Animal> nearby=new ArrayList<>();
     int cx=-1,cz=-1,revision;
     long checked,petTime;
-    Animal friend;
+    Animal friend,bow;
+    int conditions=-1;
     Animal target(World w){
         if(w.boat.active||w.tracks.ride.active())return null;
         double cp=Math.cos(w.pitch),vx=-Math.sin(w.yaw)*cp,vy=Math.sin(w.pitch),vz=-Math.cos(w.yaw)*cp;
@@ -52,16 +54,29 @@ final class Wildlife {
     }
     String stroke(Animal a,long now){
         friend=a;petTime=now;
+        if(a.kind>=Habitats.FISH)return Habitats.GREETINGS[a.kind-Habitats.FISH];
         if(a.kind==CAT)return "Schnurr …";
         if(a.kind==DOG)return "Wuff! Der Hund wedelt mit dem Schwanz.";
         return a.kind==DUCK?"Quak! Die Ente freut sich.":a.kind==HARE?"Der Hase hüpft vor Freude!":"Mäh! Das Schaf mag dich.";
     }
     void tick(World w,long now){
         int patchX=(int)w.x/12,b=(int)w.z/12;
-        if(patchX!=cx||b!=cz||now<checked||now-checked>=2000||revision!=w.revision&&now-checked>=250){
-            cx=patchX;cz=b;revision=w.revision;checked=now;nearby.clear();
+        boolean dark=w.story&&!w.online?w.survival.night():w.weather.dusk>.6f;
+        int state=(dark?1:0)+(w.weather.rain>.7f?2:0)+(w.weather.rainbow?4:0)+(w.weather.magic?8:0);
+        if(state!=conditions||patchX!=cx||b!=cz||now<checked||now-checked>=2000||revision!=w.revision&&now-checked>=250){
+            conditions=state;cx=patchX;cz=b;revision=w.revision;checked=now;nearby.clear();
             for(int i=Math.max(0,patchX-2);i<=patchX+2&&i*12<w.width;i++)
                 for(int j=Math.max(0,b-2);j<=b+2&&j*12<w.depth;j++)find(w,i,j);
+            bow=w.weather.rainbow?Habitats.endpoint(w):null;
+            if(w.weather.magic&&bow!=null)nearby.add(bow);
+            if(w.weather.active){
+                int limit=nearby.size()+7;
+                for(int r=0;r<=2;r++)for(int i=patchX-r;i<=patchX+r;i++)for(int j=b-r;j<=b+r;j++){
+                    if(nearby.size()>=limit||Math.max(Math.abs(i-patchX),Math.abs(j-b))!=r||
+                        i<0||j<0||i*12>=w.width||j*12>=w.depth)continue;
+                    Habitats.find(w,this,i,j,dark);
+                }
+            }
         }
         nearby.removeIf(a->a.pet!=null);
         for(Pets.Pet p:w.pets.all.values()){

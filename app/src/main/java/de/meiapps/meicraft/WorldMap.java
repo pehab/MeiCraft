@@ -26,6 +26,7 @@ final class WorldMap {
         float x,z;
         int pet=-1,cell=-1;
         String player;
+        boolean rainbow;
         Atlas.Pin pin;
         Point(String name,String symbol,int color,float x,float z){
             this.name=name;this.symbol=symbol;this.color=color;this.x=x;this.z=z;
@@ -43,6 +44,11 @@ final class WorldMap {
                 Pets.Pet p=w.pets.all.get(pet);
                 if(p==null||p.owner!=w.pets.local)return false;
                 x=p.px;z=p.pz;
+            }
+            if(rainbow){
+                Wildlife.Animal bow=w.wildlife.bow;
+                if(bow==null)return false;
+                x=bow.x+.5f;z=bow.z+.5f;
             }
             if(cell>=0){
                 Atlas.Pin current=w.atlas.shared.get(cell);
@@ -82,6 +88,11 @@ final class WorldMap {
         void refresh(){
             points.clear();
             synchronized(w){
+                Wildlife.Animal bow=w.wildlife.bow;
+                if(bow!=null){
+                    Point event=new Point("Regenbogen","☀",GOLD,bow.x+.5f,bow.z+.5f);
+                    event.rainbow=true;points.add(event);
+                }
                 if(s!=null&&g.showPlayerHints)for(OnlineSession.Player player:s.players){
                     if(player.uid.equals(s.firebase.uid))continue;
                     Point p=new Point(player.name,"●",OnlineWorld.color(player.uid),0,0);
@@ -132,7 +143,7 @@ final class WorldMap {
             },"Weltkarte").start();
         }
         String label(Point p){
-            String kind=p.player!=null?"Spieler":p.pet>=0?"Haustier":p.cell>=0?"Alle":p.pin!=null?"Privat":"Ort";
+            String kind=p.rainbow?"Wetter":p.player!=null?"Spieler":p.pet>=0?"Haustier":p.cell>=0?"Alle":p.pin!=null?"Privat":"Ort";
             return p.symbol+" "+p.name+" · "+kind+" · "+p.distance(w);
         }
         void list(){

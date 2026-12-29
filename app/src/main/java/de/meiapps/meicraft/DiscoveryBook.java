@@ -29,7 +29,7 @@ final class DiscoveryBook {
     void observe(World w,float dt,int[] hit){
         Wildlife.Animal animal=w.wildlife.target(w);
         int block=hit==null?0:w.get(hit[0],hit[1],hit[2]);
-        w.discovery.look(animal!=null?animal.kind:block>0?MATERIALS+block-1:-1,dt);
+        w.discovery.look(animal!=null?Habitats.entry(animal.kind):block>0?MATERIALS+block-1:-1,dt);
         long found=w.discovery.take();
         if((found&~bits)!=0)collect(found);
     }
@@ -40,7 +40,7 @@ final class DiscoveryBook {
         bits|=fresh;
         prefs.edit().putLong("found"+slot,bits).apply();
         int i=63-Long.numberOfLeadingZeros(fresh);
-        String note=(i>=RECIPES?"Rezept gefunden · ":"Neu im Buch · ")+title(i);
+        String note=(i>=RECIPES&&i<EXTRA?"Rezept gefunden · ":"Neu im Buch · ")+title(i);
         for(int j=0;j<MEDALS.length;j++)if(won(bits,j)&&!won(before,j))note="★ "+MEDALS[j]+" · "+title(i);
         long now=System.currentTimeMillis();
         if(game.statusUntil<=now&&now-lastNotice>2500){lastNotice=now;game.message(note);}
@@ -101,25 +101,26 @@ final class DiscoveryBook {
             bar.addView(button("Zurück",INK,Color.WHITE,dialog::dismiss));
             int medals=0;
             for(int i=0;i<MEDALS.length;i++)if(won(bits,i))medals++;
-            for(int i=0;i<4;i++){
+            for(int i=0;i<5;i++){
                 final int tab=i;
-                String label=i==3?"Abzeichen  "+medals+"/"+MEDALS.length:GROUP[i]+"  "+count(bits,i)+"/"+(FIRST[i+1]-FIRST[i]);
+                String label=i==4?"Abzeichen  "+medals+"/"+MEDALS.length:GROUP[i]+"  "+count(bits,i)+"/"+(FIRST[i+1]-FIRST[i]);
                 tabs.addView(button(label,i==page?GREEN:PAPER,i==page?Color.WHITE:INK,()->{page=tab;refresh();}));
             }
             String[] tips={"Schau ein Tier aus der Nähe kurz an. Auch Haustiere zählen.",
                 "Halte das Fadenkreuz kurz auf einen Block in der Welt.",
                 "Bleib beim Experiment in der Nähe. Entdeckte Rezepte kannst du hier nachlesen.",
+                "Sammle in allen Welten mit demselben Buch. Auch Begrüßen zählt.",
                 "Deine Abzeichen gehören zu diesem Buch und zählen über alle Welten hinweg."};
             TextView tip=text(tips[page],15,GREEN);tip.setPadding(dp(6),0,dp(6),dp(10));list.addView(tip);
             int cols=a.getResources().getConfiguration().screenWidthDp>=700?2:1;
-            int first=page==3?0:FIRST[page],end=page==3?MEDALS.length:FIRST[page+1];
+            int first=page==4?0:FIRST[page],end=page==4?MEDALS.length:FIRST[page+1];
             LinearLayout row=null;
             for(int i=first;i<end;i++){
                 if((i-first)%cols==0){row=line(true);list.addView(row);}
-                boolean badge=page==3,known=badge?won(bits,i):(bits&bit(i))!=0;
+                boolean badge=page==4,known=badge?won(bits,i):(bits&bit(i))!=0;
                 String name=badge?MEDALS[i]:known?title(i):"Unbekannt";
                 String info=badge?(known?"Geschafft!  ":"")+GOALS[i]:!known?hint(i):page==2?HOW[i-RECIPES]:
-                    page==0?new String[]{"Auf Wiesen","Auf Wiesen","Am Wasser","Selten auf Wiesen","Sehr selten auf Wiesen"}[i]:"Im Buch gesammelt";
+                    page==3?hint(i):page==0?new String[]{"Auf Wiesen","Auf Wiesen","Am Wasser","Selten auf Wiesen","Sehr selten auf Wiesen"}[i]:"Im Buch gesammelt";
                 LinearLayout card=line(true);
                 card.setPadding(dp(10),dp(10),dp(12),dp(10));card.setMinimumHeight(dp(88));
                 card.setBackground(panel(known?0xffffffff:0xffe6e5d7,15));
@@ -183,6 +184,21 @@ final class DiscoveryBook {
                 rect(c,0xffdb6552,20,27,24,28);
                 p.setColor(found?0xffedb539:0xff52686a);c.drawCircle(32,27,19,p);
                 if(found){p.setColor(INK);p.setTextSize(25);p.setTextAlign(Paint.Align.CENTER);c.drawText("★",32,36,p);}
+            }else if(item>=EXTRA){
+                int kind=item-EXTRA+Habitats.FISH;
+                int coat=new int[]{0xffff9635,0xff4791d4,0xff6fae39,0xff538a53,0xffffce4d,0xff4dc8e6,0xfffcf4ff,0xffca8745,0xffffffff}[item-EXTRA];
+                if(kind==Habitats.FISH)face(c,coat,7,17,7,47,24,32);
+                if(kind==Habitats.UNICORN)face(c,0xffffbf2f,26,22,32,1,38,22);
+                if(kind==Habitats.FOX||kind==Habitats.CAMEL||kind==Habitats.UNICORN){
+                    face(c,coat,14,25,11,7,29,21);face(c,coat,50,25,53,7,35,21);
+                }
+                if(kind==Habitats.FIREFLY||kind==Habitats.BIRD)rect(c,0xff99dbce,5,21,54,15);
+                if(kind==Habitats.FROG||kind==Habitats.RAIN_FROG){
+                    rect(c,coat,16,13,12,12);rect(c,coat,36,13,12,12);
+                }
+                rect(c,coat,15,20,34,27);
+                rect(c,INK,21,26,5,6);rect(c,INK,38,26,5,6);
+                rect(c,kind==Habitats.BIRD?0xffffa534:INK,27,37,10,4);
             }else if(item<MATERIALS){
                 int coat=new int[]{0xfff8f6e8,0xffc88859,0xff439974,0xffb87540,0xff8a94a0}[item];
                 if(item==1){rect(c,coat,16,6,9,22);rect(c,coat,39,6,9,22);}

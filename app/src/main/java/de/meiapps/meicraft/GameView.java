@@ -46,7 +46,7 @@ final class GameView {
             if(helm.driving>=0||drives.editing()||mechanics.stage!=0)return false;
             Wildlife.Animal animal=w.wildlife.target(w);
             if(animal==null)return false;
-            book.collect(Discovery.bit(animal.kind));
+            book.collect(Discovery.bit(Habitats.entry(animal.kind)));
             new PetControls(this).interact(animal);return true;
         }
     }
@@ -117,7 +117,10 @@ final class GameView {
                         remote.z+remote.sector/online.side*World.D,time);
             }
         }
-        w.wildlife.tick(w,time);w.weather.tick(w.seed,time);
+        boolean beforeRainbow=w.weather.rainbow;
+        w.weather.tick(w.seed,time);w.wildlife.tick(w,time);
+        if(!beforeRainbow&&w.weather.rainbow&&w.wildlife.bow!=null)
+            message("Regenbogen! Schau auf die Weltkarte unter Ziele.");
         if(!activity.paused)book.observe(w,dt,target);
         if(online!=null&&w.online)online.position(w);
         if(w.survival.tick(w,dt)){w.boat.leave();if(w.tracks.ride.active())w.tracks.ride.stop("");resetMotion();clearInput();}
