@@ -62,6 +62,27 @@ public final class MaterialTests {
         w=World.emptyOnlineTile(0);w.set(20,5,20,2);w.set(22,5,20,8);w.set(24,5,20,22);byte[] original=w.blocks.clone();
         mesh.build(w,1,1,false);check(mesh.size==24*6,"opaque terrain excludes both glass materials");for(int n=3;n<mesh.size;n+=6)check(mesh.values[n]>=64.5f/2048&&mesh.values[n]<=95.5f/2048,"opaque dirt UVs address only the dirt tile in the expanded atlas");
         mesh.build(w,1,1,true);check(mesh.size==48*6,"transparent pass includes both glass materials exactly once");check(Arrays.equals(original,w.blocks),"rendering never changes saved block IDs");
+        w=World.emptyOnlineTile(9);
+        for(int y=4;y<=7;y++)w.set(20,y,20,10);
+        w.set(21,6,20,8);w.set(23,6,20,15);
+        original=w.blocks.clone();
+        mesh.build(w,1,1,false);
+        check(mesh.size==24*6,"only lava remains opaque in aquarium fixture");
+        mesh.build(w,1,1,true);
+        int water=0,top=0,glass=0,side=0;
+        for(int n=0;n<mesh.size;n+=24){
+            float code=mesh.values[n+5];
+            if(code>=0){glass++;continue;}
+            water++;
+            if(code==-4&&mesh.values[n+1]==8)top++;
+            if(code==-18&&mesh.values[n]==21)side++;
+            for(int j=1;j<4;j++)check(mesh.values[n+6*j+5]==code,"water depth constant across quad");
+        }
+        check(water==18&&top==1&&side==1&&glass==6,"only outer water faces; aquarium side and column depth");
+        w.machines.hidden.set(w.idx(20,6,20));mesh.build(w,1,1,true);
+        boolean shallow=false;
+        for(int n=0;n<mesh.size;n+=24)if(mesh.values[n+1]==8&&mesh.values[n+5]==-1)shallow=true;
+        check(shallow&&Arrays.equals(original,w.blocks),"hidden layer interrupts water depth without world writes");
         System.out.println("PASS: "+checks+" material, generation, secret-reaction and compatibility assertions");
     }
 }

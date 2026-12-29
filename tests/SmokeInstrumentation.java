@@ -559,6 +559,34 @@ public final class SmokeInstrumentation extends Instrumentation {
      GLES20.glUniform1f(GLES20.glGetUniformLocation(glassProgram,"uAmbient"),sample==2?.12f:1);GLES20.glUniform3f(GLES20.glGetUniformLocation(glassProgram,"uGlassEye"),sample==1?160:144,sample==1?30.3f:40,144);GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4);pixels.clear();GLES20.glReadPixels(0,0,64,64,GLES20.GL_RGBA,GLES20.GL_UNSIGNED_BYTE,pixels);for(int channel=0;channel<4;channel++)samples[sample][channel]=pixels.get((32*64+32)*4+channel)&255;
     }
     check(samples[0][3]>=84&&samples[0][3]<=90,"glass has clearly visible base opacity around 34 percent");check(samples[1][3]>samples[0][3]+25&&samples[1][3]<=140,"glass becomes more reflective and opaque at grazing angles");check(Math.abs(samples[0][0]-samples[1][0])+Math.abs(samples[0][1]-samples[1][1])+Math.abs(samples[0][2]-samples[1][2])>4,"glass reflection color changes with the viewing direction");check(samples[2][0]+samples[2][1]+samples[2][2]<samples[0][0]+samples[0][1]+samples[0][2],"night glass reflections respect available light instead of glowing");GLES20.glDisableVertexAttribArray(position);
+    GLES20.glEnableVertexAttribArray(position);
+    GLES20.glUniform1f(GLES20.glGetUniformLocation(glassProgram,"uAmbient"),1);
+    int[] waterAlpha=new int[5];
+    for(int sample=0;sample<5;sample++){
+     // Shallow, deep, grazing angle, and the two vertical aquarium axes.
+     float code=sample==1?-10:sample==3?-17:sample==4?-33:-1;
+     GLES20.glUniform1f(GLES20.glGetUniformLocation(glassProgram,"uLight"),code);
+     GLES20.glUniform3f(GLES20.glGetUniformLocation(glassProgram,"uGlassEye"),sample==2||sample==3?160:144,sample<2?40:30,sample==4?160:144);
+     GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4);pixels.clear();
+     GLES20.glReadPixels(32,32,1,1,GLES20.GL_RGBA,GLES20.GL_UNSIGNED_BYTE,pixels);
+     waterAlpha[sample]=pixels.get(3)&255;
+    }
+    check(waterAlpha[0]>35&&waterAlpha[0]<65&&waterAlpha[1]>waterAlpha[0]+70&&waterAlpha[2]>waterAlpha[1],"shallow water clear, deeper water denser, grazing surface reflective");
+    check(Math.abs(waterAlpha[3]-waterAlpha[0])<4&&Math.abs(waterAlpha[4]-waterAlpha[0])<4,"side panes transmit light on both axes");
+    // Blend a water layer and a glass pane over an orange fish and a dark background.
+    GLES20.glEnable(GLES20.GL_BLEND);GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE_MINUS_SRC_ALPHA);
+    int contrast=0;
+    for(int sample=0;sample<2;sample++){
+     GLES20.glClearColor(1-sample,.3f,0,1);GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+     for(float code:new float[]{-33,.88f}){
+      GLES20.glUniform1f(GLES20.glGetUniformLocation(glassProgram,"uLight"),code);
+      GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4);
+     }
+     pixels.clear();GLES20.glReadPixels(32,32,1,1,GLES20.GL_RGBA,GLES20.GL_UNSIGNED_BYTE,pixels);
+     contrast+=(sample==0?1:-1)*(pixels.get(0)&255);
+    }
+    check(contrast>115&&contrast<155,"fish contrast survives water and glass");
+    GLES20.glDisable(GLES20.GL_BLEND);GLES20.glDisableVertexAttribArray(position);
     check(GLES20.glGetError()==GLES20.GL_NO_ERROR,"lighting equivalence has no OpenGL errors");
    }finally{
     GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER,0);GLES20.glDeleteFramebuffers(1,framebuffer,0);GLES20.glDeleteTextures(2,textures,0);for(int program:programs)if(program!=0)GLES20.glDeleteProgram(program);

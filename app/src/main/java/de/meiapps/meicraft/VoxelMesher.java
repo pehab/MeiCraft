@@ -23,6 +23,17 @@ final class VoxelMesher {
     }
     void buildLegacyForComparison(World world,int cx,int cz){buildMode(world,cx,cz,-1);}
     void build(World world,int cx,int cz,boolean glassPass){buildMode(world,cx,cz,glassPass?1:0);}
+    // Negative light codes are reserved for transparent water. The normal axis and
+    // capped column depth fit exactly in mediump without increasing vertex size.
+    private static float waterCode(byte[] blocks,java.util.BitSet hidden,int index,int layer,int face){
+        int depth=1,step=face==2?-layer:layer;
+        for(int i=index+step;depth<12&&i>=0&&i<blocks.length&&blocks[i]==10;i+=step){
+            if(hidden!=null&&hidden.get(i))break;
+            depth++;
+        }
+        int axis=face<2?1:face<4?0:2;
+        return -(16*axis+depth);
+    }
     private void buildMode(World world,int cx,int cz,int mode){
         if(cx<0||cz<0||(cx+1)*16>world.width||(cz+1)*16>world.depth)throw new IllegalArgumentException("Invalid mesh chunk");
         size=0;visited=0;neighborChecks=0;heatLookups=0;
@@ -32,7 +43,9 @@ final class VoxelMesher {
         for(int y=0;y<World.H;y++)for(int z=z0;z<z0+16;z++){
             int index=(y*depth+z)*width+x0;
             for(int x=x0;x<x0+16;x++,index++){
-                visited++;int block=blocks[index]&255;if(block==0||hidden!=null&&hidden.get(index)||(mode==1&&!Materials.glass(block))||(mode==0&&Materials.glass(block)))continue;
+                visited++;int block=blocks[index]&255;
+                if(block==0||hidden!=null&&hidden.get(index))continue;
+                if(mode!=-1&&(mode==1)!=(block==10||Materials.glass(block)))continue;
                 int exposed=0;
                 for(int face=0;face<6;face++){
                     if(y==0&&face==3)continue;
@@ -56,6 +69,7 @@ final class VoxelMesher {
                     int tile=block>=17?Materials.tile(block):block==16?21:block==13?(heat>0?22:16):block==14?(heat>0?23:17):block==15?18:block;if(block==1)tile=face==2?1:face==3?2:13;if(block==5&&face>=2&&face<=3)tile=14;
                     float atlas=mode==-1?1024f:Materials.ATLAS_WIDTH;float u0=(tile*32+.5f)/atlas,u1=(tile*32+31.5f)/atlas;
                     float shade=Materials.luminous(block)||heat>0?1.2f:SHADE[face];
+                    if(block==10&&mode==1)shade=waterCode(blocks,hidden,index,layer,face);
                     for(int corner=0;corner<4;corner++){float[] f=F[face];float u=(corner==0||corner==1)?u0:u1;float v=(corner==0||corner==3)?31.5f/32:.5f/32;add(x+f[corner*3],y+f[corner*3+1],z+f[corner*3+2],u,v,shade);}
                 }
             }
