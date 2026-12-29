@@ -39,7 +39,7 @@ final class Wildlife {
         double cp=Math.cos(w.pitch),vx=-Math.sin(w.yaw)*cp,vy=Math.sin(w.pitch),vz=-Math.cos(w.yaw)*cp;
         Animal best=null;double score=1;
         for(Animal a:nearby){
-            float y=a.py+(a.kind==SHEEP?.5f:.35f);
+            float y=a.py+(a.kind==SHEEP?.5f:a.kind==Habitats.CHAMELEON?.28f:.35f);
             double dx=a.px-w.x,dy=y-w.y,dz=a.pz-w.z,d2=dx*dx+dy*dy+dz*dz;
             if(d2>16)continue;
             double t=dx*vx+dy*vy+dz*vz,miss=d2-t*t;
@@ -68,8 +68,9 @@ final class Wildlife {
             for(int i=Math.max(0,patchX-2);i<=patchX+2&&i*12<w.width;i++)
                 for(int j=Math.max(0,b-2);j<=b+2&&j*12<w.depth;j++)find(w,i,j);
             bow=w.weather.rainbow?Habitats.endpoint(w):null;
-            if(w.weather.magic&&bow!=null)nearby.add(bow);
+            if(w.weather.magic&&bow!=null&&!w.pets.all.containsKey(Zoo.FIRST))nearby.add(bow);
             if(w.weather.active){
+                Zoo.trees(w,this);
                 int limit=nearby.size()+7;
                 for(int r=0;r<=2;r++)for(int i=patchX-r;i<=patchX+r;i++)for(int j=b-r;j<=b+r;j++){
                     if(nearby.size()>=limit||Math.max(Math.abs(i-patchX),Math.abs(j-b))!=r||
@@ -88,10 +89,15 @@ final class Wildlife {
         }
         if(now-petTime>=2200||now<petTime)friend=null;
         for(Animal a:nearby){
-            if(a.pet==null)a.pose(now);a.joy=0;
+            if(a.pet==null){
+                if(a.kind==Habitats.CHAMELEON)Zoo.climb(w,a,now);
+                else a.pose(now);
+            }
+            a.joy=0;
             if(friend==null||friend.x!=a.x||friend.y!=a.y||friend.z!=a.z||friend.kind!=a.kind)continue;
             float t=(now-petTime)/2200f;
             a.joy=(float)Math.sin(t*Math.PI);
+            if(a.kind==Habitats.CHAMELEON||a.kind==Habitats.FISH)continue;
             float facing=(float)Math.atan2(a.px-w.x,a.pz-w.z);
             a.yaw+=(float)Math.IEEEremainder(facing-a.yaw,Math.PI*2)*Math.min(1,a.joy*3);
             float bounce=Math.abs((float)Math.sin(t*Math.PI*5))*a.joy;

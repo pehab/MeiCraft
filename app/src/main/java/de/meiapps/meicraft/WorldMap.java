@@ -99,7 +99,7 @@ final class WorldMap {
                     p.player=player.uid;if(p.locate(w,s))points.add(p);
                 }
                 for(Pets.Pet pet:w.pets.all.values())if(pet.owner==w.pets.local){
-                    Point p=new Point(pet.name,"♥",0xffffa7cd,pet.px,pet.pz);
+                    Point p=new Point(pet.name,pet.mode==Pets.ZOO?"◆":"♥",0xffffa7cd,pet.px,pet.pz);
                     p.pet=pet.id;points.add(p);
                 }
                 w.atlas.shared.forEach((cell,p)->add(p,cell));
@@ -143,7 +143,7 @@ final class WorldMap {
             },"Weltkarte").start();
         }
         String label(Point p){
-            String kind=p.rainbow?"Wetter":p.player!=null?"Spieler":p.pet>=0?"Haustier":p.cell>=0?"Alle":p.pin!=null?"Privat":"Ort";
+            String kind=p.rainbow?"Wetter":p.player!=null?"Spieler":p.pet>=0?(p.symbol.equals("◆")?"Zoo":"Haustier"):p.cell>=0?"Alle":p.pin!=null?"Privat":"Ort";
             return p.symbol+" "+p.name+" · "+kind+" · "+p.distance(w);
         }
         void list(){

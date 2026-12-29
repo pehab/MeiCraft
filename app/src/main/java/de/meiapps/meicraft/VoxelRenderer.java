@@ -435,6 +435,22 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
     void visitor(Wildlife.Animal a,float x,float y,float z,float r){
         int kind=a.kind;
         float t=a.stride;
+        if(kind==Habitats.CHAMELEON){
+            int coat=a.joy>0?0xffae38:a.graze>.3f?0x43cba8:a.graze<-.3f?0xa9d83c:0x50af49;
+            actorPart(x,y,z,r,-.12f,.22f,-.11f,.24f,.37f,.21f,coat);
+            actorPart(x,y,z,r,-.158f,.54f,-.11f,.316f,.20f,.24f,coat);
+            actorPart(x,y,z,r,-.09f,.39f,.09f,.18f,.06f,.025f,0xf6d84a);
+            for(int side=-1;side<=1;side+=2){
+                actorPart(x,y,z,r,side*.13f-.06f,.62f,.04f,.12f,.12f,.12f,GOLD);
+                actorPart(x,y,z,r,side*.13f-.025f,.65f,.16f,.05f,.06f,.02f,EYE);
+                for(int end=-1;end<=1;end+=2)
+                    actorPart(x,y,z,r,side*.16f-.06f,.37f+end*(.113f+side*a.stride*.045f),-.16f,.12f,.067f,.18f,coat);
+            }
+            actorPart(x,y,z,r,-.03f,.05f,0,.06f,.21f,.065f,coat);
+            actorPart(x,y,z,r,-.03f,.035f,.04f,.06f,.06f,.15f,coat);
+            actorPart(x,y,z,r,-.03f,.06f,.16f,.06f,.09f+.04f*a.joy,.055f,coat);
+            return;
+        }
         if(kind==Habitats.FIREFLY){
             float s=.055f+.025f*t+.03f*a.joy;
             actorPart(x,y,z,r,-s,0,-s,2*s,2*s,2*s,0xf6ff67);
@@ -549,8 +565,10 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                 actorPart(x,base,z,world.yaw,-s*.42f,-s*.68f,-s*.4f,.84f*s,s,s,7);
             }
             if(a.pet!=null){
-                actorPart(x,y,z,r,-.34f*scale,.44f*scale,-.49f*scale,.68f*scale,.14f*scale,.14f*scale,7);
-                actorPart(x,y,z,r,-.065f*scale,.32f*scale,-.54f*scale,.13f*scale,.14f*scale,.07f*scale,11);
+                if(a.pet.mode!=Pets.ZOO){
+                    actorPart(x,y,z,r,-.34f*scale,.44f*scale,-.49f*scale,.68f*scale,.14f*scale,.14f*scale,7);
+                    actorPart(x,y,z,r,-.065f*scale,.32f*scale,-.54f*scale,.13f*scale,.14f*scale,.07f*scale,11);
+                }
                 float[] screen=playerScreen;
                 if(view.showPlayerHints&&Math.abs(x-world.x)<13&&Math.abs(z-world.z)<13&&
                     GLU.gluProject(x,y+1.4f*scale,z,look,0,projection,0,viewport,0,screen,0)==1&&screen[2]>0&&screen[2]<1&&

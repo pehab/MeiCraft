@@ -2,19 +2,21 @@ package de.meiapps.meicraft;
 
 /** Small, deterministic encounters. Only inspect the nearby columns on habitat refresh. */
 final class Habitats {
-    static final int FISH=5,BIRD=6,FROG=7,TURTLE=8,FIREFLY=9,RAIN_FROG=10,UNICORN=11,CAMEL=12,FOX=13;
-    static final String[] NAMES={"Fisch","Vogel","Frosch","Schildkröte","Glühwürmchen","Regenfrosch","Einhorn","Kamel","Schneefuchs"};
+    static final int FISH=5,BIRD=6,FROG=7,TURTLE=8,FIREFLY=9,RAIN_FROG=10,UNICORN=11,CAMEL=12,FOX=13,CHAMELEON=14;
+    static final String[] NAMES={"Fisch","Vogel","Frosch","Schildkröte","Glühwürmchen","Regenfrosch","Einhorn","Kamel","Schneefuchs","Chamäleon"};
     static final String[] HINTS={
         "Schau unter die Wasseroberfläche.","Schau über Bäume und hohe Gipfel.",
         "Suche einen feuchten Platz am Ufer.","Suche auf dem Sand am Wasser.",
         "Nachts funkelt es über den Wiesen.","Bei kräftigem Regen glänzt ein blauer Frosch am Ufer.",
         "Manchmal wartet am Fuß des Regenbogens ein besonderer Gast. Schau unter Ziele nach.",
-        "Nur in der Wüstenwelt auf trockenen Dünen.","Suche auf dem Schnee hoher Gipfel."};
+        "Nur in der Wüstenwelt auf trockenen Dünen.","Suche auf dem Schnee hoher Gipfel.",
+        "Schau an den Baumstämmen in den Oasen der Wüstenwelt nach."};
     static final String[] GREETINGS={
         "Blubb! Der Fisch schlägt mit der Flosse.","Der Vogel flattert auf.","Quak! Ein kleiner Sprung.",
         "Die Schildkröte nickt dir zu.","Ein kleiner Lichtgruß!","Der Regenfrosch tanzt im Regen.",
         "Das Einhorn schenkt dir einen Sternenglanz!",
-        "Das Kamel begrüßt dich mit einem Brummen.","Der Schneefuchs wedelt mit seiner weißen Rute."};
+        "Das Kamel begrüßt dich mit einem Brummen.","Der Schneefuchs wedelt mit seiner weißen Rute.",
+        "Das Chamäleon rollt seinen Schwanz ein und wechselt die Farbe!"};
     static int entry(int kind){return kind<FISH?kind:Discovery.EXTRA+kind-FISH;}
     static boolean wet(World w,int x,int y,int z){
         for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){
@@ -78,7 +80,7 @@ final class Habitats {
             case BIRD:a.py+=1.25f+.2f*(float)Math.sin(phase);break;
             case FIREFLY:a.py+=.78f+.36f*(float)Math.sin(phase);a.pz+=.28f*a.stride;break;
             case FROG:case RAIN_FROG:a.py+=.37f*Math.max(0,a.stride);break;
-            case UNICORN:a.yaw=.6f*(float)Math.sin(phase*.25);break;
+            case UNICORN:if(a.pet==null)a.yaw=.6f*(float)Math.sin(phase*.25);break;
             default:break;
         }
     }

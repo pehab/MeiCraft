@@ -88,7 +88,50 @@ public final class WildlifeTests {
         long bits=d.take();
         if(!Discovery.won(bits,6)||Discovery.count(bits,2)!=0||Discovery.count(bits,3)!=1)throw new AssertionError("wild discovery");
     }
+    static void zoo()throws Exception{
+        long book=Discovery.range(0,Discovery.END);
+        World w=World.emptyOnlineTile(777);w.online=w.story=false;
+        for(int x=10;x<80;x++)for(int z=40;z<=44;z++)w.set(x,14,z,1);
+        for(int x=29;x<=31;x++)w.set(x,14,42,10);
+        for(int y=15;y<=18;y++)w.set(66,y,42,5);
+        for(int x=65;x<=67;x++)for(int z=41;z<=43;z++)if(x!=66||z!=42)w.set(x,19,z,8);
+        try{Zoo.place(w,0,Habitats.FISH,new int[]{30,14,42},null);throw new AssertionError("locked animal");}
+        catch(IllegalArgumentException expected){}
+        try{Zoo.place(w,book,Habitats.FISH,new int[]{32,14,42},null);throw new AssertionError("dry fish");}
+        catch(IllegalArgumentException expected){}
+        for(int kind=0;kind<=Habitats.CHAMELEON;kind++){
+            int x=10+kind*4;
+            Pets.Pet p=Zoo.place(w,book,kind,new int[]{x,kind==Habitats.CHAMELEON?16:14,42},null);
+            w.pets.install(w,p);
+            if(!Zoo.known(book,kind)||!Zoo.validId(p.id,kind))throw new AssertionError("all zoo species");
+        }
+        try{Zoo.place(w,book,Habitats.UNICORN,new int[]{15,14,42},null);throw new AssertionError("duplicate unicorn");}
+        catch(IllegalArgumentException expected){}
+        w=World.decode(w.encode());
+        if(w.pets.all.size()!=15)throw new AssertionError("zoo after restart");
+        w.weather.tick(0,400000);w.wildlife.tick(w,400000);
+        if(w.wildlife.nearby.stream().anyMatch(a->a.pet==null&&a.kind==Habitats.UNICORN))
+            throw new AssertionError("wild duplicate at rainbow");
+        for(Pets.Pet p:w.pets.all.values()){
+            float bottom=100,top=-1;
+            for(int t=0;t<15000;t+=100){
+                p.pose(w,t);
+                if(p.kind==Habitats.FISH&&(p.model.py>=15||w.get((int)p.px,14,(int)p.pz)!=10))
+                    throw new AssertionError("fish left water");
+                bottom=Math.min(p.py,bottom);top=Math.max(p.py,top);
+            }
+            if(p.kind==Habitats.CHAMELEON&&(bottom<15||top>=19||top-bottom<3))throw new AssertionError("climbing "+bottom+" "+top+" "+p.y);
+        }
+        World desert=World.fresh(1,false,2);desert.x=24;desert.z=31;
+        Zoo.trees(desert,desert.wildlife);
+        if(desert.wildlife.nearby.isEmpty())throw new AssertionError("oasis has no climber");
+        for(Wildlife.Animal a:desert.wildlife.nearby)if(desert.get(a.x,a.y,a.z)!=5||OnlineTerrain.oasis(desert.seed,a.x,a.z)>15)
+            throw new AssertionError("oasis habitat");
+        desert.terrainVersion=2;desert.wildlife.nearby.clear();Zoo.trees(desert,desert.wildlife);
+        if(!desert.wildlife.nearby.isEmpty())throw new AssertionError("outside desert");
+    }
     public static void main(String[] args)throws Exception{
+        zoo();
         pets();
         encounters();
         World w=World.emptyOnlineTile(777);

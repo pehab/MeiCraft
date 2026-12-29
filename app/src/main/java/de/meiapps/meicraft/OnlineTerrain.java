@@ -63,7 +63,7 @@ public final class OnlineTerrain {
         double t=smooth(7,16,start);
         return (int)Math.round(Math.min(41,17+(h-17)*t));
     }
-    private static double oasis(long seed,int x,int z){
+    static double oasis(long seed,int x,int z){
         int i=Math.floorDiv(x,64),j=Math.floorDiv(z,64);
         double ox=19+23*unit(hash(seed,i,1,j,67)),oz=19+23*unit(hash(seed,i,2,j,68));
         if(i==0&&j==0){ox=24;oz=31;}

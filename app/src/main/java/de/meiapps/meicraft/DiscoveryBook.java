@@ -109,7 +109,7 @@ final class DiscoveryBook {
             String[] tips={"Schau ein Tier aus der Nähe kurz an. Auch Haustiere zählen.",
                 "Halte das Fadenkreuz kurz auf einen Block in der Welt.",
                 "Bleib beim Experiment in der Nähe. Entdeckte Rezepte kannst du hier nachlesen.",
-                "Sammle in allen Welten mit demselben Buch. Auch Begrüßen zählt.",
+                "Sammle in allen Welten mit demselben Buch. Entdeckte Arten findest du in „Mein Zoo“.",
                 "Deine Abzeichen gehören zu diesem Buch und zählen über alle Welten hinweg."};
             TextView tip=text(tips[page],15,GREEN);tip.setPadding(dp(6),0,dp(6),dp(10));list.addView(tip);
             int cols=a.getResources().getConfiguration().screenWidthDp>=700?2:1;
@@ -186,14 +186,14 @@ final class DiscoveryBook {
                 if(found){p.setColor(INK);p.setTextSize(25);p.setTextAlign(Paint.Align.CENTER);c.drawText("★",32,36,p);}
             }else if(item>=EXTRA){
                 int kind=item-EXTRA+Habitats.FISH;
-                int coat=new int[]{0xffff9635,0xff4791d4,0xff6fae39,0xff538a53,0xffffce4d,0xff4dc8e6,0xfffcf4ff,0xffca8745,0xffffffff}[item-EXTRA];
+                int coat=new int[]{0xffff9635,0xff4791d4,0xff6fae39,0xff538a53,0xffffce4d,0xff4dc8e6,0xfffcf4ff,0xffca8745,0xffffffff,0xff78c838}[item-EXTRA];
                 if(kind==Habitats.FISH)face(c,coat,7,17,7,47,24,32);
                 if(kind==Habitats.UNICORN)face(c,0xffffbf2f,26,22,32,1,38,22);
                 if(kind==Habitats.FOX||kind==Habitats.CAMEL||kind==Habitats.UNICORN){
                     face(c,coat,14,25,11,7,29,21);face(c,coat,50,25,53,7,35,21);
                 }
                 if(kind==Habitats.FIREFLY||kind==Habitats.BIRD)rect(c,0xff99dbce,5,21,54,15);
-                if(kind==Habitats.FROG||kind==Habitats.RAIN_FROG){
+                if(kind==Habitats.FROG||kind==Habitats.RAIN_FROG||kind==Habitats.CHAMELEON){
                     rect(c,coat,16,13,12,12);rect(c,coat,36,13,12,12);
                 }
                 rect(c,coat,15,20,34,27);

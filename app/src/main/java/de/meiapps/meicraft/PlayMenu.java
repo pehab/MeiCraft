@@ -56,6 +56,7 @@ final class PlayMenu {
         p.row("Weiterbauen","Zurück in die Welt",null,0xffffdb76);
         p.row("Weltkarte","Orte markieren und Ziele finden",g.map::open);
         p.row("Entdeckerbuch",g.book.summary(),g.book::open);
+        p.row("Mein Zoo","Gesammelte Tiere ins Gehege setzen",()->new PetControls(g).zoo());
         p.row("Meine Haustiere","Rufen, warten lassen oder umbenennen",()->new PetControls(g).list());
         p.row("Bauwerkzeuge","Schalter, Aufzüge, Bahnen, Schiffe und Farben",this::tools);
         p.row("Baumaterial wählen","Blöcke und Vorräte",a::palette);
@@ -106,7 +107,7 @@ final class PlayMenu {
     void help(){
         a.paused=true;
         new AlertDialog.Builder(a).setTitle("So geht’s").setMessage(
-            "Links läufst du, rechts wischst du zum Umsehen. Schau Tiere und Blöcke kurz an, um dein Entdeckerbuch zu füllen. Schau ein Tier an und tippe auf »Tier«. Dort kannst du streicheln oder ein Leckerli zum Zähmen geben."+
+            "Links läufst du, rechts wischst du zum Umsehen. Schau Tiere und Blöcke kurz an, um dein Entdeckerbuch zu füllen. Schau ein Tier an und tippe auf »Tier«. Entdeckte Arten stehen in „Mein Zoo“ bereit. Schau auf den Boden im Gehege und wähle dort „Tier einsetzen“."+
             "\n\nAn einer Station erscheint »Einsteigen«. Am Steuerblock kannst du das Schiff steuern. Im Aufzug bringen dich die Pfeile nach oben und unten."+
             "\n\nMit + baust du, mit − baust du ab. Unter »Bauen« richtest du Schalter und Fahrzeuge ein. Zum Erkunden ohne Abbauen wähle den Spielmodus »Umschauen«.")
             .setPositiveButton("Los geht’s",null).setOnDismissListener(d->a.resumePlay()).show();
