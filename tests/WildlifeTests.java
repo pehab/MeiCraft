@@ -5,11 +5,16 @@ public final class WildlifeTests {
         int[] counts=new int[5];
         for(int seed=1;seed<=100;seed++)for(int x=0;x<10;x++)for(int z=0;z<10;z++){
             int kind=Wildlife.species(seed,x,z,false);
+            int chance=Math.floorMod(Materials.hash(seed,x,73,z),100);
+            int roll=Math.floorMod(Materials.hash(seed,x,97,z),100);
+            int previous=chance>=60?-1:roll<45?Wildlife.SHEEP:roll<85?Wildlife.HARE:roll<95?Wildlife.DOG:Wildlife.CAT;
+            if(kind!=previous&&(kind!=-1||previous!=Wildlife.HARE&&previous!=Wildlife.DOG))
+                throw new AssertionError("unrelated habitat changed");
             if(kind>=0)counts[kind]++;
             if(Wildlife.species(seed,x,z,true)==Wildlife.DUCK)counts[Wildlife.DUCK]++;
         }
         int land=counts[0]+counts[1]+counts[3]+counts[4];
-        if(land<5700||land>6300||counts[2]<7700||counts[2]>8300||counts[3]<480||counts[3]>720||
+        if(land<4950||land>5550||counts[1]<1650||counts[1]>1950||counts[2]<7700||counts[2]>8300||counts[3]<360||counts[3]>540||
             counts[4]<200||counts[4]>400)throw new AssertionError("habitat weights");
         System.out.println("Habitat sample "+java.util.Arrays.toString(counts));
         World w=World.emptyOnlineTile(777);w.story=w.online=false;
