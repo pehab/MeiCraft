@@ -115,11 +115,11 @@ final class WorldMap {
             bar.setPadding(dp(4),dp(4),dp(4),dp(4));nav.addView(bar);root.addView(nav);
             button(bar,"Zurück",dialog::dismiss);
             button(bar,"Ziele",this::list);
+            if(goal!=null)button(bar,"Ziel aus",()->{goal=null;dialog.dismiss();});
             button(bar,"Ich",()->chart.focus(w.x,w.z));
             button(bar,"＋",()->chart.zoom(1.7f));
             button(bar,"−",()->chart.zoom(1/1.7f));
             button(bar,"Hier markieren",()->edit(null,(int)w.x,(int)w.z));
-            if(goal!=null)button(bar,"Ziel aus",()->{goal=null;dialog.dismiss();});
             root.addView(chart,new LinearLayout.LayoutParams(-1,0,1));
             TextView hint=ui.text("↑ Norden   ·   Tippe auf einen Ort"+(s!=null&&s.readyRegions.size()<s.side*s.side?"   ·   Dunkler = Grundlandschaft":""),13,PAPER);
             hint.setGravity(Gravity.CENTER);hint.setPadding(0,dp(4),0,dp(4));root.addView(hint);
@@ -175,7 +175,7 @@ final class WorldMap {
                     line.addView(item,new LinearLayout.LayoutParams(0,-2,1));
                 }
             }
-            CheckBox shared=new CheckBox(a);shared.setText("Für alle in dieser Welt");
+            CheckBox shared=new CheckBox(a);shared.setText(R.string.map_share);
             shared.setChecked(pin!=null&&pin.owner!=0);shared.setEnabled(pin==null);
             if(s!=null&&s.modern instanceof OnlineV6)box.addView(shared);
             ScrollView scroll=new ScrollView(a);scroll.addView(box);
@@ -197,7 +197,8 @@ final class WorldMap {
                 if(s==null||s.world!=w||!s.healthy||s.streaming||!(s.modern instanceof OnlineV6)){
                     a.toast("Bitte warten, bis die Welt verbunden ist");return false;
                 }
-                ((OnlineV6)s.modern).pin(old==null?-1:old.cell,old==null?null:old.pin,next);
+                try{((OnlineV6)s.modern).pin(old==null?-1:old.cell,old==null?null:old.pin,next);}
+                catch(IllegalArgumentException busy){a.toast(busy.getMessage());return false;}
                 dialog.dismiss();
             }else{
                 if(old!=null)personal.remove(old.pin.encode());
