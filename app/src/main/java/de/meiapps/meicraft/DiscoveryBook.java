@@ -30,7 +30,8 @@ final class DiscoveryBook {
         Wildlife.Animal animal=w.wildlife.target(w);
         int block=hit==null?0:w.get(hit[0],hit[1],hit[2]);
         Garden.Plot plant=block==0||w.garden.plots.isEmpty()?null:w.garden.plots.get(w.idx(hit[0],hit[1],hit[2]));
-        w.discovery.look(animal!=null?Habitats.entry(animal.kind):plant!=null&&plant.valid(w)?GARDEN+plant.kind:block>0?MATERIALS+block-1:-1,dt);
+        int item=block==0||w.home.all.isEmpty()?-1:furnishing(w.home.all.get(w.idx(hit[0],hit[1],hit[2])));
+        w.discovery.look(animal!=null?Habitats.entry(animal.kind):item>=0?item:plant!=null&&plant.valid(w)?GARDEN+plant.kind:block>0?MATERIALS+block-1:-1,dt);
         long found=w.discovery.take();
         if((found&~bits)!=0)collect(found);
     }
@@ -103,9 +104,9 @@ final class DiscoveryBook {
             bar.addView(button("Zurück",INK,Color.WHITE,dialog::dismiss));
             int medals=0;
             for(int i=0;i<MEDALS.length;i++)if(won(bits,i))medals++;
-            for(int i=0;i<6;i++){
+            for(int i=0;i<7;i++){
                 final int tab=i;
-                String label=i==5?"Abzeichen  "+medals+"/"+MEDALS.length:GROUP[i]+"  "+count(bits,i)+"/"+(FIRST[i+1]-FIRST[i]);
+                String label=i==6?"Abzeichen  "+medals+"/"+MEDALS.length:GROUP[i]+"  "+count(bits,i)+"/"+(FIRST[i+1]-FIRST[i]);
                 tabs.addView(button(label,i==page?GREEN:PAPER,i==page?Color.WHITE:INK,()->{page=tab;refresh();}));
             }
             String[] tips={"Schau ein Tier aus der Nähe kurz an. Auch Haustiere zählen.",
@@ -113,21 +114,26 @@ final class DiscoveryBook {
                 "Bleib beim Experiment in der Nähe. Entdeckte Rezepte kannst du hier nachlesen.",
                 "Sammle in allen Welten mit demselben Buch. Entdeckte Arten findest du in „Mein Zoo“.",
                 "Schau auf den Boden einer Pflanze oder auf ein veredeltes Holz.",
+                "Entdecke Möbel, indem du auf ihren Boden schaust.",
                 "Deine Abzeichen gehören zu diesem Buch und zählen über alle Welten hinweg."};
             TextView tip=text(tips[page],15,GREEN);tip.setPadding(dp(6),0,dp(6),dp(10));list.addView(tip);
             int cols=a.getResources().getConfiguration().screenWidthDp>=700?2:1;
-            int first=page==5?0:FIRST[page],end=page==5?MEDALS.length:FIRST[page+1];
+            int first=page==6?0:FIRST[page],end=page==6?MEDALS.length:FIRST[page+1];
             LinearLayout row=null;
             for(int i=first;i<end;i++){
                 if((i-first)%cols==0){row=line(true);list.addView(row);}
-                boolean badge=page==5,known=badge?won(bits,i):(bits&bit(i))!=0;
+                boolean badge=page==6,known=badge?won(bits,i):(bits&bit(i))!=0;
                 String name=badge?MEDALS[i]:known?title(i):"Unbekannt";
                 String info=badge?(known?"Geschafft!  ":"")+GOALS[i]:!known?hint(i):page==2?HOW[i-RECIPES]:
-                    (page==3||page==4)?hint(i):page==0?new String[]{"Auf Wiesen","Auf Wiesen","Am Wasser","Selten auf Wiesen","Sehr selten auf Wiesen"}[i]:"Im Buch gesammelt";
+                    (page==3||page==4||page==5)?hint(i):page==0?new String[]{"Auf Wiesen","Auf Wiesen","Am Wasser","Selten auf Wiesen","Sehr selten auf Wiesen"}[i]:"Im Buch gesammelt";
                 LinearLayout card=line(true);
                 card.setPadding(dp(10),dp(10),dp(12),dp(10));card.setMinimumHeight(dp(88));
                 card.setBackground(panel(known?0xffffffff:0xffe6e5d7,15));
-                if(page==4&&known){
+                if(page==5&&known){
+                    ImageView furniture=new ImageView(a);
+                    furniture.setImageDrawable(a.kids.art.icon("room"+ROOM[i-HOME],54));
+                    card.addView(furniture,dp(58),dp(58));
+                }else if(page==4&&known){
                     ImageView plant=new ImageView(a);
                     plant.setImageDrawable(a.kids.art.icon("garden"+(i-GARDEN),54));
                     card.addView(plant,dp(58),dp(58));
@@ -197,6 +203,8 @@ final class DiscoveryBook {
                 rect(c,0xffdb6552,20,27,24,28);
                 p.setColor(found?0xffedb539:0xff52686a);c.drawCircle(32,27,19,p);
                 if(found){p.setColor(INK);p.setTextSize(25);p.setTextAlign(Paint.Align.CENTER);c.drawText("★",32,36,p);}
+            }else if(item>=HOME){
+                rect(c,GREEN,12,28,40,9);rect(c,GREEN,15,37,5,14);rect(c,GREEN,44,37,5,14);
             }else if(item>=GARDEN){
                 rect(c,GREEN,29,20,6,36);rect(c,GREEN,15,28,15,9);rect(c,GREEN,33,23,16,10);
             }else if(item>=EXTRA){

@@ -165,6 +165,8 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
         String key=x+"_"+y+"_"+z;if(tag.isEmpty())r.tags.remove(key);else r.tags.put(key,tag);
         World world=s.world;if(world==null)return;int gx=r.id%s.side*World.W+x,gz=r.id/s.side*World.D+z;
         synchronized(world){
+            world.home.metadata(world,gx,y,gz,type,tag);
+            if(tag.startsWith(Furniture.PREFIX))tag="";
             world.garden.metadata(world,gx,y,gz,type,tag);
             if(tag.startsWith(Garden.PREFIX))tag="";
             world.atlas.metadata(world,gx,y,gz,tag);
@@ -325,6 +327,26 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
             if(error==null&&s.activity.game.world==s.world)s.activity.game.message(next==null?"Markierung entfernt":next.name+" · Für alle markiert");
         });
     }
+    void furnish(Furniture.Item old,Furniture.Item proposed,int block,int amount,String result){
+        mechanisms.submit(()->{
+            Furniture.Item p=old==null?proposed:old;
+            int id=OnlineWorld.sectorAt(p.x,p.z,s.side),x=p.x%World.W,z=p.z%World.D;
+            OnlineSession.Region r=s.regions.get(id);
+            if(r==null||!r.generated)throw new IllegalArgumentException("Einrichtung lädt noch");
+            String key=x+"_"+p.y+"_"+z;
+            String before=r.tags.getOrDefault(key,"");
+            Story candidate=OnlineInventory.copy(s.inventory);
+            Furniture.Item next=amount==0?proposed:old.transfer(candidate,block,amount);
+            synchronized(s.world){
+                s.world.home.validate(s.world,old,next);
+                if(old==null?!before.isEmpty()&&!before.equals("user"):!before.equals(old.encode()))
+                    throw new IllegalArgumentException("Dieser Platz wurde inzwischen verändert.");
+            }
+            OnlineChange c=new OnlineChange(sequence+1,id,x,p.y,z,p.base,false,OnlineWorld.randomId(),
+                OnlineChange.nonce(r.versions.getOrDefault(key,"")),f.uid,next==null?"user":next.encode());
+            commit(candidate,c,"Einrichtung");mechanisms.refresh();
+        },error->{if(error==null)s.activity.game.message(result);});
+    }
     void garden(Garden.Plot old,Garden.Plot next,String result){
         mechanisms.submit(()->{
             Garden.Plot p=old==null?next:old;
@@ -419,9 +441,10 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
     @Override void edit(int x,int y,int z,int type){
         if(!activated){super.edit(x,y,z,type);return;}World target=s.world;
         if(target!=null&&target.atlas.reserved(x,y,z)){s.activity.game.message("Dieser Stein trägt eine Kartenmarkierung");return;}
+        if(target!=null&&target.home.reserved(target,x,y,z)){s.activity.game.message("Zuerst die Einrichtung entfernen");return;}
         if(target!=null&&target.pets.reserved(x,y,z)){s.activity.game.message("Dieser Stein gehört zu einem Haustier");return;}
         if(target==null||!target.contains(x,y,z)||y==0||type<0||type>=World.NAMES.length||!s.beginAction())return;int r=OnlineWorld.sectorAt(x,z,s.side),lx=x-r%s.side*World.W,lz=z-r/s.side*World.D,expected=target.get(x,y,z);long started=s.actionStarted;
-        s.worker.execute(()->{try{OnlineSession.Region data=s.regions.get(r);if(data==null||!data.generated)return;String key=lx+"_"+y+"_"+lz;if(data.types.containsKey(key)&&data.types.get(key)!=expected||type!=0&&expected!=0){s.activity.game.message("Der Block wurde inzwischen geändert. Bitte erneut versuchen.");return;}
+        s.worker.execute(()->{try{OnlineSession.Region data=s.regions.get(r);if(data==null||!data.generated)return;String key=lx+"_"+y+"_"+lz;if(data.tags.getOrDefault(key,"").startsWith(Furniture.PREFIX)||data.types.containsKey(key)&&data.types.get(key)!=expected||type!=0&&expected!=0){s.activity.game.message("Der Block wurde inzwischen geändert. Bitte erneut versuchen.");return;}
             Story next=OnlineInventory.copy(s.inventory);String problem=type==0?OnlineInventory.harvest(next,expected):OnlineInventory.place(next,type);if(!problem.isEmpty()){s.activity.game.message(problem);return;}
             boolean water=type==0&&expected==10&&(data.renewable.getOrDefault(key,false)||!data.versions.containsKey(key));OnlineChange c=new OnlineChange(sequence+1,r,lx,y,lz,water?10:type,water,OnlineWorld.randomId(),OnlineChange.nonce(data.versions.getOrDefault(key,"")),f.uid,designation(type,x,y,z));
             commit(next,c);if(expected==5&&type==0&&nature!=null)nature.changed(r);data.versions.put(key,c.token);data.types.put(key,c.type);data.renewable.put(key,water);data.own.add(c);data.ownChanges++;metadata(data,lx,y,lz,c.type,c.nature);sequence++;revision++;s.inventory=next;s.inventoryVersion=Long.toString(revision);s.apply(target,r,lx,y,lz,c.type,false);s.applyInventory(next,started);

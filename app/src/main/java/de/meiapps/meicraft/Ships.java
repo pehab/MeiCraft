@@ -88,7 +88,7 @@ final class Ships {
     static boolean large(String s){return s.startsWith("mech_D")&&s.length()>6&&"ABCDEFGHIJKLMNOP".indexOf(s.charAt(6))>=0;}
     static boolean tag(String s){return large(s)||s.startsWith("mech_C")&&s.length()>6&&"ghijklmnopqrstuvwxyz0123456789-_".indexOf(s.charAt(6))>=0;}
     static Hull scan(World w,int a,int b,int c){
-        require(w.solid(a,b,c),"Einen festen Steuerblock anvisieren");
+        require(w.solid(a,b,c)&&!w.home.all.containsKey(w.idx(a,b,c)),"Einen freien festen Steuerblock anvisieren");
         Hull h=new Hull(key(a,b,c));
         ArrayDeque<Integer> q=new ArrayDeque<>();q.add(h.helm);h.parts.add(h.helm);
         boolean afloat=false;
