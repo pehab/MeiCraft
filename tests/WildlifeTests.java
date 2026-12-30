@@ -153,7 +153,7 @@ public final class WildlifeTests {
         WorldArt.Mark art=new WorldArt.Mark(45,14,32,9,0,1,1,"Bild",2).frame(true);
         w.art.put(w,art);
         w=World.decode(w.encode());
-        if(!w.art.marks.get(w.idx(45,14,32)).framed||!w.home.all.get(door).on||w.home.all.size()!=12)throw new AssertionError("rooms after restart");
+        if(!w.art.marks.get(w.idx(45,14,32)).framed||!w.home.all.get(door).on||w.home.all.size()!=Furniture.NAMES.length)throw new AssertionError("rooms after restart");
         if(w.progress.inventory[5]!=1||w.home.all.get(chest).transfer(w.progress,5,-10).total()!=0||w.progress.inventory[5]!=11)
             throw new AssertionError("chest stock conservation");
         if(Discovery.END>63||Discovery.furnishing(full)!=Discovery.END-1)throw new AssertionError("home catalog");

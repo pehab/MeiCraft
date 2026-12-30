@@ -23,6 +23,49 @@ public final class WorldTests {
   for(int i=0;i<Discovery.MEDALS.length;i++)check(!Discovery.won(0,i)&&Discovery.won(Discovery.range(0,Discovery.END),i),"medal "+i);
   check(!Discovery.won(8,2)&&Discovery.won(24,2),"both rare species required");
  }
+ static void adventures()throws Exception{
+  check(World.decode(World.fresh(901,true).encode()).adventure==null,"preserve old worlds");
+  for(int p=0;p<4;p++){
+   long seed=912+p;
+   World initial=World.expedition(seed,p%2==0,p);
+   World w=World.decode(initial.encode());
+   check(w.adventure!=null&&Arrays.equals(initial.blocks,w.blocks),"preserve expedition");
+   Adventure a=w.adventure;
+   for(Adventure.Site s:a.sites){
+    s.locate(w);check(s.valid(w),"plate "+s.kind);
+    w.x=s.x+.5f;w.z=s.z+.5f;w.y=s.y+2.62f;
+    check(!w.collides(w.x,w.y,w.z),"space to stand "+s.kind);
+    a.tick(w,1000,1,0,0);
+    check(a.active==s.kind&&w.collides(w.x,w.y,w.z-2),"closed");
+    a.press(w,s.symbol(0));a.press(w,s.symbol(0));
+    check(a.step==0,"incorrect order");
+    a.press(w,s.symbol(0));w.x++;a.tick(w,1100,1,0,0);
+    check(a.step==0&&a.active<0,"leaving pad");
+    w.x--;a.tick(w,1200,1,0,0);
+    for(int i=0;i<3;i++)check(a.press(w,s.symbol(i))==(i==2),"order");
+    a.tick(w,1300,1,0,1<<s.kind);
+    check(!w.collides(w.x,w.y,w.z-2),"gate opens "+s.kind);
+    a.tick(w,1400,1,1,0);
+    check(w.collides(w.x,w.y,w.z-2),"different book");
+    w.set(s.x,s.y,s.z,0);
+   }
+   World edited=World.decode(w.encode());
+   for(Adventure.Site s:edited.adventure.sites){s.locate(edited);check(!s.valid(edited),"no regeneration");}
+   OnlineWorld invite=new OnlineWorld(OnlineWorld.adventureId(p),OnlineWorld.randomId());
+   int terrain=OnlineWorld.decode(invite.encode()).terrain(2);
+   check(terrain==6+p,"expedition invitation");
+   World shared=World.onlineSpace(seed,3,terrain);
+   World[] tiles=new World[9];
+   for(Adventure.Site s:shared.adventure.sites){
+    int sector=s.x/World.W+3*(s.z/World.D);
+    if(tiles[sector]==null)tiles[sector]=OnlineTerrain.region(seed,sector,3,terrain);
+    World tile=tiles[sector];
+    for(int y=0;y<World.H;y++)for(int dz=-1;dz<=0;dz++)
+     shared.blocks[shared.idx(s.x,y,s.z+dz)]=(byte)tile.get(s.x%World.W,y,s.z%World.D+dz);
+    s.locate(shared);check(s.valid(shared),"shared site "+s.kind);
+   }
+  }
+ }
  static void landscapes()throws Exception{
   check(Arrays.equals(World.fresh(901,true).blocks,World.fresh(901,true,0).blocks),"mixed unchanged");
   for(int profile=1;profile<=3;profile++){
@@ -51,6 +94,7 @@ public final class WorldTests {
   }
  }
  public static void main(String[]args)throws Exception{
+  adventures();
   landscapes();
   discovery();
   World chart=World.emptyOnlineTile(3);

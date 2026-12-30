@@ -88,6 +88,10 @@ final class WorldMap {
         void refresh(){
             points.clear();
             synchronized(w){
+                if(w.adventure!=null)for(Adventure.Site place:w.adventure.sites){
+                    boolean done=(ui.treasures&(1<<place.kind))!=0;
+                    points.add(new Point(Adventure.NAMES[place.kind],done?"★":"✕",done?0xffabeb94:GOLD,place.x+.5f,place.z+.5f));
+                }
                 Wildlife.Animal bow=w.wildlife.bow;
                 if(bow!=null){
                     Point event=new Point("Regenbogen","☀",GOLD,bow.x+.5f,bow.z+.5f);

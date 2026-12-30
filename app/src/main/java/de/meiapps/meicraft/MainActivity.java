@@ -79,7 +79,7 @@ public final class MainActivity extends Activity {
     if(seed!=null){
      if(library.nameUsed(target.name,target.mode,target.id))throw new IOException("Dieser Weltname ist in diesem Modus schon vergeben.");
      if(library.file(target).getBaseFile().exists())throw new IOException("Diese Welt existiert bereits.");
-     next=World.fresh(seed,target.mode==1,profile);WorldLibrary.write(library.file(target),next.encode());library.describe(target);
+     next=World.expedition(seed,target.mode==1,profile);WorldLibrary.write(library.file(target),next.encode());library.describe(target);
     }else next=library.read(target);
     runOnUiThread(()->{
      if(isFinishing()||isDestroyed())return;
