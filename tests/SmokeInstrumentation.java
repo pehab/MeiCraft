@@ -776,6 +776,7 @@ public final class SmokeInstrumentation extends Instrumentation {
     check(activity.kids.canStop(),"speech stop visible");
     activity.kids.stopButton.getContentView().performClick();
     check(!activity.kids.canStop()&&autoRead==activity.kids.automatic,"cancel keeps setting");
+    for(int i=0;i<12;i++)check(activity.kids.art.icon("fun"+i,42).getIntrinsicWidth()>0,"playground picture");
     for(String symbol:new String[]{"village","person2","trade6","stopSpeech","treasure","clue5","site4","prize1","heart","star","paw","train","coach","freight","truck","wheel","anchor"})check(activity.kids.art.icon(symbol,42).getIntrinsicWidth()>0,"transport picture");
     for(int i=0;i<Furniture.NAMES.length;i++)check(activity.kids.art.icon("room"+i,42).getIntrinsicWidth()>0,"room picture");
     for(int i=0;i<=Habitats.CHAMELEON;i++)check(activity.kids.art.icon("animal"+i,42).getIntrinsicWidth()>0,"animal picture");

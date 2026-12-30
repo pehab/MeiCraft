@@ -242,7 +242,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             actorPart(x,feet,z,yaw,-.25f,.65f,-.15f,.5f,.55f,.3f,shirt);actorPart(x,feet,z,yaw,-.22f,1.2f,-.22f,.44f,.44f,.44f,25);
             actorPart(x,feet,z,yaw,-.24f,0,-.14f+swing,.19f,.65f,.28f,26);actorPart(x,feet,z,yaw,.05f,0,-.14f-swing,.19f,.65f,.28f,26);
             actorPart(x,feet,z,yaw,-.4f,.6f,-.13f-swing,.15f,.6f,.26f,-25);actorPart(x,feet,z,yaw,.25f,.6f,-.13f+swing,.15f,.6f,.26f,-25);
-            float[] screen=playerScreen;if(view.showPlayerHints&&GLU.gluProject(x,feet+1.85f,z,look,0,projection,0,viewport,0,screen,0)==1&&screen[2]>0&&screen[2]<1&&world.clearLine(world.x,world.y,world.z,x,feet+1.6f,z))labels.add(new PlayerLabel(player.name,screen[0],height-screen[1],player.color));
+            float[] screen=playerScreen;if(view.hints()&&GLU.gluProject(x,feet+1.85f,z,look,0,projection,0,viewport,0,screen,0)==1&&screen[2]>0&&screen[2]<1&&world.clearLine(world.x,world.y,world.z,x,feet+1.6f,z))labels.add(new PlayerLabel(player.name,screen[0],height-screen[1],player.color));
         }
         avatarPositions.keySet().retainAll(seen);playerLabels=java.util.Collections.unmodifiableList(labels);
     }
@@ -757,7 +757,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             float phase=(world.forge.animation*.8f+(i%17)/17f)%1f;
             particle(x+(float)Math.sin(i+phase*5)*.24f,y+phase*.7f,z+(float)Math.cos(i+phase*4)*.24f,.055f,.055f,.055f,24);
         }
-        drawVegetation();drawGarden();drawRooms();drawTreasures();drawVillage();
+        drawVegetation();drawGarden();drawRooms();drawTreasures();drawVillage();drawPlay();
         drawResourceClues();
         drawLavaAtmosphere();
         drawMaterialEffects();
@@ -823,6 +823,102 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                 actorPart(x,y,z,r,-h,.2f+(i+2)*.13f,-h,h*2,.13f,h*2,c);
             }
             actorPart(x,y,z,r,-.12f,.46f,.29f,.09f,.12f,.01f,0xffffef);
+        }
+    }
+    void drawPlay(){
+        Playground a=world.play;
+        if(a.ride!=null&&a.ride.finish==Playground.LIFT){
+            float x=world.x,y=world.y-1.6f,z=world.z;
+            boolean seat=a.ride.on;
+            actorPart(x,y,z,0,-.7f,seat?.33f:-.1f,-.64f,1.4f,.12f,1.28f,Playground.COLORS[a.ride.turn]);
+            for(int d=-1;d<=1;d+=2)actorPart(x,y,z,0,d*.66f-.045f,0,-.59f,.09f,2,.09f,0x354456);
+            if(!seat)actorPart(x,y,z,0,-.7f,2,-.64f,1.4f,.12f,1.28f,Playground.COLORS[a.ride.turn]);
+            float t=a.elapsed/a.limit;
+            actorPart(x,y,z,0,-.04f,2,-.04f,.08f,1.85f-Playground.rise(a.ride,t),.08f,0x354456);
+        }
+        if(a.ball){
+            actorPart(a.bx,a.by,a.bz,0,-.21f,-.21f,-.21f,.42f,.42f,.42f,0xfff9eb);
+            for(int d=-1;d<=1;d+=2){
+                actorPart(a.bx,a.by,a.bz,0,d*.21f-.01f,-.08f,-.08f,.02f,.16f,.16f,0x203042);
+                actorPart(a.bx,a.by,a.bz,0,-.08f,-.08f,d*.21f-.01f,.16f,.16f,.02f,0x203042);
+            }
+        }
+        if(a.burst>=0)for(int j=0;j<3;j++){
+            float t=a.burst-j*.47f;
+            if(t<0||t>1.85f)continue;
+            float x=a.fx+(j-1)*3,z=a.fz;
+            if(t<.5f){actorPart(x,a.fy,z,0,0,t*8,0,.1f,.4f,.1f,0xffda41);continue;}
+            t-=.5f;
+            for(int i=0;i<(lightEffects?16:36);i++){
+                float angle=i*2.4f,dy=(i%9-4)*.22f,dist=t*3.1f*(float)Math.sqrt(1-dy*dy),s=.135f-.077f*t;
+                actorPart(x,a.fy,z,0,(float)Math.cos(angle)*dist,4+t*(dy*3+1)-2*t*t,
+                    (float)Math.sin(angle)*dist,s,s,s,Playground.COLORS[(i+j)%4]);
+            }
+        }
+        for(Furniture.Item p:a.items){
+            if(!Playground.line(p.finish))continue;
+            Furniture.Item q=a.pairs.get(p);
+            if(q==null||p.x>q.x||p.x==q.x&&p.z>=q.z||!p.clear(world)||!q.clear(world))continue;
+            boolean slide=p.finish==Playground.SLIDE;
+            float dx=q.x-p.x,dz=q.z-p.z,dy=q.y-p.y;
+            float len=(float)Math.hypot(dx,dz),r=(float)Math.atan2(dx,dz);
+            if(!frustum.intersects(Math.min(p.x,q.x)-1,Math.min(p.y,q.y),Math.min(p.z,q.z)-1,
+                Math.max(p.x,q.x)+2,Math.max(p.y,q.y)+6,Math.max(p.z,q.z)+2))continue;
+            int n=(int)Math.ceil(Math.max(len*.8f,Math.abs(dy)*5));
+            for(int i=0;i<n;i++){
+                float t=(i+.5f)/n,x=p.x+.5f+dx*t,z=p.z+.5f+dz*t,y=p.y+1+dy*Playground.grade(p,q,t),h=len/n+.02f;
+                if(slide){
+                    actorPart(x,y,z,r,-.55f,-.1f,-h/2,1.1f,.18f,h,i%2==0?0x27bfe8:0x47d5fc);
+                    for(int d=-1;d<=1;d+=2)actorPart(x,y,z,r,d*.61f-.06f,-.1f,-h/2,.12f,.41f,h,0xeefaff);
+                }else actorPart(x,y,z,r,-.04f,3.8f,-h/2,.08f,.1f+Math.abs(dy)/n,h,0x344055);
+            }
+        }
+    }
+    void playFixture(Furniture.Item p,float x,float y,float z,float r){
+        int c=Playground.COLORS[p.turn],white=0xf8fafc,steel=0x304260;
+        Playground a=world.play;
+        switch(p.finish){
+            case Playground.JUMP:
+                actorPart(x,y,z,0,-.5f,0,-.5f,1,.1f,1,0x27dd91);
+                actorPart(x,y,z,0,-.39f,.1f,-.39f,.78f,.02f,.78f,steel);
+                actorPart(x,y,z,0,-.2f,.12f,-.04f,.4f,.01f,.08f,white);
+                actorPart(x,y,z,0,-.04f,.12f,-.2f,.08f,.01f,.4f,white);break;
+            case Playground.GOAL:
+                for(int d=-1;d<=1;d+=2)actorPart(x,y,z,r,d*1.55f-.07f,0,-.07f,.14f,2,.14f,white);
+                actorPart(x,y,z,r,-1.62f,2,-.07f,3.24f,.16f,.14f,white);break;
+            case Playground.SWING:
+                float angle=a.ride==p?.84f*(float)Math.sin(a.elapsed*2.35):0;
+                float sz=1.85f*(float)Math.sin(angle),sy=.48f+1.85f*(1-(float)Math.cos(angle));
+                for(int d=-1;d<=1;d+=2){
+                    actorPart(x,y,z,r,d*.77f-.07f,0,-.07f,.14f,2.4f,.14f,0xad6931);
+                    for(int i=0;i<14;i++){
+                        float f=i/14f;
+                        actorPart(x,y,z,r,d*.39f-.025f,sy+f*(2.33f-sy),sz*(1-f)-.055f,.05f,.14f,.11f,steel);
+                    }
+                }
+                actorPart(x,y,z,r,-.85f,2.32f,-.08f,1.7f,.14f,.16f,steel);
+                actorPart(x,y,z,r,-.46f,sy,sz-.24f,.92f,.1f,.48f,0xfab82b);break;
+            default:
+                actorPart(x,y,z,0,-.49f,0,-.49f,.98f,.055f,.98f,c);
+                if(p.finish==Playground.LIFT){
+                    actorPart(x,y,z,0,-.85f,0,-.08f,.15f,3.85f,.16f,steel);
+                    actorPart(x,y,z,0,-.85f,3.78f,-.09f,1.13f,.16f,.18f,c);
+                    if(a.ride!=p){
+                        actorPart(x,y,z,0,-.04f,2,-.04f,.08f,1.82f,.08f,steel);
+                        actorPart(x,y,z,0,-.65f,.4f,-.56f,1.3f,.14f,1.12f,c);
+                        if(!p.on)actorPart(x,y,z,0,-.65f,1.98f,-.56f,1.3f,.14f,1.12f,c);
+                        for(int d=-1;d<=1;d+=2)actorPart(x,y,z,0,d*.6f-.04f,.53f,-.5f,.08f,p.on?.55f:1.46f,1,c);
+                    }
+                }else if(p.finish==Playground.SLIDE)
+                    actorPart(x,y,z,0,-.32f,.055f,-.32f,.64f,.035f,.64f,0x36cbff);
+                else{
+                    actorPart(x,y,z,0,.75f,0,-.05f,.09f,2.2f,.1f,steel);
+                    if(p.finish==Playground.START){
+                        for(int j=0;j<3;j++)actorPart(x,y,z,0,.66f,1.89f-j*.32f,-.14f,.27f,.26f,.28f,
+                            (a.start!=p||a.countdown>1?0:a.countdown>0?1:2)==j?(j==0?0xff3333:j==1?0xffbc22:0x44f761):steel);
+                    }else for(int i=0;i<6;i++)actorPart(x,y,z,0,.84f+i%3*.2f,1.78f+i/3*.2f,-.04f,.2f,.2f,.08f,
+                        p.finish==Playground.END?(i%2==0?white:steel):a.passed.contains(p)?white:c);
+                }
         }
     }
     void drawVillage(){
@@ -936,6 +1032,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                     for(int j=0;j<8;j++)if(!p.on||j==0||j==7)
                         actorPart(x,y,z,r,-.5f+j*.125f,.05f,-.08f+.055f*(j%2),.125f,1.85f,.11f,c);
                     break;
+                case Furniture.PLAY:playFixture(p,x,y,z,r);break;
                 case Furniture.TROPHY:
                     displayPrize(x,y,z,r,p.finish);
                     break;

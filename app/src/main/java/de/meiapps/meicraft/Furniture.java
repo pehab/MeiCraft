@@ -5,8 +5,8 @@ import java.util.*;
 
 /** One fixture anchored to a floor cell, in the same local coordinates as a hull. */
 final class Furniture {
-    static final int BED=0,CHAIR=1,SOFA=2,TABLE=3,CUPBOARD=4,SHELF=5,DOOR=6,WINDOW=7,LAMP=8,RUG=9,CURTAIN=10,CHEST=11,TROPHY=12;
-    static final String[] NAMES={"Bett","Stuhl","Sofa","Tisch","Schrank","Regal","Tür","Fenster","Lampe","Teppich","Vorhang","Truhe","Schatzsockel"};
+    static final int BED=0,CHAIR=1,SOFA=2,TABLE=3,CUPBOARD=4,SHELF=5,DOOR=6,WINDOW=7,LAMP=8,RUG=9,CURTAIN=10,CHEST=11,TROPHY=12,PLAY=13;
+    static final String[] NAMES={"Bett","Stuhl","Sofa","Tisch","Schrank","Regal","Tür","Fenster","Lampe","Teppich","Vorhang","Truhe","Schatzsockel","Spielgerät"};
     static final String[] FINISH={"Apfelholz","Birnenholz","Kirschholz","Rot","Blau","Grün","Violett","Weiß"};
     static final int[] COLORS={0xb48353,0xe1b979,0x9c4940,0xd54748,0x378ace,0x57b264,0x9860ca,0xfff0ce};
     static final String PREFIX="mech_Room_";
@@ -23,7 +23,7 @@ final class Furniture {
             this.x=x;this.y=y;this.z=z;this.base=base;this.kind=kind;this.finish=finish;this.turn=turn;this.on=on;this.dawn=dawn;this.stock=stock;
         }
         Item style(int f,int t,boolean active,long morning){return new Item(x,y,z,base,kind,f,t,active,morning,stock);}
-        int height(){return kind==DOOR||kind==CUPBOARD||kind==CURTAIN||kind==SHELF?2:1;}
+        int height(){return kind==PLAY?2:kind==DOOR||kind==CUPBOARD||kind==CURTAIN||kind==SHELF?2:1;}
         boolean seat(){return kind==CHAIR||kind==SOFA;}
         boolean barrier(){return (kind==DOOR||kind==WINDOW)&&!on;}
         int total(){int n=0;if(stock!=null)for(int count:stock)n+=count;return n;}
@@ -76,6 +76,7 @@ final class Furniture {
     }
     void install(World w,int key,Item item){
         Item prev=item==null?all.remove(key):all.put(key,item);
+        w.play.changed(prev,item);
         if(prev!=null&&prev.barrier())barriers.remove(key);
         if(item!=null&&item.barrier())barriers.add(key);
         if(item!=null&&item.kind==BED)wakeUntil=Math.max(wakeUntil,item.dawn);
@@ -86,6 +87,7 @@ final class Furniture {
         require(all.get(w.idx(p.x,p.y,p.z))==old&&w.get(p.x,p.y,p.z)==p.base,"Bitte Wohnen erneut öffnen.");
         if(next==null){require(old.total()==0,"Zuerst die Truhe leeren.");return;}
         require(next.clear(w),"Bitte den Platz darüber frei machen.");
+        if(next.kind==PLAY)require(next.hull(w)==null,"Baue Spielgeräte auf festem Boden.");
         if(next.kind==BED&&next.on&&w.village!=null){
             require(Village.sheltered(w,next),"Über dem Bett müssen zwei Blöcke frei sein. Baue darüber ein Dach.");
             for(Item b:all.values())require(b==old||b.kind!=BED||!b.on||b.finish!=next.finish,"Dieser Bewohner hat schon ein Bett. Lass ihn dort zuerst ausziehen.");

@@ -28,6 +28,7 @@ final class GameView {
     Context getContext(){return activity;}
     void setLookOnly(boolean enabled){lookOnly=enabled;clearInput();activity.getSharedPreferences("play-settings",0).edit().putBoolean("lookOnly",enabled).apply();message(enabled?"Umschauen · Mechaniken bleiben aktiv":"Bauen und Abbauen wieder aktiv");}
     void playMode(){activity.paused=true;clearInput();new Kids.Builder(activity).setTitle("Spielmodus").setSingleChoiceItems(new String[]{"Bauen · Blöcke setzen und abbauen","Umschauen · nur bewegen, Mechaniken aktiv"},lookOnly?1:0,(d,n)->{setLookOnly(n==1);d.dismiss();}).setNegativeButton("Zurück",null).setOnDismissListener(d->activity.resumePlay()).show();}
+    boolean hints(){return showPlayerHints&&!world.play.seeking;}
     void setPlayerHints(boolean enabled){showPlayerHints=enabled;renderer.playerLabels=java.util.Collections.emptyList();activity.getSharedPreferences("play-settings",0).edit().putBoolean("showPlayerHints",enabled).apply();message(enabled?"Karte und Spielernamen sichtbar":"Versteckspiel · Karte und Spielernamen ausgeblendet");}
     void visibilitySettings(){activity.paused=true;clearInput();new Kids.Builder(activity).setTitle("Anzeigehilfen").setSingleChoiceItems(new String[]{"Anzeigen · Weltkarte und Spielernamen","Ausblenden · Versteckspielen"},showPlayerHints?0:1,(d,n)->{setPlayerHints(n==0);d.dismiss();}).setNegativeButton("Zurück",null).setOnDismissListener(d->activity.resumePlay()).show();}
     void replace(World next){map.goal=null;helm.reset();renderer.afterFirstFrame=null;rail.tool=-1;drives.cancel();art.spraying=false;mechanics.cancel();hud.bar.selected=-1;clearInput();world=next;resetMotion();target=null;}
@@ -82,6 +83,7 @@ final class GameView {
             if(helm.driving<0)w.yaw-=tx*.004f;if(w.online)w.yaw=(float)Math.IEEEremainder(w.yaw,Math.PI*2);w.pitch=Math.max(-1.48f,Math.min(1.48f,w.pitch-ty*.004f));
         }
         float fw=forward,st=strafe,len=(float)Math.sqrt(fw*fw+st*st);if(len>1){fw/=len;st/=len;}
+        if(w.play.hide>0){fw=st=vertical=0;}
         float speed=w.flying?7:4.3f;float dx=(- (float)Math.sin(w.yaw)*fw+(float)Math.cos(w.yaw)*st)*speed;float dz=(- (float)Math.cos(w.yaw)*fw-(float)Math.sin(w.yaw)*st)*speed;
 
         if(w.online&&online!=null&&(!online.canMove(w.x+dx*dt,w.z)||!online.canMove(w.x,w.z+dz*dt))&&statusUntil<System.currentTimeMillis())message("Umgebung wird nachgeladen …");
@@ -89,6 +91,15 @@ final class GameView {
         drives.step(w,dt);
         boolean portals=art.ready(w,online);
         boolean riding=helm.tick(w,online,dt,fw,st,-tx*.004f)||sail(w,online,dt,fw,st)||rail.tick(w,online,dt);
+        if(w.play.ride!=null){
+            if(riding||vertical!=0||w.online&&!online.canMove(w.x,w.z))w.play.leave();
+            else{
+                float ox=w.x,oy=w.y,oz=w.z;
+                riding=w.play.move(w,dt);
+                if(w.online&&!online.canMove(w.x,w.z)){w.x=ox;w.y=oy;w.z=oz;w.play.leave();message("Umgebung lädt noch");}
+                resetMotion();
+            }
+        }
         if(w.home.sit(w,riding||len>.12f||vertical!=0)){riding=true;resetMotion();}
         for(int i=0;!riding&&i<steps;i++){
             float vx=dx+pushX,vz=dz+pushZ;
@@ -107,6 +118,9 @@ final class GameView {
             if(Math.abs(pushY)<.01f)pushY=0;
             if(Math.abs(pushZ)<.01f)pushZ=0;
         }
+        if(!riding&&!w.flying&&grounded&&w.play.bounce(w)){velocityY=13;grounded=false;}
+        w.play.tick(w,dt);
+        if(!w.play.notice.isEmpty()){message(w.play.notice);w.play.notice="";}
         if(!w.online)w.nature.tick(w,dt);
         long time=art.now();
         if(w.online&&online!=null&&!w.pets.all.isEmpty()){
@@ -136,7 +150,7 @@ final class GameView {
         }
         if(!activity.paused)book.observe(w,dt,target);
         if(online!=null&&w.online)online.position(w);
-        if(w.survival.tick(w,dt)){w.boat.leave();if(w.tracks.ride.active())w.tracks.ride.stop("");resetMotion();clearInput();}
+        if(w.survival.tick(w,dt)){w.play.leave();w.play.stopRace();w.boat.leave();if(w.tracks.ride.active())w.tracks.ride.stop("");resetMotion();clearInput();}
         mining(dt);mechanics.tick(w,dt);
         if(!w.forge.notice.isEmpty()){message(w.forge.notice);w.forge.notice="";}
         if(!w.survival.notice.isEmpty()){message(w.survival.notice);w.survival.notice="";}
@@ -177,7 +191,7 @@ final class GameView {
                 box(c,actionLeft,actionY-94,151,52,0xffffdb76);
                 center(c,"⚙ "+shown.label,actionLeft+75,actionY-62,16,0xff153d42);
             }
-            OnlineSession online=activity.online==null?null:activity.online.session;if(w.online&&online!=null){box(c,20,80,340,32,0xbb153d42);text(c,online.loading||online.streaming?"Umgebung wird nachgeladen …":online.healthy?(online.side*World.W)+" × "+(online.side*World.D)+" · X "+(int)w.x+" / Z "+(int)w.z+" · "+w.weather.phase():"Verbindung unterbrochen · Bauen pausiert",30,101,12,Color.WHITE);drawWorldMap(c,online);if(showPlayerHints)for(VoxelRenderer.PlayerLabel label:renderer.playerLabels){float xx=(label.x-offsetX)/scale,yy=(label.y-offsetY)/scale;center(c,label.name,xx,yy,12,label.color);}}
+            OnlineSession online=activity.online==null?null:activity.online.session;if(w.online&&online!=null){box(c,20,80,340,32,0xbb153d42);text(c,online.loading||online.streaming?"Umgebung wird nachgeladen …":online.healthy?(online.side*World.W)+" × "+(online.side*World.D)+" · X "+(int)w.x+" / Z "+(int)w.z+" · "+w.weather.phase():"Verbindung unterbrochen · Bauen pausiert",30,101,12,Color.WHITE);drawWorldMap(c,online);if(hints())for(VoxelRenderer.PlayerLabel label:renderer.playerLabels){float xx=(label.x-offsetX)/scale,yy=(label.y-offsetY)/scale;center(c,label.name,xx,yy,12,label.color);}}
             {box(c,250,18,80,49,w.story&&w.progress.ready()?0xfff6d16c:0xcc153d42);center(c,w.online?"WERKBANK":w.story?"STORY":"MODUS",290,49,w.online?11:14,w.story&&w.progress.ready()?0xff153d42:Color.WHITE);if(w.story&&!w.online){float yy=w.online||designW<960?122:80;box(c,20,yy,designW<960?500:410,48,0xbb153d42);text(c,w.progress.goal(),31,yy+20,12,Color.WHITE);text(c,"− halten: abbauen · STORY: Auftrag / Rezepte",31,yy+38,11,0xffd1e8e6);}}
             String route=map.route(w,online);
             if(route!=null){float top=w.online?116:w.story?(designW<960?174:132):80;
@@ -236,10 +250,28 @@ final class GameView {
             else if(mechanics.stage>0){box(c,(designW-440)/2,barY-100,440,30,0xdd153d42);center(c,mechanics.hint()+" · "+mechanics.blocks.size()+"/7",designW/2,barY-80,13,0xffffdb76);}
             if(!renderer.resourceHint.isEmpty()){box(c,(designW-390)/2,barY-65,390,28,0xbb153d42);center(c,renderer.resourceHint,designW/2,barY-46,12,0xffffdc96);}
             if(statusUntil>System.currentTimeMillis()){box(c,(designW-420)/2,w.story?(w.online||designW<960?186:139):130,420,35,0xcc153d42);center(c,status,designW/2,(w.story?(w.online||designW<960?186:139):130)+23,14,Color.WHITE);}
+            Playground play=w.play;
+            if(play.start!=null){
+                float left=designW/2-106;
+                box(c,left,76,212,37,0xe0123038);
+                for(int j=0;j<3;j++){
+                    p.setColor((play.countdown>1?0:play.countdown>0?1:2)==j?
+                        (j==0?0xffff4545:j==1?0xffffce33:0xff68ef82):0xff415058);
+                    c.drawCircle(left+16+j*23,94,9,p);
+                }
+                center(c,play.countdown>0?Integer.toString((int)Math.ceil(play.countdown)):
+                    ((int)(-play.countdown*10)/10f)+" s   ★ "+play.passed.size()+"/"+play.total,left+139,101,17,Color.WHITE);
+            }
+            if(play.hide>0){
+                c.drawColor(0xff102f35);
+                center(c,"Alle verstecken!",designW/2,175,29,0xffffdb76);
+                center(c,Integer.toString((int)Math.ceil(play.hide)),designW/2,260,65,Color.WHITE);
+                center(c,"Zum Abbrechen tippen",designW/2,318,16,Color.WHITE);
+            }
             c.restore();
         }}
         void drawWorldMap(Canvas c,OnlineSession online){
-            if(!showPlayerHints)return;
+            if(!hints())return;
             float size=90,left=designW-size-20,top=82,cell=size/online.side;
             box(c,left-6,top-6,size+12,size+32,0xcc153d42);
             for(int z=0;z<online.side;z++)for(int x=0;x<online.side;x++){p.setColor(z*online.side+x==online.sector?0xff709c59:0xff365e51);c.drawRect(left+x*cell+1,top+z*cell+1,left+(x+1)*cell-1,top+(z+1)*cell-1,p);}
@@ -271,6 +303,10 @@ final class GameView {
         @Override public boolean onTouchEvent(MotionEvent event){
             layoutHud();float s=scale,ox=offsetX,oy=offsetY;
             int action=event.getActionMasked(),index=event.getActionIndex(),id=event.getPointerId(index);float x=(event.getX(index)-ox)/s,y=(event.getY(index)-oy)/s;
+            if(world.play.hide>0){
+                if(action==MotionEvent.ACTION_DOWN)synchronized(world){world.play.hide=0;world.play.seeking=false;}
+                clearInput();return true;
+            }
             if(action==MotionEvent.ACTION_CANCEL){clearInput();return true;}
             if(activity.paused){clearInput();return true;}
             if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
@@ -308,7 +344,7 @@ final class GameView {
                     else if(lookId<0){lookId=id;lookX=x;lookY=y;}
                     return true;
                 }
-                if(world.online&&showPlayerHints&&x>=designW-116&&x<=designW-14&&y>=78&&y<=198){map.open();return true;}
+                if(world.online&&hints()&&x>=designW-116&&x<=designW-14&&y>=78&&y<=198){map.open();return true;}
                 if(x>=250&&x<=330&&y>=18&&y<67){clearInput();if(world.online&&activity.online!=null)activity.online.workbench();else if(world.story)activity.storyMenu();else activity.chooseMode();return true;}
                 if(x>designW-100&&y<78){clearInput();activity.menu();return true;}
                 if(liftTouch(x,y))return true;
