@@ -25,7 +25,7 @@ final class TrackControls {
     }
     void help(){
         MainActivity a=game.activity;a.paused=true;
-        new AlertDialog.Builder(a).setTitle("Deine erste Achterbahn").setMessage(
+        new Kids.Builder(a).setTitle("Deine erste Achterbahn").setMessage(
             "Baue eine Reihe fester Blöcke. Drei Blöcke darüber bleiben frei. Benachbarte Schienen verbinden sich gerade, um die Ecke oder über eine Blockstufe. Lass zwischen parallelen Strecken eine Reihe frei.\n\n"+
             "Wähle die Schienenart. Ziele auf den Unterbau und drücke + zum Verlegen oder Ersetzen. − entfernt nur die Schiene. Tippe zum Beenden auf »Fertig«.\n\n"+
             "Beginne mit einer Station und zwei Antrieben. Vor und auf längeren Anstiegen brauchst du Schub. Vor der Zielstation helfen Bremsen. Für Sprünge lege hinter der Schanze eine lange gerade Landestrecke an.\n\n"+

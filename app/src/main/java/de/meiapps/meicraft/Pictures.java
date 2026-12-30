@@ -1,0 +1,178 @@
+package de.meiapps.meicraft;
+
+import android.graphics.*;
+import android.graphics.drawable.BitmapDrawable;
+import java.util.HashMap;
+import java.util.Locale;
+
+/** Original block icons on a 32-unit grid, rasterized only when a menu needs them. */
+final class Pictures {
+    final MainActivity a;
+    final HashMap<String,Bitmap> cache=new HashMap<>();
+    static final int CREAM=0xfffff1cf,GOLD=0xffffc74c,INK=0xff173842,RED=0xfff16c59,
+        LEAF=0xff83d257,WOOD=0xffa66335,SEA=0xff45bad4,BLUE=0xff3976ab,WHITE=0xfff8fffd;
+    Pictures(MainActivity a){this.a=a;}
+    BitmapDrawable icon(String key,int size){
+        String id=key+"#"+size;
+        Bitmap image=cache.get(id);
+        if(image==null){
+            int px=a.kids.dp(size);
+            image=Bitmap.createBitmap(px,px,Bitmap.Config.ARGB_8888);
+            Canvas c=new Canvas(image);c.scale(px/32f,px/32f);paint(c,key);
+            cache.put(id,image);
+        }
+        BitmapDrawable d=new BitmapDrawable(a.getResources(),image);
+        d.setFilterBitmap(false);d.setBounds(0,0,image.getWidth(),image.getHeight());return d;
+    }
+    static String key(String title){
+        String t=title.toLowerCase(Locale.GERMAN);
+        if(t.contains("löschen")||t.contains("entfernen")||t.startsWith("freilassen")||t.contains("herausnehmen"))return "bin";
+        if(t.startsWith("abbrechen")||t.startsWith("schließen"))return "cancel";
+        if(t.startsWith("zurück")||t.startsWith("verlassen"))return "back";
+        if(t.contains("weiterbauen")||t.equals("spielen")||t.equals("los geht’s"))return "play";
+        if(t.contains("hauptmenü")||t.contains("welt verlassen"))return "home";
+        if(t.contains("karte")||t.equals("ziele"))return "map";
+        if(t.contains("buch")||t.contains("auftrag")||t.contains("story und"))return "book";
+        if(t.contains("zoo")||t.contains("tier einsetzen"))return "zoo";
+        if(t.contains("haustier")||t.contains("streicheln")||t.contains("folgen")||t.contains("begrüßen"))return "paw";
+        if(t.contains("leckerli"))return "heart";
+        if(t.contains("warten"))return "stop";
+        if(t.contains("freilaufen")||t.contains("laufen statt"))return "walk";
+        if(t.contains("fliegen"))return "fly";
+        if(t.contains("baumaterial"))return "pack";
+        if(t.contains("werkbank")||t.contains("werkzeug verbessern"))return "bench";
+        if(t.contains("spieler")||t.contains("gemeinsam")||t.contains("beitreten"))return "friends";
+        if(t.contains("neue welt")||t.contains("neue online"))return "new";
+        if(t.contains("verwalten"))return "world";
+        if(t.contains("empfangen")||t.contains("scannen"))return "scan";
+        if(t.contains("teilen")||t.contains("qr"))return "qr";
+        if(t.contains("speichern")||t.contains("spielstand"))return "save";
+        if(t.contains("schiff")||t.contains("steuerblock"))return "boat";
+        if(t.contains("schiene")||t.contains("achterbahn"))return "rail";
+        if(t.contains("aufzug")||t.contains("aufzüge")||t.contains("motor"))return "lift";
+        if(t.contains("schalter")||t.contains("tür")||t.contains("druckplatte"))return "switch";
+        if(t.contains("farbe")||t.contains("sprühen"))return "paint";
+        if(t.contains("bauwerkzeuge")||t.contains("mechanik"))return "hammer";
+        if(t.contains("einstellung")||t.contains("grafik"))return "gear";
+        if(t.contains("vorlesen")||t.contains("sprach"))return "sound";
+        if(t.contains("hilfe")||t.contains("steuerung")||t.contains("so geht"))return "help";
+        if(t.contains("name")||t.contains("benennen"))return "pencil";
+        if(t.contains("spielmodus")||t.contains("umschauen"))return "eye";
+        if(t.contains("update"))return "down";
+        if(t.startsWith("kreativ"))return "pack";
+        if(t.startsWith("story"))return "book";
+        if(t.contains("öffnen")||t.contains(" · kreativ")||t.contains(" · story"))return "world";
+        if(t.equals("ok")||t.contains("erstellen")||t.contains("verbinden")||t.contains("fertig"))return "yes";
+        return "star";
+    }
+    static final String[] SYMBOLS={"play","back","yes","cancel","sound","help","gear","heart","walk","fly","down","eye","paw","star"};
+    static final String[] MASKS={
+        "0100000/0110000/0111100/0111111/0111100/0110000/0100000",
+        "0000000/0010000/0110000/1111111/0110001/0010001/0000011",
+        "0000000/0000011/0000111/1001110/1111100/0111000/0010000",
+        "1100011/1110111/0111110/0011100/0111110/1110111/1100011",
+        "0001000/0011010/1111001/1111101/1111001/0011010/0001000",
+        "0111110/1100011/0000011/0001110/0001000/0000000/0001000",
+        "0011100/1111111/1100011/1100011/1100011/1111111/0011100",
+        "0000000/0110110/1111111/1111111/0111110/0011100/0001000",
+        "0001100/0011100/0001100/0010000/0010011/1111111/1111100",
+        "0000011/0001111/0111100/1111111/1111100/1110000/1000000",
+        "0011100/0011100/0011100/1111111/0111110/0011100/0001000",
+        "0000000/0011100/0111110/1100011/0111110/0011100/0000000",
+        "0010100/0010100/1000001/1001001/0011100/0111110/0111110",
+        "0001000/0011100/1111111/0111110/0011100/0110110/0100010"};
+    final Paint p=new Paint();
+    void box(Canvas c,int color,int x,int y,int w,int h){
+        p.setColor(color);c.drawRect(x,y,x+w,y+h,p);
+    }
+    void paint(Canvas c,String key){
+        if(key.startsWith("block")){
+            int b=Integer.parseInt(key.substring(5)),tile=Materials.tile(b);
+            Bitmap atlas=a.game.hud.atlas;
+            box(c,INK,4,5,25,25);box(c,GameView.COLORS[b],3,3,24,24);
+            if(atlas!=null)c.drawBitmap(atlas,new Rect(tile*32,0,tile*32+32,32),new Rect(3,3,27,27),null);
+            box(c,0x55ffffff,3,3,24,3);box(c,0x44000000,23,6,4,21);return;
+        }
+        if(key.startsWith("animal")){animal(c,Integer.parseInt(key.substring(6)));return;}
+        if(key.startsWith("land")){scene(c,key.charAt(4)-'0');return;}
+        if(key.startsWith("world")){scene(c,0);return;}
+        for(int i=0;i<SYMBOLS.length;i++)if(SYMBOLS[i].equals(key)){
+            String pattern=MASKS[i];
+            int ink=i==0||i==2?LEAF:i==3||i==7?RED:i==4||i==9?SEA:i==6?CREAM:GOLD;
+            for(int j=0;j<pattern.length();j++)if(pattern.charAt(j)=='1'){
+                int x=2+j%8*4,y=1+j/8*4;
+                box(c,INK,x,y+2,4,4);box(c,ink,x,y,4,4);
+            }
+            if(i==6)box(c,SEA,12,11,8,8);
+            if(i==11)box(c,INK,14,13,4,4);
+            return;
+        }
+        switch(key){
+            case "zoo":animal(c,11);break;
+            case "new":scene(c,0);box(c,INK,16,15,16,16);box(c,GOLD,22,17,4,12);box(c,GOLD,18,21,12,4);break;
+            case "home":
+                box(c,CREAM,6,14,20,15);box(c,WOOD,13,20,6,9);
+                for(int i=0;i<5;i++)box(c,RED,2+3*i,14-3*i,28-6*i,3);break;
+            case "map":
+                box(c,CREAM,2,6,28,21);box(c,LEAF,4,8,8,8);box(c,LEAF,19,17,9,7);
+                for(int i=0;i<5;i++)box(c,SEA,5+3*i,23-4*i,5,5);
+                box(c,RED,18,3,10,9);box(c,RED,21,12,4,4);box(c,WHITE,21,6,4,3);break;
+            case "book":
+                box(c,RED,2,6,28,22);box(c,CREAM,3,4,12,20);box(c,WHITE,17,4,12,20);
+                for(int i=0;i<3;i++){box(c,WOOD,5,8+i*5,8,2);box(c,WOOD,19,8+i*5,8,2);}break;
+            case "pack":
+                box(c,WOOD,10,2,12,8);box(c,INK,13,4,6,4);box(c,WOOD,4,8,24,21);box(c,GOLD,6,7,20,10);
+                box(c,0xffdc9044,7,20,18,7);box(c,CREAM,14,14,4,6);break;
+            case "bench":
+                box(c,WOOD,5,10,22,19);box(c,INK,10,18,12,12);box(c,GOLD,2,6,28,7);
+                for(int i=0;i<3;i++)box(c,WOOD,7+i*8,6,2,7);break;
+            case "friends":
+                for(int i=0;i<2;i++){int x=2+14*i;box(c,i==0?SEA:RED,x,16,14,12);box(c,CREAM,x+1,4,12,12);
+                    box(c,WOOD,x+1,4,12,4);box(c,INK,x+3,10,2,3);box(c,INK,x+9,10,2,3);}break;
+            case "save":box(c,SEA,4,3,24,26);box(c,INK,10,3,13,9);box(c,WHITE,8,16,16,13);box(c,BLUE,10,19,12,2);break;
+            case "switch":box(c,WOOD,5,19,22,9);for(int i=0;i<5;i++)box(c,CREAM,11+2*i,16-3*i,5,5);box(c,RED,18,2,9,8);break;
+            case "boat":box(c,WOOD,4,21,24,4);box(c,WOOD,8,25,16,3);box(c,GOLD,14,3,3,18);
+                for(int i=0;i<4;i++)box(c,WHITE,11-i*2,4+i*4,3+i*2,4);box(c,SEA,2,28,28,3);break;
+            case "rail":for(int i=0;i<5;i++)box(c,WOOD,3,3+i*6,26,4);box(c,WHITE,7,2,4,28);box(c,WHITE,21,2,4,28);break;
+            case "lift":box(c,SEA,4,2,24,28);box(c,INK,7,6,18,21);box(c,GOLD,14,9,4,15);
+                for(int i=0;i<3;i++){box(c,GOLD,14-i*2,9+i*2,4+i*4,2);box(c,GOLD,14-i*2,22-i*2,4+i*4,2);}break;
+            case "paint":box(c,RED,9,10,14,20);box(c,GOLD,9,14,14,10);box(c,WHITE,12,5,8,5);box(c,SEA,3,5,6,3);break;
+            case "hammer":case "pencil":c.rotate(39,16,16);box(c,WOOD,13,5,6,26);box(c,key.equals("hammer")?WHITE:GOLD,key.equals("hammer")?5:12,4,key.equals("hammer")?22:8,9);break;
+            case "bin":box(c,RED,6,10,20,19);box(c,RED,3,5,26,4);box(c,RED,12,2,8,4);box(c,INK,11,13,3,13);box(c,INK,18,13,3,13);break;
+            case "stop":box(c,RED,6,4,7,24);box(c,RED,19,4,7,24);break;
+            case "die":box(c,CREAM,3,3,26,26);for(int i=0;i<5;i++)box(c,INK,i==4?14:7+i%2*14,i==4?14:7+i/2*14,4,4);break;
+            default:box(c,WHITE,3,3,26,26);for(int i=0;i<3;i++){int x=i==1?18:5,y=i==2?18:5;box(c,INK,x,y,9,9);box(c,WHITE,x+3,y+3,3,3);}
+                box(c,INK,20,19,6,6);if(key.equals("scan"))box(c,RED,1,14,30,3);
+        }
+    }
+    void scene(Canvas c,int n){
+        box(c,0xff85daf2,1,3,30,26);box(c,0xffffea87,22,5,6,6);
+        box(c,n==1?BLUE:n==2?GOLD:LEAF,1,18,30,11);
+        if(n==3||n==0)for(int i=0;i<6;i++)box(c,i<2?WHITE:0xff708295,13-i*2,5+3*i,4+4*i,3);
+        if(n==2){box(c,0xffec993a,1,15,12,5);box(c,SEA,10,23,14,4);}
+        if(n==1){box(c,CREAM,7,18,17,4);box(c,SEA,2,25,11,2);box(c,SEA,21,23,9,2);}
+        if(n!=3){int x=n==1?14:20;box(c,WOOD,x,13,3,7);box(c,0xff388846,x-4,10,11,5);box(c,0xff53af43,x-2,7,7,4);}
+        if(n==0)box(c,SEA,1,24,16,5);
+    }
+    static final int[] COATS={WHITE,0xffdf9454,0xff479976,0xffb87142,0xff969cac,0xfffa8745,BLUE,LEAF,0xff639b40,GOLD,SEA,WHITE,0xffd69a51,WHITE,0xff89cf45};
+    void animal(Canvas c,int n){
+        int coat=COATS[n];
+        if(n==5){box(c,GOLD,1,11,6,12);box(c,coat,6,10,23,14);box(c,GOLD,12,6,9,5);box(c,WHITE,15,10,4,14);box(c,INK,23,13,3,3);return;}
+        if(n==9){box(c,SEA,1,9,30,10);box(c,INK,11,7,10,18);box(c,GOLD,11,17,10,10);box(c,WHITE,13,10,2,3);box(c,WHITE,18,10,2,3);return;}
+        if(n==8){box(c,LEAF,3,22,6,5);box(c,LEAF,16,22,6,5);box(c,coat,2,11,21,12);box(c,0xff49804c,6,7,13,8);box(c,LEAF,21,14,10,8);box(c,INK,26,15,2,3);return;}
+        if(n==14){box(c,coat,1,16,11,4);box(c,coat,1,19,3,7);box(c,coat,3,23,5,4);box(c,coat,7,21,3,5);}
+        if(n==1){box(c,coat,6,1,6,14);box(c,coat,20,1,6,14);box(c,0xffffc5b7,8,2,2,8);box(c,0xffffc5b7,22,2,2,8);}
+        if(n==4||n==13||n==11||n==12)for(int i=0;i<3;i++){box(c,coat,5,4+i*2,3+i*2,3);box(c,coat,24-i*2,4+i*2,3+i*2,3);}
+        if(n==3||n==0){box(c,WOOD,1,10,6,10);box(c,WOOD,25,10,6,10);}
+        if(n==11){box(c,GOLD,14,1,4,10);box(c,0xffd58cff,19,7,5,6);}
+        if(n==6)box(c,SEA,10,4,9,7);
+        boolean frog=n==7||n==10||n==14;
+        box(c,coat,n==14?9:5,10,n==14?20:22,17);
+        if(n==0)box(c,0xffbc8e65,8,14,16,12);
+        if(n==13)box(c,0xffb5ccde,7,11,18,5);
+        for(int i=0;i<2;i++){int x=9+i*11;if(frog)box(c,n==14?GOLD:coat,x-2,6,8,8);box(c,INK,x,frog?9:15,3,4);}
+        if(n==2||n==6)box(c,GOLD,7,20,18,6);
+        else if(frog)box(c,INK,13,21,10,2);
+        else{box(c,n==11?0xffffa7be:CREAM,10,20,12,7);box(c,INK,14,20,4,3);}
+    }
+}

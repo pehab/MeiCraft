@@ -29,7 +29,7 @@ final class ShipControls {
                 require(hit!=null,"Steuerblock anvisieren");
                 Hull next=scan(w,hit[0],hit[1],hit[2]);
                 game.activity.paused=true;game.clearInput();
-                new AlertDialog.Builder(game.activity).setTitle("Schiff · "+next.parts.size()+" Blöcke")
+                new Kids.Builder(game.activity).setTitle("Schiff · "+next.parts.size()+" Blöcke")
                     .setMessage("Alle über Flächen verbundenen Blöcke fahren mit. Für eine andere Auswahl zuerst die Verbindung trennen oder Blöcke ergänzen.\n\nStell dich am goldenen Steuerblock aufs Deck, schau zum Bug und tippe auf »Steuern«. Die erste Blickrichtung legt vorwärts fest. Glutstein mit Wasserkontakt treibt an. Je weniger Blöcke, desto schneller fährt das Schiff mit denselben Motoren.\n\n"+motorInfo(w,next))
                     .setPositiveButton("Steuerblock festlegen",(d,i)->{
                         synchronized(w){if(w==game.world)save(w,null,next);}
@@ -39,7 +39,7 @@ final class ShipControls {
     }
     void manage(World w,Hull h){
         game.activity.paused=true;game.clearInput();
-        new AlertDialog.Builder(game.activity).setTitle("Schiff · "+h.parts.size()+" Blöcke")
+        new Kids.Builder(game.activity).setTitle("Schiff · "+h.parts.size()+" Blöcke")
             .setMessage(motorInfo(w,h)+
                 "\nBeim ersten Übernehmen zum Bug schauen und »Steuern« antippen. Stick vor oder zurück zum Fahren. Seitlich lenken oder wischen.\n\nBeim Auflösen kehren die Blöcke zum Bauplatz zurück ("+x(h.helm)+" / "+z(h.helm)+").")
             .setPositiveButton(driving<0?"Steuern":"Steuer abgeben",(d,i)->use())
@@ -49,7 +49,7 @@ final class ShipControls {
     void remove(World w,Hull h){
         if(w!=game.world)return;
         game.activity.paused=true;
-        new AlertDialog.Builder(game.activity).setTitle("Schiff am Bauplatz auflösen?")
+        new Kids.Builder(game.activity).setTitle("Schiff am Bauplatz auflösen?")
             .setMessage("Alle Mitfahrer vorher an Land bringen. Das Schiff wird wieder zu einzelnen Baublöcken.")
             .setPositiveButton("Auflösen",(d,i)->{synchronized(w){
                 if(game.world!=w||w.ships.all.get(h.helm)!=h)return;

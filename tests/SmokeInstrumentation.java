@@ -419,7 +419,19 @@ public final class SmokeInstrumentation extends Instrumentation {
  }
  boolean worldExists(WorldLibrary library,String id)throws Exception{for(SavedWorld entry:library.list())if(entry.id.equals(id))return true;return false;}
  void deleteViaUi(MainActivity activity,String name,boolean confirm)throws Exception{
-  runOnMainSync(activity::showHome);clickText("Welten verwalten");clickText(name);clickText("Welt löschen");clickText(confirm?"Dauerhaft löschen":"Abbrechen");
+  runOnMainSync(activity::showHome);clickText("Welten verwalten");clickText(name);clickText("Welt löschen");
+  if(confirm){
+   waitForIdleSync();
+   boolean locked=false;
+   for(int attempt=0;attempt<30&&!locked;attempt++){
+    android.view.accessibility.AccessibilityNodeInfo root=getUiAutomation().getRootInActiveWindow();
+    locked=root!=null&&root.findAccessibilityNodeInfosByText("Dauerhaft löschen").stream().anyMatch(node->!node.isEnabled());
+    if(!locked)Thread.sleep(50);
+   }
+   check(locked,"deletion is initially locked");
+   Thread.sleep(3300);
+  }
+  clickText(confirm?"Dauerhaft löschen":"Abbrechen");
   for(int n=0;n<100&&activity.busy;n++)Thread.sleep(50);activity.disk.submit(()->{}).get(30,TimeUnit.SECONDS);waitForIdleSync();
  }
  void testRecentOnlineRemoval(MainActivity activity)throws Exception{
@@ -753,6 +765,14 @@ public final class SmokeInstrumentation extends Instrumentation {
    clickText("Wechseln");clickText("Buch 1");
    check(game.book.slot==0,"restore first book");
    clickText("Zurück");check(!activity.paused,"return from book");
+   runOnMainSync(()->{
+    Kids.Landscape previews=activity.kids.new Landscape();
+    previews.pick(2);check(previews.getChildCount()==4&&previews.getSelectedItemPosition()==2&&previews.getChildAt(2).isSelected(),"desert preview selection");
+    android.widget.EditText suggested=new android.widget.EditText(activity);
+    activity.kids.dice(suggested,Kids.WORLDS,true);
+    check(suggested.length()>0,"world name without keyboard");
+    for(int i=0;i<=Habitats.CHAMELEON;i++)check(activity.kids.art.icon("animal"+i,42).getIntrinsicWidth()>0,"animal picture");
+   });
    runOnMainSync(controller::menu);clickText("Mein Zoo");clickText("Tier einsetzen");clickText("Zurück");clickText("Zurück zum Spiel");
    check(!activity.paused,"zoo collection returns to play");
    runOnMainSync(controller::menu);clickText("Bauwerkzeuge");clickText("Zurück zum Spiel");

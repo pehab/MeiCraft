@@ -38,18 +38,18 @@ final class PetControls {
             String where=" · X "+p.x+" / Z "+p.z;
             boolean ok;
             synchronized(w){ok=Zoo.suitable(w,p.kind,p.x,p.y,p.z);}
-            page.row(p.name,p.model.name()+where+(ok?"":" · Platz prüfen"),()->manage(p,false));
+            page.tile("animal"+p.kind,p.name,p.model.name()+where+(ok?"":" · Platz prüfen"),()->manage(p,false),0xff19494e);
         }
         page.row("Zurück zum Spiel","",null);page.show();
     }
     void collection(){
-        PlayMenu.Page page=menu.new Page("Tier einsetzen");
+        PlayMenu.Page page=menu.new Page("Tier einsetzen",true);
         int[] hit;
         synchronized(w){hit=w.ray(6);}
         for(int i=0;i<=Habitats.CHAMELEON;i++){
             int kind=i,entry=Habitats.entry(kind);
             if(Zoo.known(g.book.bits,kind)){
-                page.row(Discovery.title(entry),Zoo.tip(kind),()->place(kind,hit,null));
+                page.tile("animal"+kind,Discovery.title(entry),Zoo.tip(kind),()->place(kind,hit,null),0xff19494e);
             }
         }
         page.row("Weitere Tiere sammeln","Schau ein Tier kurz an oder tippe auf „Tier“. Dein Buch gilt in allen Welten.",g.book::open);
@@ -68,7 +68,7 @@ final class PetControls {
         int count=0;
         for(Pets.Pet p:copy)if(p.mode!=Pets.ZOO&&p.owner==w.pets.local){
             count++;
-            page.row(p.name,p.model.name()+" · "+Pets.MODES[p.mode]+(p.mode==Pets.FOLLOW?"":" · X "+p.x+" / Z "+p.z),()->manage(p,false));
+            page.tile("animal"+p.kind,p.name,p.model.name()+" · "+Pets.MODES[p.mode]+(p.mode==Pets.FOLLOW?"":" · X "+p.x+" / Z "+p.z),()->manage(p,false),0xff19494e);
         }
         page.row(count==0?"So findest du einen Freund":"Zurück zum Spiel",count==0?
             "Schau ein Tier an, tippe auf „Tier“ und gib ihm ein Leckerli.":"",null,0xffffdb76);
@@ -97,7 +97,7 @@ final class PetControls {
     }
     void release(Pets.Pet p){
         a.paused=true;
-        new AlertDialog.Builder(a).setTitle(p.name+(p.mode==Pets.ZOO?" aus dem Zoo nehmen?":" freilassen?"))
+        new Kids.Builder(a).setTitle(p.name+(p.mode==Pets.ZOO?" aus dem Zoo nehmen?":" freilassen?"))
             .setMessage(p.mode==Pets.ZOO?"Die Art bleibt in deiner Sammlung.":"Das Tier wird wieder wild und verliert seinen Namen.")
             .setNegativeButton("Behalten",null).setPositiveButton(p.mode==Pets.ZOO?"Herausnehmen":"Freilassen",(d,i)->save(p,null))
             .setOnDismissListener(d->a.resumePlay()).show();
@@ -111,7 +111,7 @@ final class PetControls {
         text.setFilters(new InputFilter[]{new InputFilter.LengthFilter(16)});
         text.setText(old==null?new String[]{"Wölkchen","Hoppel","Sunny","Balu","Mimi"}[animal.kind]:old.name);
         text.selectAll();
-        AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Wie soll dein Tier heißen?").setView(text)
+        AlertDialog dialog=new Kids.Builder(a).setTitle("Wie soll dein Tier heißen?").setView(a.kids.dice(text,Kids.PETS,false))
             .setPositiveButton(old==null?"Füttern und zähmen":"Speichern",null).setNegativeButton("Abbrechen",null)
             .setOnDismissListener(d->a.resumePlay()).create();
         dialog.show();

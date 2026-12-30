@@ -21,7 +21,7 @@ final class OnlineController {
         if(activity.busy)return;
         if(active()){players();return;}
         activity.paused=true;
-        new AlertDialog.Builder(activity).setTitle("Gemeinsam bauen").setMessage("Gemeinsame Bauwelten mit begrenzten Rohstoffen, Werkzeugen und Werkbank. Ihr startet zu Fuß. Die Welt wird beim Weiterlaufen ohne Gebietswechsel nachgeladen und bleibt ohne Gegner, Tag/Nacht und Flüssigkeitsfluss.")
+        new Kids.Builder(activity).setTitle("Gemeinsam bauen").setMessage("Gemeinsame Bauwelten mit begrenzten Rohstoffen, Werkzeugen und Werkbank. Ihr startet zu Fuß. Die Welt wird beim Weiterlaufen ohne Gebietswechsel nachgeladen und hat friedliche Nächte.")
             .setPositiveButton("Neue Online-Welt",(d,n)->activity.handler.post(this::createForm))
             .setNeutralButton("Beitreten / Öffnen",(d,n)->activity.handler.post(this::joinMenu))
             .setNegativeButton("Zurück",null).setOnDismissListener(d->activity.resumePlay()).show();
@@ -32,20 +32,22 @@ final class OnlineController {
     String savedName(){return activity.getSharedPreferences("online-worlds",0).getString("player","");}
     void createForm(){
         LinearLayout form=form();EditText worldName=input(form,"Name der Online-Welt","Familienwelt",48),player=input(form,"Dein Spielername",savedName(),24);
-        ArtTools.palette(activity,form,player);Spinner size=new Spinner(activity);size.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,new String[]{"192 × 192 Blöcke · zusammenhängend","288 × 288 Blöcke · zusammenhängend"}));form.addView(size);Spinner landscape=activity.landscape(form);
-        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Neue Online-Bauwelt").setView(scrollForm(form)).setPositiveButton("Erstellen",null).setNegativeButton("Abbrechen",null).create();dialog.show();
+        activity.kids.addDice(form,worldName,Kids.WORLDS,false);activity.kids.addDice(form,player,Kids.PLAYERS,true);
+        ArtTools.palette(activity,form,player);Spinner size=new Spinner(activity);size.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,new String[]{"192 × 192 Blöcke · zusammenhängend","288 × 288 Blöcke · zusammenhängend"}));form.addView(size);Kids.Landscape landscape=activity.landscape(form);
+        AlertDialog dialog=new Kids.Builder(activity).setTitle("Neue Online-Bauwelt").setView(scrollForm(form)).setPositiveButton("Erstellen",null).setNegativeButton("Abbrechen",null).create();dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{OnlineWorld.playerName(player.getText().toString());if(worldName.getText().toString().trim().isEmpty())throw new IllegalArgumentException("Bitte einen Weltnamen eingeben.");dialog.dismiss();connect(new OnlineWorld(OnlineWorld.landscapeId(landscape.getSelectedItemPosition()),OnlineWorld.randomId()),player.getText().toString(),true,worldName.getText().toString(),size.getSelectedItemPosition()+2);}catch(IllegalArgumentException e){player.setError(e.getMessage());}});
     }
     void joinMenu(){
         List<String> ids=new ArrayList<>(),labels=new ArrayList<>();labels.add("Einladungs-QR scannen");labels.add("Einladung als Text eingeben");labels.add("Online-Diagnose");
         try{JSONObject saved=new JSONObject(activity.getSharedPreferences("online-worlds",0).getString("worlds","{}"));Iterator<String> keys=saved.keys();while(keys.hasNext()){String id=keys.next();ids.add(id);labels.add(saved.getString(id));}}catch(JSONException ignored){/* Empty recent list. */}
-        new AlertDialog.Builder(activity).setTitle("Online-Welten").setItems(labels.toArray(new String[0]),(d,n)->{if(n==0)scan();else if(n==1)joinForm(null);else if(n==2)diagnostics();else joinForm(new OnlineWorld(ids.get(n-3),"00000000000000000000000000000000"));}).setNegativeButton("Zurück",null).show();
+        new Kids.Builder(activity).setTitle("Online-Welten").setItems(labels.toArray(new String[0]),(d,n)->{if(n==0)scan();else if(n==1)joinForm(null);else if(n==2)diagnostics();else joinForm(new OnlineWorld(ids.get(n-3),"00000000000000000000000000000000"));}).setNegativeButton("Zurück",null).show();
     }
     @SuppressWarnings("deprecation")
     void scan(){activity.startActivityForResult(new Intent(activity,OnlineInviteActivity.class),OnlineInviteActivity.REQUEST);}
     void joinForm(OnlineWorld supplied){
         LinearLayout form=form();EditText player=input(form,"Dein Spielername",savedName(),24),invite=supplied==null?input(form,"Einladungstext","",128):null;
-        ArtTools.palette(activity,form,player);AlertDialog.Builder builder=new AlertDialog.Builder(activity).setTitle("Online-Welt betreten").setView(scrollForm(form)).setPositiveButton("Verbinden",null).setNegativeButton("Abbrechen",null);
+        activity.kids.addDice(form,player,Kids.PLAYERS,true);
+        ArtTools.palette(activity,form,player);AlertDialog.Builder builder=new Kids.Builder(activity).setTitle("Online-Welt betreten").setView(scrollForm(form)).setPositiveButton("Verbinden",null).setNegativeButton("Abbrechen",null);
         if(supplied!=null)builder.setNeutralButton("Aus Liste entfernen",(d,n)->forgetWorld(supplied.id));
         AlertDialog dialog=builder.create();dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{OnlineWorld parsed=supplied!=null?supplied:OnlineWorld.decode(invite.getText().toString().trim());String name=OnlineWorld.playerName(player.getText().toString());dialog.dismiss();connect(parsed,name,false,"",2);}catch(IllegalArgumentException e){if(invite!=null)invite.setError(e.getMessage());else player.setError(e.getMessage());}});
@@ -99,14 +101,14 @@ final class OnlineController {
                 public void problem(String message,boolean fatal){
                     if(fatal&&session!=null&&session.deletionOnly&&session.owner()){
                         dismissProgress();activity.busy=false;
-                        new AlertDialog.Builder(activity).setTitle(session.name).setMessage(message).setPositiveButton("Welt löschen",(d,n)->activity.handler.post(()->confirmDelete(session))).setNegativeButton("Zurück",(d,n)->leave()).setOnCancelListener(d->leave()).show();return;
+                        new Kids.Builder(activity).setTitle(session.name).setMessage(message).setPositiveButton("Welt löschen",(d,n)->activity.handler.post(()->confirmDelete(session))).setNegativeButton("Zurück",(d,n)->leave()).setOnCancelListener(d->leave()).show();return;
                     }
-                    if(fatal){leave();AlertDialog.Builder error=new AlertDialog.Builder(activity).setTitle("Online-Welt").setMessage(message).setPositiveButton("OK",null).setNeutralButton("Diagnose",(d,n)->diagnostics());
+                    if(fatal){leave();AlertDialog.Builder error=new Kids.Builder(activity).setTitle("Online-Welt").setMessage(message).setPositiveButton("OK",null).setNeutralButton("Diagnose",(d,n)->diagnostics());
                         if(!create)error.setNegativeButton("Eintrag entfernen",(d,n)->forgetWorld(invitation.id));error.show();}
                     else activity.game.message(message);
                 }
             });session=next;
-            progress=new AlertDialog.Builder(activity).setTitle("Online-Welt wird geladen").setView(panel).setCancelable(false).setNegativeButton("Abbrechen",(d,n)->leave()).show();
+            progress=new Kids.Builder(activity).setTitle("Online-Welt wird geladen").setView(panel).setCancelable(false).setNegativeButton("Abbrechen",(d,n)->leave()).show();
             next.start(create,name,side);
         }catch(Exception e){leave();activity.toast("Firebase-Konfiguration konnte nicht geladen werden.");}
     }
@@ -126,26 +128,26 @@ final class OnlineController {
         String report="App-Version: "+activity.versionName()+" · Android "+android.os.Build.VERSION.RELEASE+"\n"+FirebaseRest.DIAGNOSTICS.report()+"\n"+activity.game.renderer.metrics.report()+"\nZuletzt gespeicherter Fehler (auch nach Neustart):\n"+activity.getSharedPreferences("online-diagnostics",0).getString("lastError","Keiner.")+"\n\nGesicherte Zähler beim letzten Fehler:\n"+activity.getSharedPreferences("online-diagnostics",0).getString("failureReport","Noch kein Bericht gespeichert.");
         android.widget.TextView text=new android.widget.TextView(activity);text.setText(report);text.setTextIsSelectable(true);int pad=(int)(20*activity.getResources().getDisplayMetrics().density);text.setPadding(pad,pad,pad,pad);
         android.widget.ScrollView scroll=new android.widget.ScrollView(activity);scroll.addView(text);
-        new AlertDialog.Builder(activity).setTitle("Online-Diagnose").setView(scroll).setPositiveButton("Zurück",null)
+        new Kids.Builder(activity).setTitle("Online-Diagnose").setView(scroll).setPositiveButton("Zurück",null)
             .setNeutralButton("Bericht kopieren",(d,n)->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("meiCraft Online-Diagnose",report));activity.toast("Diagnosebericht kopiert.");})
             .setOnDismissListener(d->activity.resumePlay()).show();
     }
     void confirmDelete(OnlineSession current){
         if(current==null||session!=current||!current.owner()||activity.busy)return;
         activity.paused=true;activity.game.clearInput();
-        new AlertDialog.Builder(activity).setTitle("Online-Welt löschen?").setMessage("\""+current.name+"\" für alle Spieler dauerhaft löschen? Alle Bauten und Vorräte dieser Welt werden entfernt. Das kann nicht rückgängig gemacht werden.")
+        AlertDialog confirmation=new Kids.Builder(activity).setTitle("Online-Welt löschen?").setMessage("\""+current.name+"\" für alle Spieler dauerhaft löschen? Alle Bauten und Vorräte dieser Welt werden entfernt. Das kann nicht rückgängig gemacht werden.")
             .setPositiveButton("Dauerhaft löschen",(d,n)->activity.handler.post(()->deleteWorld(current)))
-            .setNegativeButton("Abbrechen",(d,n)->{if(current.deletionOnly)leave();else activity.resumePlay();}).setOnCancelListener(d->{if(current.deletionOnly)leave();else activity.resumePlay();}).show();
+            .setNegativeButton("Abbrechen",(d,n)->{if(current.deletionOnly)leave();else activity.resumePlay();}).setOnCancelListener(d->{if(current.deletionOnly)leave();else activity.resumePlay();}).show();activity.kids.guard(confirmation);
     }
     void deleteWorld(OnlineSession current){
         if(session!=current||!current.owner()||activity.busy)return;
         activity.busy=true;activity.paused=true;
-        progress=new AlertDialog.Builder(activity).setTitle("Online-Welt wird gelöscht").setMessage("Bauten und Vorräte entfernen …").setCancelable(false).show();
+        progress=new Kids.Builder(activity).setTitle("Online-Welt wird gelöscht").setMessage("Bauten und Vorräte entfernen …").setCancelable(false).show();
         current.deleteWorld(()->{
             try{android.content.SharedPreferences prefs=activity.getSharedPreferences("online-worlds",0);JSONObject saved=new JSONObject(prefs.getString("worlds","{}"));saved.remove(current.invitation.id);prefs.edit().putString("worlds",saved.toString()).apply();}catch(JSONException ignored){/* A stale recent entry cannot restore deleted cloud data. */}
             leave();activity.toast("Online-Welt gelöscht.");
         },message->{dismissProgress();activity.busy=false;
-            new AlertDialog.Builder(activity).setTitle("Löschen unterbrochen").setMessage(message).setPositiveButton("Erneut versuchen",(d,n)->activity.handler.post(()->deleteWorld(current))).setNegativeButton("Zurück",(d,n)->leave()).setOnCancelListener(d->leave()).show();
+            new Kids.Builder(activity).setTitle("Löschen unterbrochen").setMessage(message).setPositiveButton("Erneut versuchen",(d,n)->activity.handler.post(()->deleteWorld(current))).setNegativeButton("Zurück",(d,n)->leave()).setOnCancelListener(d->leave()).show();
         });
     }
     String[] workbenchRows(){
@@ -155,11 +157,11 @@ final class OnlineController {
     void refreshWorkbench(){if(session!=null&&workbenchDialog!=null&&workbenchDialog.isShowing()){workbenchAdapter.setNotifyOnChange(false);workbenchAdapter.clear();workbenchAdapter.addAll(workbenchRows());workbenchAdapter.notifyDataSetChanged();}}
     void workbench(){
         OnlineSession current=session;if(current==null||activity.busy)return;activity.paused=true;activity.game.clearInput();
-        workbenchAdapter=new ArrayAdapter<>(activity,android.R.layout.simple_list_item_1,new ArrayList<>(Arrays.asList(workbenchRows())));
-        workbenchDialog=new AlertDialog.Builder(activity).setTitle("Werkbank · "+Story.TOOLS[current.inventory.tool()]).setAdapter(workbenchAdapter,null).setNegativeButton("Weiterbauen",null).setOnDismissListener(d->{workbenchDialog=null;activity.resumePlay();}).create();workbenchDialog.show();
+        workbenchAdapter=new Kids.Rows(activity,new ArrayList<>(Arrays.asList(workbenchRows())));
+        workbenchDialog=new Kids.Builder(activity).setTitle("Werkbank · "+Story.TOOLS[current.inventory.tool()]).setAdapter(workbenchAdapter,null).setNegativeButton("Weiterbauen",null).setOnDismissListener(d->{workbenchDialog=null;activity.resumePlay();}).create();workbenchDialog.show();
         workbenchDialog.getListView().setOnItemClickListener((parent,view,index,id)->{
             if(index==7){activity.toast("Der Eimer ist bereits verfügbar. Wasser oder Lava mit − aufnehmen und mit + ausgießen.");return;}
-            if(index==0){Story p=current.inventory;new AlertDialog.Builder(activity).setTitle(p.title()).setMessage(p.detail()).setPositiveButton(p.onlineTools?"Verstanden":p.ready()?"Auftrag abschließen":"Weiter sammeln",(d,n)->{if(p.ready())current.progressAction(-1);}).setNegativeButton("Zurück",null).show();}
+            if(index==0){Story p=current.inventory;new Kids.Builder(activity).setTitle(p.title()).setMessage(p.detail()).setPositiveButton(p.onlineTools?"Verstanden":p.ready()?"Auftrag abschließen":"Weiter sammeln",(d,n)->{if(p.ready())current.progressAction(-1);}).setNegativeButton("Zurück",null).show();}
             else current.progressAction(index>=8?index:index-1);
         });
     }
@@ -167,8 +169,8 @@ final class OnlineController {
         activity.paused=true;activity.game.clearInput();
         OnlineSession current=session;if(current==null)return;
         List<OnlineSession.Player> list=new ArrayList<>(current.players);String[] names=new String[list.size()];for(int i=0;i<names.length;i++){OnlineSession.Player p=list.get(i);names[i]=p.name+(p.uid.equals(current.owner)?" · Besitzer":"")+(activity.game.showPlayerHints?" · "+(int)(p.sector%current.side*World.W+p.x)+" / "+(int)(p.sector/current.side*World.D+p.z):"");}
-        AlertDialog.Builder dialog=new AlertDialog.Builder(activity).setTitle("Mitspieler · "+(current.healthy?"verbunden":"Verbindung unterbrochen")).setItems(names,(d,n)->{
-            OnlineSession.Player player=list.get(n);if(current.owner()&&!player.uid.equals(current.owner))new AlertDialog.Builder(activity).setTitle(player.name+" entfernen?").setMessage("Diese anonyme Geräte-ID bleibt auch mit der bisherigen Einladung gesperrt.").setPositiveButton("Entfernen",(dd,nn)->current.ban(player.uid)).setNegativeButton("Abbrechen",null).show();
+        AlertDialog.Builder dialog=new Kids.Builder(activity).setTitle("Mitspieler · "+(current.healthy?"verbunden":"Verbindung unterbrochen")).setItems(names,(d,n)->{
+            OnlineSession.Player player=list.get(n);if(current.owner()&&!player.uid.equals(current.owner))new Kids.Builder(activity).setTitle(player.name+" entfernen?").setMessage("Diese anonyme Geräte-ID bleibt auch mit der bisherigen Einladung gesperrt.").setPositiveButton("Entfernen",(dd,nn)->current.ban(player.uid)).setNegativeButton("Abbrechen",null).show();
         }).setNegativeButton("Zurück",null).setOnDismissListener(d->activity.resumePlay());
         if(current.owner())dialog.setPositiveButton("Einladungs-QR",(d,n)->activity.handler.post(this::showInvite));dialog.show();
     }
@@ -176,7 +178,7 @@ final class OnlineController {
         OnlineSession current=session;if(current==null||!current.owner())return;
         try{BitMatrix matrix=QrCodec.encode(current.invitation.encode());int scale=6,side=matrix.getWidth()*scale;int[] pixels=new int[side*side];for(int y=0;y<side;y++)for(int x=0;x<side;x++)pixels[y*side+x]=matrix.get(x/scale,y/scale)?Color.BLACK:Color.WHITE;
             ImageView image=new ImageView(activity);image.setImageBitmap(Bitmap.createBitmap(pixels,side,side,Bitmap.Config.ARGB_8888));image.setAdjustViewBounds(true);image.setBackgroundColor(Color.WHITE);image.setContentDescription("Einladungs-QR für die Online-Welt");
-            new AlertDialog.Builder(activity).setTitle("Zur Welt einladen").setView(image).setMessage("Auf dem anderen Gerät: Gemeinsam bauen → Beitreten / Öffnen → Einladungs-QR scannen.").setPositiveButton("Fertig",null).setNeutralButton("Text kopieren",(d,n)->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("meiCraft-Einladung",current.invitation.encode()));activity.toast("Einladung kopiert");}).setOnDismissListener(d->activity.resumePlay()).show();
+            new Kids.Builder(activity).setTitle("Zur Welt einladen").setView(image).setMessage("Auf dem anderen Gerät: Gemeinsam bauen → Beitreten / Öffnen → Einladungs-QR scannen.").setPositiveButton("Fertig",null).setNeutralButton("Text kopieren",(d,n)->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("meiCraft-Einladung",current.invitation.encode()));activity.toast("Einladung kopiert");}).setOnDismissListener(d->activity.resumePlay()).show();
         }catch(Exception e){activity.toast("Einladungs-QR konnte nicht angezeigt werden.");}
     }
 }

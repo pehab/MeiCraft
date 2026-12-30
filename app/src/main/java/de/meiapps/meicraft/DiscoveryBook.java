@@ -63,7 +63,7 @@ final class DiscoveryBook {
     TextView button(String value,int color,int ink,Runnable action){
         TextView b=text(value,15,ink);b.setGravity(Gravity.CENTER);b.setPadding(dp(13),dp(6),dp(13),dp(6));
         b.setMinHeight(dp(46));b.setTypeface(Typeface.DEFAULT_BOLD);b.setBackground(panel(color,12));
-        b.setFocusable(true);b.setOnClickListener(v->action.run());return b;
+        a.kids.listen(b,value);b.setFocusable(true);b.setOnClickListener(v->action.run());return b;
     }
     void open(){
         a.paused=true;game.clearInput();
@@ -97,6 +97,7 @@ final class DiscoveryBook {
             LinearLayout heading=line(false);
             heading.addView(text("Entdeckerbuch",19,GOLD));heading.addView(text(summary(),13,Color.WHITE));
             bar.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+            bar.addView(a.kids.action("sound","Vorlesen",()->a.kids.say("Tippe auf ein Bild. Dann lese ich dir den Hinweis vor.")),dp(48),dp(48));
             bar.addView(button("Wechseln",GREEN,Color.WHITE,this::profiles));
             bar.addView(button("Zurück",INK,Color.WHITE,dialog::dismiss));
             int medals=0;
@@ -124,7 +125,13 @@ final class DiscoveryBook {
                 LinearLayout card=line(true);
                 card.setPadding(dp(10),dp(10),dp(12),dp(10));card.setMinimumHeight(dp(88));
                 card.setBackground(panel(known?0xffffffff:0xffe6e5d7,15));
-                card.addView(new Stamp(i,known,badge),dp(58),dp(58));
+                if(!badge&&known&&(page==0||page==3)){
+                    ImageView animal=new ImageView(a);
+                    animal.setImageDrawable(a.kids.art.icon("animal"+(page==0?i:i-EXTRA+Habitats.FISH),54));
+                    card.addView(animal,dp(58),dp(58));
+                }else card.addView(new Stamp(i,known,badge),dp(58),dp(58));
+                String spoken=name+". "+info;
+                card.setOnClickListener(v->a.kids.say(spoken));a.kids.listen(card,spoken);
                 LinearLayout words=line(false);words.setPadding(dp(12),0,0,0);
                 words.addView(text(name,17,known?GREEN:INK));words.addView(text(info,14,INK));
                 card.addView(words,new LinearLayout.LayoutParams(0,-2,1));
@@ -137,7 +144,7 @@ final class DiscoveryBook {
         void profiles(){
             String[] names=new String[4];
             for(int i=0;i<4;i++)names[i]=profile(i)+"  ·  "+Long.bitCount(prefs.getLong("found"+i,0))+"/"+END;
-            new AlertDialog.Builder(a).setTitle("Wessen Buch?").setSingleChoiceItems(names,slot,(d,i)->{
+            new Kids.Builder(a).setTitle("Wessen Buch?").setSingleChoiceItems(names,slot,(d,i)->{
                 d.dismiss();
                 synchronized(game.world){
                     game.world.discovery.take();game.world.discovery.look(-1,0);
@@ -149,7 +156,7 @@ final class DiscoveryBook {
         void rename(){
             EditText field=new EditText(a);field.setSingleLine(true);field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(16)});
             field.setText(profile(slot));field.selectAll();
-            new AlertDialog.Builder(a).setTitle("Name auf dem Buch").setView(field)
+            new Kids.Builder(a).setTitle("Name auf dem Buch").setView(a.kids.dice(field,Kids.PLAYERS,false))
                 .setPositiveButton("Speichern",(d,i)->{
                     String name=field.getText().toString().trim();
                     if(!name.isEmpty()){prefs.edit().putString("name"+slot,name).apply();refresh();}

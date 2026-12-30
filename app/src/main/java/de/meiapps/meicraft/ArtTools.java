@@ -41,11 +41,11 @@ final class ArtTools {
         MainActivity a=view.activity;a.paused=true;view.clearInput();
         LinearLayout form=new LinearLayout(a);form.setOrientation(LinearLayout.VERTICAL);
         EditText input=new EditText(a);input.setSingleLine();input.setHint("Dein Spielername");
-        input.setText(prefs.getString("player",""));form.addView(input);palette(a,form,input);
+        input.setText(prefs.getString("player",""));form.addView(a.kids.dice(input,Kids.PLAYERS,true));palette(a,form,input);
         TextView hint=new TextView(a);hint.setText(R.string.spray_instructions);
         form.addView(hint);
         ScrollView scroll=new ScrollView(a);scroll.addView(form);
-        AlertDialog d=new AlertDialog.Builder(a).setTitle("Sprühdose · Name und Farbe").setView(scroll)
+        AlertDialog d=new Kids.Builder(a).setTitle("Sprühdose · Name und Farbe").setView(scroll)
             .setPositiveButton("Sprühen",null).setNeutralButton("Nur speichern",null).setNegativeButton("Zurück",null)
             .setOnDismissListener(dialog->a.resumePlay()).create();
         d.show();
