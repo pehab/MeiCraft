@@ -2,9 +2,9 @@ package de.meiapps.meicraft;
 
 /** Stable bit numbers for the device's notebooks. Never seed entries from inventory. */
 final class Discovery {
-    static final int ANIMALS=0,MATERIALS=5,RECIPES=28,EXTRA=36,END=EXTRA+Habitats.NAMES.length;
-    static final int[] FIRST={ANIMALS,MATERIALS,RECIPES,EXTRA,END};
-    static final String[] GROUP={"Tiere","Materialien","Geheimrezepte","Wildtiere"};
+    static final int ANIMALS=0,MATERIALS=5,RECIPES=28,EXTRA=36,GARDEN=EXTRA+Habitats.NAMES.length,END=GARDEN+Garden.NAMES.length;
+    static final int[] FIRST={ANIMALS,MATERIALS,RECIPES,EXTRA,GARDEN,END};
+    static final String[] GROUP={"Tiere","Materialien","Geheimrezepte","Wildtiere","Garten"};
     static final String[] ANIMAL={"Schaf","Hase","Ente","Hund","Katze"};
     static final String[] CLUES={
         "Auf der Wiese wächst ein weiches Fell.","Wer hüpft mit langen Ohren durchs Gras?",
@@ -42,10 +42,11 @@ final class Discovery {
         "Baue auf sechs Lavaquellen ein Rechteck aus zwei Spalten und drei Reihen.\n\nStein     Glas\nEisen     Eisen\nGlas       Stein\n\nNimm zwei Eisenblöcke. Die sechs Baublöcke werden zu einem Leuchtstein."
     };
     static String title(int i){
+        if(i>=GARDEN)return Garden.NAMES[i-GARDEN];
         if(i>=EXTRA)return Habitats.NAMES[i-EXTRA];
         return i<MATERIALS?ANIMAL[i]:i<RECIPES?World.NAMES[i-MATERIALS+1]:World.NAMES[TO[i-RECIPES]];
     }
-    static String hint(int i){return i>=EXTRA?Habitats.HINTS[i-EXTRA]:i<RECIPES?CLUES[i]:RIDDLE[i-RECIPES];}
+    static String hint(int i){return i>=GARDEN?Garden.tip(i-GARDEN):i>=EXTRA?Habitats.HINTS[i-EXTRA]:i<RECIPES?CLUES[i]:RIDDLE[i-RECIPES];}
     static long bit(int i){return 1L<<i;}
     static long range(int start,int end){return bit(end)-bit(start);}
     static int count(long bits,int group){return Long.bitCount(bits&range(FIRST[group],FIRST[group+1]));}

@@ -100,6 +100,7 @@ final class PlayMenu {
         p.row("Weltkarte","Orte markieren und Ziele finden",g.map::open);
         p.row("Entdeckerbuch",g.book.summary(),g.book::open);
         p.row("Mein Zoo","Gesammelte Tiere ins Gehege setzen",()->new PetControls(g).zoo());
+        p.tile("garden7","Mein Garten","Schau auf Gras, Erde, Wasser oder Holz. Hier kannst du pflanzen und ernten.",this::garden,0xff32634d);
         p.row("Meine Haustiere","Rufen, warten lassen oder umbenennen",()->new PetControls(g).list());
         p.row("Bauwerkzeuge","Schalter, Aufzüge, Bahnen, Schiffe und Farben",this::tools);
         p.row("Baumaterial wählen","Blöcke und Vorräte",a::palette);
@@ -117,6 +118,68 @@ final class PlayMenu {
         if(s==null)p.row("Hauptmenü","Welt wechseln",a::showHome);
         else p.row("Online-Welt verlassen","Zurück zum Hauptmenü",a.online::leave);
         p.show();
+    }
+    void garden(){
+        int[] hit;
+        Garden.Plot plant;
+        int soil,stage;
+        synchronized(world){
+            hit=world.ray(6);
+            if(hit==null){gardenHelp();return;}
+            soil=world.get(hit[0],hit[1],hit[2]);
+            plant=world.garden.plots.get(world.idx(hit[0],hit[1],hit[2]));
+            stage=plant==null?0:plant.stage(world,System.currentTimeMillis());
+        }
+        Page page=new Page(plant==null?"Mein Garten":Garden.NAMES[plant.kind],plant==null);
+        if(plant==null){
+            for(int i=0;i<Garden.NAMES.length;i++)if(Garden.accepts(i,soil)){
+                final int k=i;
+                page.tile("garden"+k,Garden.NAMES[k],Garden.tip(k),()->editGarden(hit,null,k),0xff32634d);
+            }
+            if(page.n==0){gardenHelp();return;}
+        }else{
+            int k=plant.kind;
+            if(!Garden.GOODS[k].isEmpty()){
+                String stock="Korb am Beet · "+plant.basket+" "+Garden.GOODS[k];
+                page.tile("garden"+k,stage==3?"Ernten":"Wächst · "+stage+" / 3",stock,()->editGarden(hit,plant,k),0xff32634d);
+                if(k==Garden.HIVE&&stage==0)page.row("Blumen für Bienen",Garden.tip(k),()->a.kids.say(Garden.tip(k)));
+            }
+            page.tile("bin","Entfernen","Auch der Korb an diesem Platz wird entfernt.",()->{
+                a.paused=true;
+                new Kids.Builder(a).setTitle(Garden.NAMES[k]).setMessage("Pflanzung oder Holzfarbe und den Korb entfernen?")
+                    .setPositiveButton("Entfernen",(d,i)->editGarden(hit,plant,-1))
+                    .setNegativeButton("Abbrechen",null).setOnDismissListener(d->a.resumePlay()).show();
+            },0xff843b43);
+        }
+        page.row("Gartenhilfe","Pflanzen, Bienen und Tierbabys",this::gardenHelp);
+        page.row("Zurück zum Spiel","",null);page.show();
+    }
+    void gardenHelp(){
+        a.paused=true;
+        new Kids.Builder(a).setTitle("Mein Garten").setMessage("Schau auf Gras oder Erde und öffne den Garten. Wasser in der Nähe macht die Ernte schneller. Für Seerosen schau auf Wasser, für Holzfarben auf Holz. Blumen locken Bienen zum Stock. Zum Ernten schau auf den Boden der Pflanze und öffne den Garten. Lass reifes Futter am Wasser für zwei Schafe, Hasen oder Enten stehen. Wähle im Zoo ein Tier und dann das Herz.")
+            .setPositiveButton("Zurück",null).setOnDismissListener(d->a.resumePlay()).show();
+    }
+    void editGarden(int[] hit,Garden.Plot old,int k){
+        if(world!=g.world)return;
+        try{
+            String result;
+            synchronized(world){
+                int x=hit[0],y=hit[1],z=hit[2],id=world.idx(x,y,z);
+                if(world.garden.plots.get(id)!=old)throw new IllegalArgumentException("Öffne den Garten noch einmal.");
+                long now=System.currentTimeMillis();
+                Garden.Plot next=k<0?null:old==null?world.garden.plant(world,x,y,z,k,now):old.harvest(world,now);
+                result=k<0?"Entfernt":old==null?Garden.NAMES[k]+" · "+Garden.tip(k):"Im Korb · "+next.basket+" "+Garden.GOODS[k];
+                if(world.online){
+                    OnlineSession s=a.online==null?null:a.online.session;
+                    if(s==null||s.world!=world||!s.healthy||s.streaming||!(s.modern instanceof OnlineV6))
+                        throw new IllegalArgumentException("Bitte auf die Verbindung warten.");
+                    ((OnlineV6)s.modern).garden(old,next,result);return;
+                }
+                if(next==null)world.garden.plots.remove(id);else world.garden.plots.put(id,next);
+                world.revision++;
+            }
+            a.save();g.message(result);
+        }catch(IllegalArgumentException ex){g.message(ex.getMessage());a.kids.say(ex.getMessage());}
     }
     void tools(){
         if(world.boat.active||world.tracks.ride.active()||g.helm.driving>=0){g.message("Erst die Fahrt beenden");return;}
