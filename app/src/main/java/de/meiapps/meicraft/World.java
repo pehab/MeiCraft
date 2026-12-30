@@ -26,6 +26,7 @@ public final class World {
         w.village.build(w);
         return w;
     }
+    final Horizon horizon=new Horizon();
     final Playground play=new Playground();
     final Furniture home=new Furniture();
     final Garden garden=new Garden();
@@ -58,8 +59,9 @@ public final class World {
     World(long seed,boolean story,boolean caves,int terrain){this();int profile=Math.max(0,terrain-2);terrainVersion=terrain;this.seed=seed;this.story=story;flying=!story;selected=story?2:1;generate(profile);if(terrainVersion>=2)MaterialTerrain.decorate(this,0,0,false);nature.capture(this);survival.spawnX=x;survival.spawnZ=z;if(caves){nature.addCaves(this);if(story)Forge.ruin(this);}forge.initialize(this);}
     private World(){this(W,D);}
     private World(int width,int depth){this.width=width;this.depth=depth;blocks=new byte[width*H*depth];}
-    static World onlineSpace(long seed,int side){if(side!=2&&side!=3)throw new IllegalArgumentException("Invalid online world size");World world=new World(W*side,D*side);world.seed=seed;world.online=true;world.story=true;world.progress.onlineTools=true;world.flying=false;world.selected=2;world.nature.flowEnabled=false;world.survival.enemiesEnabled=false;return world;}
+    static World onlineSpace(long seed,int side){if(side!=2&&side!=3&&side!=4)throw new IllegalArgumentException("Invalid online world size");World world=new World(W*side,D*side);world.seed=seed;world.online=true;world.story=true;world.progress.onlineTools=true;world.flying=false;world.selected=2;world.nature.flowEnabled=false;world.survival.enemiesEnabled=false;return world;}
     static World onlineSpace(long seed,int side,int terrain){World w=onlineSpace(seed,side);w.terrainVersion=terrain>=10?terrain-8:terrain>=6?terrain-4:terrain;
+        if(side==4&&terrain==10)w.terrainVersion=Horizon.MOSAIC;
         if(terrain>=10)w.village=new Village(true);
         if(terrain>=6)w.adventure=new Adventure(seed,true);
         return w;}

@@ -51,7 +51,7 @@ public final class OnlineWorld {
     public static String playerName(String value){String name=value==null?"":value.trim();if(name.isEmpty()||name.length()>24||name.chars().anyMatch(c->Character.isISOControl(c)))throw new IllegalArgumentException("Spielername: 1–24 Zeichen, ohne Steuerzeichen.");return name;}
     public static long sectorSeed(long seed,int sector){return seed+sector*104729L;}
     public static int neighbor(int sector,int side,int dx,int dz){
-        if((side!=2&&side!=3)||sector<0||sector>=side*side||Math.abs(dx)+Math.abs(dz)!=1)return -1;
+        if((side!=2&&side!=3&&side!=4)||sector<0||sector>=side*side||Math.abs(dx)+Math.abs(dz)!=1)return -1;
         int x=sector%side+dx,z=sector/side+dz;return x>=0&&z>=0&&x<side&&z<side?z*side+x:-1;
     }
     public static int sectorAt(float x,float z,int side){if(!Float.isFinite(x)||!Float.isFinite(z)||x<0||z<0||x>=side*World.W||z>=side*World.D)return -1;return (int)(z/World.D)*side+(int)(x/World.W);}

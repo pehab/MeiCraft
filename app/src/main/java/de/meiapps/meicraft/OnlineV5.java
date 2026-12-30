@@ -34,7 +34,7 @@ class OnlineV5 {
     }
     void start(boolean create,String name,int side)throws Exception{
         if(create){
-            if(side!=2&&side!=3)throw new IOException("Ungültige Weltgröße.");if(name.trim().isEmpty()||name.trim().length()>48)throw new IOException("Weltname: 1–48 Zeichen.");
+            if(side!=2&&side!=3&&side!=4)throw new IOException("Ungültige Weltgröße.");if(name.trim().isEmpty()||name.trim().length()>48)throw new IOException("Weltname: 1–48 Zeichen.");
             s.terrainVersion=this instanceof OnlineV6||s.invitation.terrain(2)>2?2:1;s.owner=f.uid;s.seed=new java.security.SecureRandom().nextInt(1000000000);s.side=side;s.name=name.trim();
             JSONObject root=FirebaseRest.fields("owner",s.owner,"name",s.name,"seed",s.seed,"side",side,"protocol",5,"invite",s.invitation.invitation,"closed",false);if(s.terrainVersion==2)root.put("terrain",FirebaseRest.value(2));
             state=initial(new JSONObject().put(f.uid,FirebaseRest.value(true)),new JSONObject().put(f.uid,map(player(new Story()))),true);
@@ -64,7 +64,7 @@ class OnlineV5 {
             }else if(protocol!=5)throw new IOException("Bitte alle Geräte auf dieselbe aktuelle App-Version aktualisieren.");
         }
         if(s.closed)return;
-        if(s.side!=2&&s.side!=3)throw new IOException("Ungültige Weltgröße.");
+        if(s.side!=2&&s.side!=3&&s.side!=4)throw new IOException("Ungültige Weltgröße.");
         readSync();
         if(!fields(state,"players").has(f.uid)){
             JSONObject joined=new JSONObject().put("access",map(new JSONObject().put(f.uid,FirebaseRest.value(true)))).put("players",map(new JSONObject().put(f.uid,map(player(new Story())))));

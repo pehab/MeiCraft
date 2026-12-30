@@ -10,12 +10,12 @@ final class JournalHead {
     final Map<String,Long> heads=new HashMap<>();final List<OnlineChange> tail=new ArrayList<>();
     JournalHead(JSONObject raw)throws Exception{
         this.raw=raw;generation=raw.getLong("g");if(generation<0||generation>=9000000000000L)throw new IOException("Ungültiger Journal-Stand.");
-        actors=object(raw,"actors");regions=object(raw,"regions");chunks=object(raw,"chunks");if(actors.length()>256||chunks.length()>972)throw new IOException("Journal zu groß.");
+        actors=object(raw,"actors");regions=object(raw,"regions");chunks=object(raw,"chunks");if(actors.length()>256||chunks.length()>1728)throw new IOException("Journal zu groß.");
         for(String uid:OnlineV5.keys(actors)){
             if(!uid.matches("[A-Za-z0-9_-]{1,128}"))throw new IOException("Ungültiger Spieler.");JSONObject a=actors.getJSONObject(uid);long rev=a.getLong("rev"),seq=a.getLong("seq");if(rev<0||seq<0||seq>rev||rev>=9000000000000L)throw new IOException("Ungültiger Vorratsstand.");heads.put(uid,seq);
             JSONObject log=object(a,"tail");if(log.length()>16)throw new IOException("Journal-Ring zu groß.");for(String slot:OnlineV5.keys(log)){OnlineChange c=OnlineChange.decode(log.getString(slot),uid);if(c.sequence>seq||!slot.equals("e"+c.sequence%16))throw new IOException("Ungültiger Journal-Ring.");tail.add(c);}
         }
-        for(String key:OnlineV5.keys(chunks))if(!key.matches("[0-8]_[0-5]_[0-2]_[0-5]")||chunks.getLong(key)<1)throw new IOException("Ungültiger Chunk-Stand.");
+        for(String key:OnlineV5.keys(chunks))if(!key.matches("(?:[0-9]|1[0-5])_[0-5]_[0-2]_[0-5]")||chunks.getLong(key)<1)throw new IOException("Ungültiger Chunk-Stand.");
     }
     static JSONObject object(JSONObject parent,String key){JSONObject object=parent.optJSONObject(key);return object==null?new JSONObject():object;}
     long region(int id){return regions.optLong("s"+id,0);}

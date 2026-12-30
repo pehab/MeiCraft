@@ -25,7 +25,7 @@ final class Pets {
             return;
         }
         Pet p=decode(w,value);
-        if(p.id!=(p.mode==ZOO?Zoo.FIRST+cell/Zoo.CELLS:x/4+24*(z/4)))throw new IOException("Ungültiger Tierplatz");
+        if(p.id!=(p.mode==ZOO?Zoo.FIRST+cell/Zoo.CELLS:id(x/cellSize(w)*12,z/cellSize(w)*12)))throw new IOException("Ungültiger Tierplatz");
         p.slot=cell;homes.set(cell);install(w,p);
     }
     static long owner(String uid){
@@ -33,7 +33,14 @@ final class Pets {
         for(int i=0;i<uid.length();i++)h=(h^uid.charAt(i))*1099511628211L;
         return h==0?1:h;
     }
-    static int id(int x,int z){return x/12+24*(z/12);}
+    static int cellSize(World w){return w.width>288?3:4;}
+    // Existing 24 by 24 habitats and slots 576..639 for the zoo keep their identities.
+    static int id(int x,int z){
+        int i=x/12,j=z/12;
+        return i<24&&j<24?i+24*j:1024+i+32*j;
+    }
+    static int column(int id){return id>=1024?(id-1024)%32:id%24;}
+    static int row(int id){return id>=1024?(id-1024)/32:id/24;}
     static String clean(String s){
         String n=s.trim();
         if(n.isEmpty()||n.length()>16||n.codePoints().anyMatch(c->Character.isISOControl(c)||Character.getType(c)==Character.FORMAT||Character.getType(c)==Character.SURROGATE))
@@ -57,7 +64,7 @@ final class Pets {
             this.id=id;this.kind=kind;this.owner=owner;this.name=clean(name);this.mode=mode;
             this.x=x;this.y=y;this.z=z;px=x+.5f;py=y+1;pz=z+.5f;
             model=mode==ZOO?new Wildlife.Animal(kind,x,y,z,0,0,0,id):
-                new Wildlife.Animal(kind,id%24*12,0,id/24*12,0,0,0,id);
+                new Wildlife.Animal(kind,column(id)*12,0,row(id)*12,0,0,0,id);
             model.pet=this;
         }
         Pet change(long who,String next,int command){
@@ -141,7 +148,7 @@ final class Pets {
                 if(p.born<=0||p.born>9999999999999L||mode!=ZOO||kind>Wildlife.DUCK)throw new IOException("Tieralter");
             }
             boolean valid=mode==ZOO?Zoo.validId(id,kind):
-                kind<=Wildlife.CAT&&mode<=ROAM&&w.contains(id%24*12,1,id/24*12);
+                kind<=Wildlife.CAT&&mode<=ROAM&&w.contains(column(id)*12,1,row(id)*12)&&id==id(column(id)*12,row(id)*12);
             if(!valid||owner==0||!w.contains(x,y,z)||y<1||!p.encode().equals(value))throw new IOException("Haustierdaten");
             return p;
         }catch(IllegalArgumentException ex){throw new IOException("Haustierdaten",ex);}

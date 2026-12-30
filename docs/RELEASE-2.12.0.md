@@ -1,4 +1,4 @@
-# 2.12.0 · Spiel und Spaß (Entwurf)
+# 2.12.0 · Spiel und Spaß
 
 Öffne **Menü → Spiel und Spaß**. Die Geräte funktionieren in bestehenden Welten. Für Onlinewelten bitte alle Geräte auf den gleichen Stand bringen. Ältere Versionen kennen die neuen Einrichtungen nicht.
 

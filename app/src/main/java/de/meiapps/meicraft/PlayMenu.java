@@ -97,6 +97,7 @@ final class PlayMenu {
     void main(OnlineSession s){
         Page p=new Page(s==null?a.active.label():s.name+" · Online",true);
         p.row("Weiterbauen","Zurück in die Welt",null,0xffffdb76);
+        p.tile("homePoint","Unsere Welt","Zuhause, Reisen, Jahreszeiten und Schätze",()->new JourneyMenu(this).open(),0xff32634d);
         p.row("Weltkarte","Orte markieren und Ziele finden",g.map::open);
         p.tile("fun0","Spiel und Spaß","Spielgeräte, Rennen, Fußball und Verstecken",()->new PlaygroundMenu(this).open(),0xff704084);
         p.tile("village","Dorf","Bewohner finden, tauschen und helfen",()->new VillageMenu(this).open(),0xff476328);

@@ -121,7 +121,7 @@ final class Wildlife {
         return species;
     }
     void find(World w,int i,int j){
-        if(w.pets.all.containsKey(i+24*j))return;
+        if(w.pets.all.containsKey(Pets.id(i*12,j*12)))return;
         long seed=Materials.hash(w.seed,i,0,j);
         for(int k=0;k<16;k++){
             long h=Materials.hash(seed,k,1,1);

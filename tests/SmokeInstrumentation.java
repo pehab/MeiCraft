@@ -776,6 +776,7 @@ public final class SmokeInstrumentation extends Instrumentation {
     check(activity.kids.canStop(),"speech stop visible");
     activity.kids.stopButton.getContentView().performClick();
     check(!activity.kids.canStop()&&autoRead==activity.kids.automatic,"cancel keeps setting");
+    for(int i=0;i<6;i++)check(activity.kids.art.icon("season"+i,42).getIntrinsicWidth()>0,"season picture");
     for(int i=0;i<12;i++)check(activity.kids.art.icon("fun"+i,42).getIntrinsicWidth()>0,"playground picture");
     for(String symbol:new String[]{"village","person2","trade6","stopSpeech","treasure","clue5","site4","prize1","heart","star","paw","train","coach","freight","truck","wheel","anchor"})check(activity.kids.art.icon(symbol,42).getIntrinsicWidth()>0,"transport picture");
     for(int i=0;i<Furniture.NAMES.length;i++)check(activity.kids.art.icon("room"+i,42).getIntrinsicWidth()>0,"room picture");
@@ -812,6 +813,13 @@ public final class SmokeInstrumentation extends Instrumentation {
   chooseWorld(activity,"Burg am See");check(activity.active.id.equals(original)&&activity.library.list().size()==initial,"world selection still works after active and inactive deletion");
   File root=new File(activity.getCacheDir(),"isolated-delete-"+System.nanoTime());WorldLibrary isolated=new WorldLibrary(root);SavedWorld creative=SavedWorld.legacy(0),story=SavedWorld.legacy(1);
   byte[] snapshot=game.world.encode();WorldLibrary.write(isolated.file(creative),snapshot);isolated.describe(creative);WorldLibrary.write(new android.util.AtomicFile(new File(root,"world.mcworld.bak")),snapshot);
+  SavedWorld backupSource=isolated.importCopy("Sicherungstest",snapshot);
+  isolated.checkpoint(backupSource,System.currentTimeMillis());
+  check(isolated.backups(backupSource).size()==1,"automatic snapshot");
+  SavedWorld restoredCopy=isolated.restore(backupSource,0,isolated.date(backupSource,0));
+  check(!restoredCopy.id.equals(backupSource.id)&&java.util.Arrays.equals(snapshot,isolated.file(restoredCopy).readFully()),"restore as independent copy");
+  isolated.delete(backupSource);isolated.delete(restoredCopy);
+  check(isolated.backups(backupSource).isEmpty()&&isolated.date(backupSource,0)==0,"cleanup backups");
   isolated.delete(creative);check(isolated.list().size()==1&&!isolated.file(creative).getBaseFile().exists()&&!new File(root,"world.mcworld.bak").exists(),"legacy deletion removes the default save and its backup");
   WorldLibrary.write(isolated.file(creative),snapshot);check(isolated.list().size()==1,"a stale default-world snapshot cannot recreate a deleted world");
   boolean rejected=false;try{isolated.read(creative);}catch(IOException e){rejected=true;}check(rejected,"deleted default world cannot be silently regenerated");

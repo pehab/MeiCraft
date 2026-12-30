@@ -86,6 +86,20 @@ final class Pictures {
         p.setColor(color);c.drawRect(x,y,x+w,y+h,p);
     }
     void paint(Canvas c,String key){
+        if(key.equals("homePoint")){paint(c,"village");box(c,GOLD,14,9,4,4);return;}
+        if(key.equals("flagHome")){paint(c,"fun5");return;}
+        if(key.startsWith("season")){
+            int n=key.charAt(6)-'0';
+            if(n==0){paint(c,"cancel");return;}
+            if(n==1){
+                for(int j=0;j<4;j++){c.save();c.rotate(j*90,16,16);box(c,0xffffa7cd,12,2,8,11);c.restore();}
+                box(c,GOLD,11,11,10,10);
+            }else if(n==2){paint(c,"fun11");box(c,GOLD,10,10,12,12);}
+            else if(n==3){for(int j=0;j<6;j++)box(c,j%2==0?RED:GOLD,4+j*3,15-j*2,8,9);box(c,WOOD,3,24,5,4);}
+            else if(n==4){for(int j=0;j<4;j++){c.save();c.rotate(j*45,16,16);box(c,WHITE,14,2,4,28);c.restore();}}
+            else{box(c,LEAF,3,3,12,12);box(c,GOLD,17,3,12,12);box(c,RED,3,17,12,12);box(c,WHITE,17,17,12,12);}
+            return;
+        }
         if(key.equals("room13"))key="fun0";
         if(key.startsWith("fun")){
             int k=Integer.parseInt(key.substring(3));

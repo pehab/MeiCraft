@@ -25,6 +25,7 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
             if(member==null){try{root=f.get(s.base());}catch(FirebaseRest.Failure e){if(e.status!=403)throw e;}if(root==null)f.commit(new JSONArray().put(s.memberWrite()));}
             if(root==null)root=f.get(s.base());if(root==null)throw new IOException("Diese Welt existiert nicht.");JSONObject data=root.getJSONObject("fields");
             s.terrainVersion=data.has("terrain")?FirebaseRest.integer(data,"terrain"):1;if(s.terrainVersion<1||s.terrainVersion>2)throw new IOException("Bitte App aktualisieren: Landschaftsversion.");s.owner=FirebaseRest.string(data,"owner");s.name=FirebaseRest.string(data,"name");s.seed=integer(data,"seed");s.side=FirebaseRest.integer(data,"side");s.invitation=new OnlineWorld(s.invitation.id,FirebaseRest.string(data,"invite"));protocol=FirebaseRest.integer(data,"protocol");migrating=data.has("migration")&&FirebaseRest.string(data,"migration").equals("rtdb6");s.deletionOnly=data.getJSONObject("closed").getBoolean("booleanValue");
+            if(s.side<2||s.side>4)throw new IOException("Ungültige Weltgröße.");
             if(s.deletionOnly&&protocol<=5&&data.has("migration")&&FirebaseRest.string(data,"migration").equals("v5"))s.deletionOnly=false;
             if(s.deletionOnly)throw new IOException("Diese Welt wurde geschlossen.");
             if(protocol<6&&!s.owner())throw new IOException("Bitte zuerst den Weltbesitzer mit dieser Version verbinden lassen, damit der dauerhafte RTDB-Spielstand eingerichtet wird.");
@@ -119,7 +120,7 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
         // A portal may first appear while replaying the cache or the journal.
         // Extend the current join before exposing the world to the player.
         List<Integer> ids=new ArrayList<>();
-        for(int id:OnlineWorld.visibleSectors(s.px,s.pz,s.side,portalNetwork?420:82))ids.add(id);
+        for(int id:OnlineWorld.visibleSectors(s.px,s.pz,s.side,portalNetwork?World.W*s.side*2:82))ids.add(id);
         // Keep the shared pet registry in sync when a companion crosses a sector.
         if(!ids.contains(0))ids.add(0);
         try{for(int index=0;index<ids.size();index++){
@@ -128,6 +129,9 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
             if(s.closed)return;OnlineSession.Region r=s.regions.get(id);if(r==null){r=new OnlineSession.Region(id);s.regions.put(id,r);OnlineRegionCache.Snapshot cache=s.regionCache==null?null:s.regionCache.load(id);if(cache!=null){r.versions.putAll(cache.versions);r.types.putAll(cache.types);r.renewable.putAll(cache.renewable);r.heads.putAll(cache.heads);r.tags.putAll(cache.tags);r.revision=cache.revision;r.complete=true;FirebaseRest.DIAGNOSTICS.cacheRestored(cache.types.size());}}
             long announced=head.region(id);if(r.revision>announced)throw new IOException("Weltstand zurückgesetzt. Bitte erneut beitreten.");World tile=r.generated?null:OnlineTerrain.region(s.seed,id,s.side,s.terrainVersion);if(tile!=null){s.streaming=true;for(String key:r.types.keySet()){String[] xyz=key.split("_");int x=Integer.parseInt(xyz[0]),y=Integer.parseInt(xyz[1]),z=Integer.parseInt(xyz[2]);tile.set(x,y,z,r.types.get(key));metadata(r,x,y,z,r.types.get(key),r.tags.getOrDefault(key,""));}}
             boolean changed=announced!=r.revision||!r.complete;List<OnlineChange> delta=r.complete?OnlineChange.reconcile(id,r.revision,announced,r.heads,r.versions,r.own,tail):null;
+            // The current head already proves an untouched sector has no patches.
+            if(!r.complete&&s.side==4&&announced==0&&r.versions.isEmpty()&&r.own.isEmpty()&&
+                keys(head.chunks).stream().noneMatch(key->key.startsWith(id+"_")))delta=Collections.emptyList();
             if(delta==null)loadRegion(r,tile);else{for(OnlineChange c:delta)cell(r,tile,c.x,c.y,c.z,c.type,c.renewable,c.token,c.nature);if(!delta.isEmpty())FirebaseRest.DIAGNOSTICS.tailApplied(delta.size());}
             if(changed&&nature!=null)nature.changed(id);
             r.revision=head.region(id);r.ownChanges=0;r.own.clear();r.complete=true;r.heads.clear();r.heads.putAll(head.heads);
@@ -378,15 +382,17 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
             OnlineSession.Region region=s.regions.get(0);
             if(region==null||!region.generated)throw new IllegalArgumentException("Die Tierliste lädt noch");
             int id=old==null?next.id:old.id,slot=-1;
+            boolean zoo=(old==null?next:old).mode==Pets.ZOO;
+            int edge=Pets.cellSize(s.world);
             synchronized(s.world){
                 if(s.world.pets.all.get(id)!=old||old!=null&&old.owner!=Pets.owner(f.uid)||
                     next!=null&&(next.id!=id||next.owner!=Pets.owner(f.uid)))
                     throw new IllegalArgumentException("Das Tier hat sich inzwischen geändert");
                 if(old!=null)slot=old.slot;
-                else for(int i=0;i<(id>=Zoo.FIRST?Zoo.CELLS:16);i++){
+                else for(int i=0;i<(zoo?Zoo.CELLS:edge*edge);i++){
                     int cell=(id-Zoo.FIRST)*Zoo.CELLS+i;
-                    int x=id>=Zoo.FIRST?cell%96:(id%24)*4+i%4;
-                    int z=id>=Zoo.FIRST?cell/96:id/24*4+i/4;
+                    int x=zoo?cell%96:Pets.column(id)*edge+i%edge;
+                    int z=zoo?cell/96:Pets.row(id)*edge+i/edge;
                     String key=x+"_1_"+z;
                     if(s.world.get(x,1,z)==3&&(!region.versions.containsKey(key)&&!region.types.containsKey(key)||
                         "user".equals(region.tags.get(key))&&region.types.getOrDefault(key,0)==3)&&

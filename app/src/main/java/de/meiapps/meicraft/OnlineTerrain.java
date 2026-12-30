@@ -42,6 +42,7 @@ public final class OnlineTerrain {
         return Math.max(6,Math.min(World.H-6,(int)Math.round(h)));
     }
     static int height(long seed,int x,int z,int terrain){
+        if(terrain==Horizon.MOSAIC)return Horizon.height(seed,x,z);
         if(terrain<=2)return height(seed,x,z);
         double start=Math.hypot(x-48,z-48);
         double h;
@@ -70,6 +71,7 @@ public final class OnlineTerrain {
         return Math.hypot(x-64*i-ox,z-64*j-oz);
     }
     static int surface(long seed,int x,int z,int h,int terrain) {
+        if(terrain==Horizon.MOSAIC&&x>218&&z<128&&h<26)return 4;
         if(terrain==4)return h>=14&&(oasis(seed,x,z)<14||Math.hypot(x-48,z-48)<7)?1:4;
         if(terrain==3)return h<=World.SEA+1?4:1;
         if(h<=World.SEA+1)return 4;
@@ -85,20 +87,23 @@ public final class OnlineTerrain {
         if(tile.contains(x,y,z)&&tile.get(x,y,z)==0)tile.blocks[tile.idx(x,y,z)]=6;
     }
     public static World region(long seed,int sector,int side) {
-        if((side!=2&&side!=3)||sector<0||sector>=side*side)throw new IllegalArgumentException("Invalid online region");
+        if((side!=2&&side!=3&&side!=4)||sector<0||sector>=side*side)throw new IllegalArgumentException("Invalid online region");
         return area(seed,sector%side*World.W,sector/side*World.D);
     }
     public static World region(long seed,int sector,int side,int terrain){
-        if((side!=2&&side!=3)||sector<0||sector>=side*side)throw new IllegalArgumentException("Invalid online region");
-        return area(seed,sector%side*World.W,sector/side*World.D,terrain);
+        if((side!=2&&side!=3&&side!=4)||sector<0||sector>=side*side)throw new IllegalArgumentException("Invalid online region");
+        return area(seed,sector%side*World.W,sector/side*World.D,side==4&&terrain==10?Horizon.MOSAIC:terrain);
     }
     static World area(long seed,int x,int z){return area(seed,x,z,1);}
     static World area(long seed,int originX,int originZ,int terrain) {
+        boolean mosaic=terrain==Horizon.MOSAIC;
+        if(mosaic)terrain=10;
         boolean village=terrain>=10&&terrain<=13;
         if(village)terrain-=4;
         boolean expedition=terrain>=6&&terrain<=9;
         if(expedition)terrain-=4;
         if(terrain<1||terrain>5)throw new IllegalArgumentException("Unsupported terrain version");
+        if(mosaic)terrain=Horizon.MOSAIC;
         World tile=World.emptyOnlineTile(seed);tile.terrainVersion=terrain;
         for(int x=0;x<World.W;x++)for(int z=0;z<World.D;z++) {
             int gx=originX+x,gz=originZ+z,h=height(seed,gx,gz,terrain),top=surface(seed,gx,gz,h,terrain);
@@ -126,6 +131,7 @@ public final class OnlineTerrain {
             }
         tile.x=48.5f;tile.z=48.5f;tile.y=height(seed,originX+48,originZ+48,terrain)+2.62f;
         if(terrain>=2)MaterialTerrain.decorate(tile,originX,originZ,true);
+        if(mosaic)Horizon.falls(tile,originX,originZ);
         if(expedition)new Adventure(seed,true).build(tile,originX,originZ);
         else tile.forge.initialize(tile);
         if(village&&originX==0&&originZ==0)new Village(true).build(tile);

@@ -11,7 +11,7 @@ public final class OnlineWorldTests {
         for(String invalid:new String[]{"",invite.encode()+":extra",invite.encode().replace(":1:",":2:"),"https://example.com",invite.encode().substring(0,50)}){
             try{OnlineWorld.decode(invalid);throw new AssertionError("Accepted invalid invitation");}catch(IllegalArgumentException expected){}
         }
-        for(int side:new int[]{2,3})for(int sector=0;sector<side*side;sector++)for(int[] delta:new int[][]{{1,0},{-1,0},{0,1},{0,-1}}){int neighbor=OnlineWorld.neighbor(sector,side,delta[0],delta[1]);if(neighbor>=0)check(OnlineWorld.neighbor(neighbor,side,-delta[0],-delta[1])==sector,"Reversible region crossing");}
+        for(int side:new int[]{2,3,4})for(int sector=0;sector<side*side;sector++)for(int[] delta:new int[][]{{1,0},{-1,0},{0,1},{0,-1}}){int neighbor=OnlineWorld.neighbor(sector,side,delta[0],delta[1]);if(neighbor>=0)check(OnlineWorld.neighbor(neighbor,side,-delta[0],-delta[1])==sector,"Reversible region crossing");}
         check(OnlineWorld.neighbor(0,2,-1,0)==-1,"No wrapping at west edge");
         check(OnlineWorld.neighbor(3,2,1,0)==-1,"No wrapping at east edge");
         check(OnlineWorld.validBlock(0,1,95,16),"Valid boundary block");

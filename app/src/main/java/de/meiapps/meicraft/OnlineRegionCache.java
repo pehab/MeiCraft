@@ -30,7 +30,7 @@ final class OnlineRegionCache implements AutoCloseable {
         }
     }
     OnlineRegionCache(File directory,String worldId,long seed,int side){
-        if(!worldId.matches("[a-f0-9]{32}")||(side!=2&&side!=3))throw new IllegalArgumentException("Cache identity");
+        if(!worldId.matches("[a-f0-9]{32}")||(side!=2&&side!=3&&side!=4))throw new IllegalArgumentException("Cache identity");
         this.directory=directory;this.worldId=worldId;this.seed=seed;this.side=side;
     }
     File file(int region){if(region<0||region>=side*side)throw new IllegalArgumentException("Cache region");return new File(directory,worldId+"-"+region+".bin");}
@@ -85,7 +85,7 @@ final class OnlineRegionCache implements AutoCloseable {
         }
     }
     private void prune(){
-        File[] files=directory.listFiles((dir,name)->name.matches("[a-f0-9]{32}-[0-8]\\.bin"));if(files==null)return;
+        File[] files=directory.listFiles((dir,name)->name.matches("[a-f0-9]{32}-(?:[0-9]|1[0-5])\\.bin"));if(files==null)return;
         Arrays.sort(files,Comparator.comparingLong(File::lastModified));long total=0;for(File file:files)total+=file.length();
         for(File file:files){if(total<=MAX_TOTAL)break;long size=file.length();if(file.delete())total-=size;}
     }
