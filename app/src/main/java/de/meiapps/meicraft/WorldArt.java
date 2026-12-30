@@ -23,6 +23,8 @@ final class WorldArt {
             this.width=width;this.height=height;this.left=left;
             this.x=x;this.y=y;this.z=z;this.type=type;this.face=face;this.time=time;this.owner=owner;this.name=name;this.color=color;
         }
+        boolean framed;
+        Mark frame(boolean enabled){framed=enabled;return this;}
         boolean gate(){return face<0;}
         boolean alongX(){return face==-1;}
         boolean flat(){return face<=-3;}
@@ -65,7 +67,7 @@ final class WorldArt {
             ByteArrayOutputStream bytes=new ByteArrayOutputStream();
             try(DataOutputStream out=new DataOutputStream(bytes)){
                 boolean sized=gate()&&(width!=3||height!=3||left!=1);
-                out.writeByte(sized?9:gate()?5:6);out.writeByte(face);out.writeLong(time);out.writeLong(owner);out.writeByte(color);out.writeUTF(name);
+                out.writeByte(sized?9:gate()?5:framed?22:6);out.writeByte(face);out.writeLong(time);out.writeLong(owner);out.writeByte(color);out.writeUTF(name);
                 if(sized){out.writeByte(width);out.writeByte(height);out.writeByte(left);}
             }
             return "mech_"+Base64.getUrlEncoder().withoutPadding().encodeToString(bytes.toByteArray());
@@ -78,7 +80,7 @@ final class WorldArt {
     boolean dirty=true,locked;
     long expiry=Long.MAX_VALUE;
     // Marker versions 5, 6 and 9 use the same bounded journal field as switches (1–4).
-    static boolean special(String tag){return tag.startsWith("mech_Cf")||tag.startsWith("mech_Bg")||tag.startsWith("mech_Bf");}
+    static boolean special(String tag){return tag.startsWith("mech_Fg")||tag.startsWith("mech_Cf")||tag.startsWith("mech_Bg")||tag.startsWith("mech_Bf");}
     void update(World w,int x,int y,int z,int type,String tag)throws IOException{
         int k=w.idx(x,y,z);
         if(marks.remove(k)!=null)dirty=true;
@@ -88,9 +90,9 @@ final class WorldArt {
             long time=in.readLong(),owner=in.readLong();int color=in.readUnsignedByte();
             String name=in.readUTF();
             Mark m=version==9?new Mark(x,y,z,type,face,time,owner,name,color,in.readUnsignedByte(),in.readUnsignedByte(),in.readUnsignedByte())
-                :new Mark(x,y,z,type,face,time,owner,name,color);
+                :new Mark(x,y,z,type,face,time,owner,name,color).frame(version==22);
             if(!w.contains(x,y,z)||type<=0||type>=World.NAMES.length||Nature.liquid(type)||m.color>=16||m.time<0||m.time>Long.MAX_VALUE-DAY||
-                (version==5||version==9?(face>-1||face< -6)||type==Materials.COAL||!m.name.isEmpty():version!=6||face<0||face>=6||!OnlineWorld.playerName(m.name).equals(m.name))||in.read()!=-1)throw new IOException("Ungültige Blockmarkierung");
+                (version==5||version==9?(face>-1||face< -6)||type==Materials.COAL||!m.name.isEmpty():version!=6&&version!=22||face<0||face>=6||!OnlineWorld.playerName(m.name).equals(m.name))||in.read()!=-1)throw new IOException("Ungültige Blockmarkierung");
             put(w,m);
         }catch(IllegalArgumentException ex){throw new IOException("Ungültige Blockmarkierung",ex);}
     }
@@ -134,9 +136,9 @@ final class WorldArt {
         Iterator<Mark> it=marks.values().iterator();
         while(it.hasNext()){
             Mark m=it.next();
-            if(!m.gate()&&now>=m.time+DAY){it.remove();continue;}
+            if(!m.gate()&&!m.framed&&now>=m.time+DAY){it.remove();continue;}
             if(m.gate()){if(m.valid(w))gates.add(m);}
-            else expiry=Math.min(expiry,m.time+DAY);
+            else if(!m.framed)expiry=Math.min(expiry,m.time+DAY);
         }
         gates.sort(Comparator.comparingLong((Mark m)->m.time).thenComparingInt(m->w.idx(m.x,m.y,m.z)));
         Mark[] first=new Mark[World.NAMES.length];

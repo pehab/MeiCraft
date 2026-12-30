@@ -293,6 +293,20 @@ final class JournalChecks {
             ready(b);v(b).garden(ripe,ripe.harvest(b.world,System.currentTimeMillis()),"Ernte");drain(b,game);
             v(a).readSync();v(a).syncVisible(false);test.onGl(game,()->{});
             check(w.garden.plots.get(w.idx(66,44,66)).basket==1,"owner sees guest harvest");
+            v(a).commit(a.inventory,new OnlineChange(v(a).sequence+1,0,67,44,66,9,false,OnlineWorld.randomId(),"","parent","user"));
+            v(a).readSync();v(a).syncVisible(false);test.onGl(game,()->{});
+            Furniture.Item box=w.home.make(w,67,44,66,Furniture.CHEST,1,0);
+            ready(a);v(a).furnish(null,box,0,0,"Truhe");drain(a,game);
+            int shelfKey=w.idx(67,44,66),stockBefore=a.inventory.inventory[5],guestBefore=b.inventory.inventory[5];
+            Furniture.Item emptyBox=w.home.all.get(shelfKey);
+            check(emptyBox!=null&&stockBefore>=10,"chest ready");
+            ready(a);v(a).furnish(emptyBox,emptyBox,5,10,"Einlagern");drain(a,game);
+            v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
+            Furniture.Item sharedBox=b.world.home.all.get(shelfKey);
+            check(sharedBox!=null&&sharedBox.stock[5]==10&&a.inventory.inventory[5]==stockBefore-10,"guest sees chest deposit");
+            ready(b);v(b).furnish(sharedBox,sharedBox,5,-1,"Entnehmen");drain(b,game);
+            v(a).readSync();v(a).syncVisible(false);test.onGl(game,()->{});
+            check(w.home.all.get(shelfKey).total()==9&&b.inventory.inventory[5]==guestBefore+1,"guest withdrawal");
             Atlas.Pin port=new Atlas.Pin(w.pets.local,145,137,4,2,"Hafen");
             ready(a);v(a).pin(-1,null,port);drain(a,game);
             v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
@@ -304,7 +318,7 @@ final class JournalChecks {
             check(b.world.atlas.shared.isEmpty(),"shared pin removed");
             ready(a);v(a).pin(-1,null,port);drain(a,game);
         }finally{finish(a);finish(b);}
-        OnlineSession warm=session(activity,backend,invite,"parent");try{v(warm).start(false,"",2);test.onGl(game,()->{});check(warm.world.garden.plots.get(warm.world.idx(66,44,66)).basket==1,"garden after reconnect");check(warm.world.atlas.shared.size()==1,"map after reconnect");check(warm.world.pets.all.get(Zoo.FIRST+1).kind==Habitats.CHAMELEON,"zoo after reconnect");check(warm.inventory.inventory[18]>=999,"test supplies survive reconnect");check(warm.world.pets.all.get(Pets.id(52,52)).name.equals("Minka"),"named pet survives reconnect");check(warm.world.mechanics.links.containsKey(warm.world.idx(90,44,90)),"warm region cache retains switch metadata after reconnect");check(warm.world.ships.all.get(Ships.key(35,43,55)).dx==1,"reconnect at destination");}finally{finish(warm);}
+        OnlineSession warm=session(activity,backend,invite,"parent");try{v(warm).start(false,"",2);test.onGl(game,()->{});check(warm.world.garden.plots.get(warm.world.idx(66,44,66)).basket==1,"garden after reconnect");check(warm.world.atlas.shared.size()==1,"map after reconnect");check(warm.world.pets.all.get(Zoo.FIRST+1).kind==Habitats.CHAMELEON,"zoo after reconnect");check(warm.inventory.inventory[18]>=999&&warm.world.home.all.get(warm.world.idx(67,44,66)).total()==9,"supplies and stored blocks survive reconnect");check(warm.world.pets.all.get(Pets.id(52,52)).name.equals("Minka"),"named pet survives reconnect");check(warm.world.mechanics.links.containsKey(warm.world.idx(90,44,90)),"warm region cache retains switch metadata after reconnect");check(warm.world.ships.all.get(Ships.key(35,43,55)).dx==1,"reconnect at destination");}finally{finish(warm);}
     }
     void pressureTick(GameView game,World w)throws Exception{test.onGl(game,()->{game.mechanics.nextPlateScan=0;game.mechanics.plateRetry.clear();game.mechanics.tick(w,.25f);});}
     void pressureSelf(MainActivity activity,GameView game,OnlineSession a,Backend backend,Mechanics.Link plates)throws Exception{

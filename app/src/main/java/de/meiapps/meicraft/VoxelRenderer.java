@@ -116,7 +116,8 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             daylight*=1-.18f*overcast-.08f*world.weather.rain;
             GLES20.glClearColor(skyR,skyG,skyB,1);GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
             float dx=-(float)Math.sin(world.yaw)*(float)Math.cos(world.pitch),dy=(float)Math.sin(world.pitch),dz=-(float)Math.cos(world.yaw)*(float)Math.cos(world.pitch);
-            Matrix.setLookAtM(look,0,world.x,world.y,world.z,world.x+dx,world.y+dy,world.z+dz,0,1,0);Matrix.multiplyMM(matrix,0,projection,0,look,0);frustum.update(matrix);
+            float eyeHeight=world.y-(world.home.seat<0?0:.38f);
+            Matrix.setLookAtM(look,0,world.x,eyeHeight,world.z,world.x+dx,eyeHeight+dy,world.z+dz,0,1,0);Matrix.multiplyMM(matrix,0,projection,0,look,0);frustum.update(matrix);
             GLES20.glUseProgram(program);GLES20.glUniformMatrix4fv(mvp,1,false,matrix,0);GLES20.glUniform3f(camera,world.x,world.y,world.z);GLES20.glUniform3f(glassEye,world.x,world.y,world.z);GLES20.glUniform3f(fog,skyR,skyG,skyB);GLES20.glUniform1f(ambient,daylight);GLES20.glUniform1f(glassPass,0f);GLES20.glUniform1f(liquidTime,(now*1e-9f)%10000f);lampTimer-=dt;if(lampTimer<=0){findLamps();lampTimer=.5f;}GLES20.glUniform4fv(lamps,8,lampData,0);
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0);GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,texture);GLES20.glUniform1i(sampler,0);
             GLES20.glEnableVertexAttribArray(pos);GLES20.glEnableVertexAttribArray(uv);GLES20.glEnableVertexAttribArray(light);
@@ -164,6 +165,17 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
     }
     void findLamps(){
         java.util.Arrays.fill(lampData,0);float[] distances=lampDistances;java.util.Arrays.fill(distances,Float.MAX_VALUE);
+        for(Furniture.Item p:world.home.all.values()){
+            if(p.kind!=Furniture.LAMP||!p.on||!p.clear(world))continue;
+            Ships.Hull h=p.hull(world);
+            float x=p.px(h),y=p.y+1.82f,z=p.pz(h);
+            float d=(x-world.x)*(x-world.x)+(y-world.y)*(y-world.y)+(z-world.z)*(z-world.z);
+            if(d>144)continue;
+            for(int i=0;i<8;i++)if(d<distances[i]){
+                for(int j=7;j>i;j--){distances[j]=distances[j-1];System.arraycopy(lampData,(j-1)*4,lampData,j*4,4);}
+                distances[i]=d;lampData[i*4]=x;lampData[i*4+1]=y;lampData[i*4+2]=z;lampData[i*4+3]=1;break;
+            }
+        }
         int cx=(int)world.x,cy=(int)world.y,cz=(int)world.z;
         for(int x=cx-8;x<=cx+8;x++)for(int z=cz-8;z<=cz+8;z++)for(int y=cy-6;y<=cy+5;y++){
             int b=world.get(x,y,z);float heat=world.forge.heat(x,y,z);if(!Materials.luminous(b)&&!Materials.burning(world,x,y,z)&&heat<=0)continue;float d=(x+.5f-world.x)*(x+.5f-world.x)+(y+.5f-world.y)*(y+.5f-world.y)+(z+.5f-world.z)*(z+.5f-world.z);
@@ -712,7 +724,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             float phase=(world.forge.animation*.8f+(i%17)/17f)%1f;
             particle(x+(float)Math.sin(i+phase*5)*.24f,y+phase*.7f,z+(float)Math.cos(i+phase*4)*.24f,.055f,.055f,.055f,24);
         }
-        drawVegetation();drawGarden();
+        drawVegetation();drawGarden();drawRooms();
         drawResourceClues();
         drawLavaAtmosphere();
         drawMaterialEffects();
@@ -746,6 +758,94 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         creatureBuffer.position(3);GLES20.glVertexAttribPointer(uv,2,GLES20.GL_FLOAT,false,24,creatureBuffer);creatureBuffer.position(5);GLES20.glVertexAttribPointer(light,1,GLES20.GL_FLOAT,false,24,creatureBuffer);GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,creatures.size/6);
     }
     /** Deterministic, local-only foliage: no block IDs, save changes or network traffic. */
+    void drawRooms(){
+        for(Furniture.Item p:world.home.all.values()){
+            Ships.Hull h=p.hull(world);
+            float x=p.px(h),z=p.pz(h),y=p.y+1,dx=x-world.x,dz=z-world.z;
+            if(dx*dx+dz*dz>(lightEffects?400:900)||Math.abs(y-world.y)>18||
+               !frustum.intersects(x-1,y,z-1,x+1,y+2,z+1)||!p.clear(world))continue;
+            float r=p.angle(h);
+            int c=Furniture.COLORS[p.finish],wood=p.finish<3?c:0x985e38,dark=0x5d3626,gold=0xf5bd40;
+            switch(p.kind){
+                case Furniture.BED:
+                    actorPart(x,y,z,r,-.46f,0,-.49f,.92f,.27f,.98f,wood);
+                    actorPart(x,y,z,r,-.46f,.27f,-.48f,.92f,.16f,.96f,0xfff0d7);
+                    actorPart(x,y,z,r,-.47f,.36f,-.14f,.94f,.13f,.64f,c);
+                    actorPart(x,y,z,r,-.33f,.43f,-.46f,.66f,.11f,.26f,0xfffaf3);
+                    break;
+                case Furniture.CHAIR:case Furniture.TABLE:
+                    boolean chair=p.kind==Furniture.CHAIR;
+                    float edge=chair?.33f:.49f,top=chair?.4f:.74f;
+                    actorPart(x,y,z,r,-edge,top,-edge,2*edge,.11f,2*edge,c);
+                    for(int i=0;i<4;i++)actorPart(x,y,z,r,(i%2==0?-edge:edge-.11f),0,(i<2?-edge:edge-.11f),.11f,top,.11f,dark);
+                    if(chair)actorPart(x,y,z,r,-edge,.51f,-edge,2*edge,.47f,.09f,wood);
+                    break;
+                case Furniture.SOFA:
+                    actorPart(x,y,z,r,-.49f,0,-.4f,.98f,.3f,.8f,dark);
+                    actorPart(x,y,z,r,-.49f,.3f,-.42f,.98f,.57f,.17f,c);
+                    for(int i=0;i<2;i++){
+                        actorPart(x,y,z,r,i==0?-.49f:.36f,.3f,-.26f,.13f,.31f,.68f,c);
+                        actorPart(x,y,z,r,i==0?-.35f:.01f,.3f,-.25f,.34f,.18f,.65f,c);
+                    }
+                    break;
+                case Furniture.CUPBOARD:case Furniture.SHELF:
+                    actorPart(x,y,z,r,-.47f,0,-.45f,.94f,1.8f,.08f,dark);
+                    for(int i=0;i<2;i++)actorPart(x,y,z,r,i==0?-.47f:.39f,0,-.37f,.08f,1.8f,.59f,c);
+                    for(int i=0;i<4;i++)actorPart(x,y,z,r,-.4f,i*.57f,-.37f,.8f,.09f,.59f,c);
+                    if(p.kind==Furniture.CUPBOARD&&!p.on){
+                        for(int i=0;i<2;i++){
+                            actorPart(x,y,z,r,i==0?-.46f:.01f,.04f,.22f,.45f,1.72f,.08f,c);
+                            actorPart(x,y,z,r,i==0?-.12f:.05f,.85f,.3f,.07f,.15f,.06f,gold);
+                        }
+                    }else if(p.kind==Furniture.SHELF)for(int i=0;i<6;i++)
+                        actorPart(x,y,z,r,-.37f+.12f*i,.66f,-.16f,.11f,.32f+.06f*(i%3),.29f,Furniture.COLORS[i+2]);
+                    break;
+                case Furniture.DOOR:
+                    if(p.on)actorPart(x,y,z,r,-.49f,0,-.49f,.1f,1.99f,.98f,c);
+                    else{
+                        actorPart(x,y,z,r,-.49f,0,-.055f,.98f,1.99f,.11f,c);
+                        actorPart(x,y,z,r,.26f,.87f,-.11f,.12f,.12f,.22f,gold);
+                        for(int i=0;i<3;i++)actorPart(x,y,z,r,-.42f,.12f+i*.65f,-.06f,.84f,.055f,.12f,dark);
+                    }
+                    break;
+                case Furniture.WINDOW:
+                    for(int i=0;i<2;i++){
+                        actorPart(x,y,z,r,i==0?-.5f:.42f,0,-.07f,.08f,1,.14f,c);
+                        actorPart(x,y,z,r,-.42f,i==0?0:.92f,-.07f,.84f,.08f,.14f,c);
+                    }
+                    if(!p.on){
+                        actorPart(x,y,z,r,-.035f,.08f,-.05f,.07f,.84f,.1f,c);
+                        actorPart(x,y,z,r,-.42f,.47f,-.05f,.84f,.06f,.1f,c);
+                        actorPart(x,y,z,r,-.34f,.73f,-.02f,.11f,.05f,.04f,0xb4ebff);
+                    }
+                    break;
+                case Furniture.LAMP:
+                    actorPart(x,y,z,r,-.25f,0,-.25f,.5f,.09f,.5f,wood);
+                    actorPart(x,y,z,r,-.055f,.09f,-.055f,.11f,.61f,.11f,dark);
+                    actorPart(x,y,z,r,-.29f,.63f,-.29f,.58f,.33f,.58f,p.on?11:c);
+                    actorPart(x,y,z,r,-.3f,.6f,-.3f,.6f,.06f,.6f,c);
+                    actorPart(x,y,z,r,-.12f,.21f,.06f,.24f,.13f,.09f,p.on?0x9fe766:0xa83937);
+                    break;
+                case Furniture.RUG:
+                    actorPart(x,y,z,r,-.5f,.003f,-.5f,1,.029f,1,c);
+                    actorPart(x,y,z,r,-.4f,.033f,-.4f,.8f,.01f,.8f,0xffdc92);
+                    actorPart(x,y,z,r,-.35f,.044f,-.35f,.7f,.01f,.7f,c);
+                    break;
+                case Furniture.CURTAIN:
+                    actorPart(x,y,z,r,-.5f,1.9f,-.09f,1,.09f,.18f,gold);
+                    for(int j=0;j<8;j++)if(!p.on||j==0||j==7)
+                        actorPart(x,y,z,r,-.5f+j*.125f,.05f,-.08f+.055f*(j%2),.125f,1.85f,.11f,c);
+                    break;
+                case Furniture.CHEST:
+                    actorPart(x,y,z,r,-.44f,0,-.37f,.88f,.51f,.74f,c);
+                    actorPart(x,y,z,r,-.46f,.51f,-.39f,.92f,.18f,.78f,wood);
+                    for(int i=0;i<2;i++)actorPart(x,y,z,r,i==0?-.34f:.26f,0,-.4f,.08f,.7f,.8f,dark);
+                    actorPart(x,y,z,r,-.08f,.41f,.39f,.16f,.17f,.07f,gold);
+                    break;
+                default:break;
+            }
+        }
+    }
     void drawGarden(){
         if(world.garden.plots.isEmpty())return;
         long now=System.currentTimeMillis();
@@ -809,7 +909,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                 if(!frustum.intersects(x-1,world.y-10,z-1,x+2,world.y+11,z+2))continue;
                 int top=-1;
                 for(int y=World.H-2;y>=World.SEA;y--)if(world.get(x,y,z)==1&&world.get(x,y+1,z)==0){top=y;break;}
-                if(top<0||Math.abs(top+1-world.y)>9||world.garden.plots.containsKey(world.idx(x,top,z)))continue;
+                if(top<0||Math.abs(top+1-world.y)>9||world.home.reserved(world,x,top,z)||world.garden.plots.containsKey(world.idx(x,top,z)))continue;
                 float bx=x+.32f+((hash>>>8)&7)*.035f,bz=z+.32f+((hash>>>12)&7)*.035f;
                 int kind=(int)((hash>>>20)&7);
                 if(kind==0){

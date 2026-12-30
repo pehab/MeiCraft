@@ -39,6 +39,11 @@ final class ArtRenderer {
         }
         Bitmap b=Bitmap.createBitmap(512,128,Bitmap.Config.ARGB_8888);
         Canvas canvas=new Canvas(b);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        if(m.framed){
+            canvas.drawColor(0xff673a22);
+            p.setColor(0xffffcc74);canvas.drawRect(5,5,507,123,p);
+            p.setColor(0xff24393f);canvas.drawRect(10,10,502,118,p);
+        }
         p.setTypeface(Typeface.create(Typeface.SANS_SERIF,Typeface.BOLD_ITALIC));
         p.setTextAlign(Paint.Align.CENTER);p.setTextSize(100);
         p.setTextScaleX(Math.min(1,460/Math.max(1,p.measureText(m.name))));
@@ -86,3 +91,4 @@ final class ArtRenderer {
         glDrawArrays(GL_TRIANGLE_STRIP,0,4);
     }
 }
+

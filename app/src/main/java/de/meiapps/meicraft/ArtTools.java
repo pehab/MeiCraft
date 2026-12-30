@@ -87,7 +87,7 @@ final class ArtTools {
         if(face<0||!w.solid(x,y,z)||y==0){view.message("Eine feste Blockseite anvisieren");return;}
         int key=w.idx(x,y,z);
         WorldArt.Mark old=w.art.marks.get(key);
-        if(w.online&&w.art.reserved(x,y,z)||w.mechanics.at(w,x,y,z)!=null||old!=null&&(old.gate()||old.owner!=owner)){view.message("Dieser Block ist schon belegt");return;}
+        if(w.home.reserved(w,x,y,z)||w.online&&w.art.reserved(x,y,z)||w.mechanics.at(w,x,y,z)!=null||old!=null&&(old.gate()||old.owner!=owner)){view.message("Dieser Block ist schon belegt");return;}
         if(!add&&(old==null||old.face!=face)){view.message("Hier ist kein eigenes Graffiti");return;}
         WorldArt.Mark m=new WorldArt.Mark(x,y,z,w.get(x,y,z),face,now(),owner,name,color);
         if(w.online){submit(m,add);return;}
@@ -96,7 +96,7 @@ final class ArtTools {
     }
     boolean water(World w,int x,int y,int z){
         WorldArt.Mark m=w.art.frame(w,x,y,z,now());if(m==null)return false;
-        if(w.tracks.get(w,m.x,m.y,m.z)!=null||w.art.marks.containsKey(w.idx(m.x,m.y,m.z))||w.mechanics.at(w,m.x,m.y,m.z)!=null){view.message("Adressstein schon belegt");return true;}
+        if(w.home.reserved(w,m.x,m.y,m.z)||w.tracks.get(w,m.x,m.y,m.z)!=null||w.art.marks.containsKey(w.idx(m.x,m.y,m.z))||w.mechanics.at(w,m.x,m.y,m.z)!=null){view.message("Adressstein schon belegt");return true;}
         if(w.online){submit(m,true);return true;}
         if(w.story){String error=OnlineInventory.place(w.progress,10);if(!error.isEmpty()){view.message(error);return true;}}
         w.art.put(w,m);view.message("Portal · "+World.NAMES[m.type]);sound();return true;

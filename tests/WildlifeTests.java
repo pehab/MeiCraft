@@ -130,6 +130,34 @@ public final class WildlifeTests {
         desert.terrainVersion=2;desert.wildlife.nearby.clear();Zoo.trees(desert,desert.wildlife);
         if(!desert.wildlife.nearby.isEmpty())throw new AssertionError("outside desert");
     }
+    static void rooms()throws Exception{
+        World w=World.emptyOnlineTile(777);w.online=w.story=false;
+        for(int i=0;i<Furniture.NAMES.length;i++){
+            int x=20+i;
+            w.set(x,14,32,9);
+            Furniture.Item p=w.home.make(w,x,14,32,i,2,1);
+            w.home.validate(w,null,p);w.home.install(w,w.idx(x,14,32),p);
+            if(w.mine(x,14,32)||w.place(x,15,32,3))throw new AssertionError("protect floor and furniture");
+        }
+        int door=w.idx(26,14,32),chest=w.idx(31,14,32);
+        Furniture.Item panel=w.home.all.get(door);
+        if(!w.collides(26.5f,16.61f,32.5f))throw new AssertionError("closed door");
+        w.home.install(w,door,panel.style(2,1,true,0));
+        if(w.collides(26.5f,16.61f,32.5f))throw new AssertionError("open door");
+        w.progress.inventory[5]=11;
+        Furniture.Item full=w.home.all.get(chest).transfer(w.progress,5,10);
+        w.home.install(w,chest,full);
+        try{w.home.validate(w,full,null);throw new AssertionError("discarded contents");}catch(IllegalArgumentException expected){}
+        try{full.transfer(w.progress,5,10);throw new AssertionError("negative inventory");}catch(IllegalArgumentException expected){}
+        w.set(45,14,32,9);
+        WorldArt.Mark art=new WorldArt.Mark(45,14,32,9,0,1,1,"Bild",2).frame(true);
+        w.art.put(w,art);
+        w=World.decode(w.encode());
+        if(!w.art.marks.get(w.idx(45,14,32)).framed||!w.home.all.get(door).on||w.home.all.size()!=12)throw new AssertionError("rooms after restart");
+        if(w.progress.inventory[5]!=1||w.home.all.get(chest).transfer(w.progress,5,-10).total()!=0||w.progress.inventory[5]!=11)
+            throw new AssertionError("chest stock conservation");
+        if(Discovery.END>63||Discovery.furnishing(full)!=Discovery.END-1)throw new AssertionError("home catalog");
+    }
     static void garden()throws Exception{
         World w=World.emptyOnlineTile(777);w.online=w.story=false;
         for(int x=10;x<24;x++)for(int z=40;z<=44;z++)w.set(x,14,z,1);
@@ -167,7 +195,7 @@ public final class WildlifeTests {
         if(copy.garden.plots.containsKey(key))throw new AssertionError("removed soil");
     }
     public static void main(String[] args)throws Exception{
-        garden();
+        rooms();garden();
         zoo();
         pets();
         encounters();

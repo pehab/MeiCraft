@@ -2,9 +2,9 @@ package de.meiapps.meicraft;
 
 /** Stable bit numbers for the device's notebooks. Never seed entries from inventory. */
 final class Discovery {
-    static final int ANIMALS=0,MATERIALS=5,RECIPES=28,EXTRA=36,GARDEN=EXTRA+Habitats.NAMES.length,END=GARDEN+Garden.NAMES.length;
-    static final int[] FIRST={ANIMALS,MATERIALS,RECIPES,EXTRA,GARDEN,END};
-    static final String[] GROUP={"Tiere","Materialien","Geheimrezepte","Wildtiere","Garten"};
+    static final int ANIMALS=0,MATERIALS=5,RECIPES=28,EXTRA=36,GARDEN=EXTRA+Habitats.NAMES.length,HOME=GARDEN+Garden.NAMES.length,END=HOME+3;
+    static final int[] FIRST={ANIMALS,MATERIALS,RECIPES,EXTRA,GARDEN,HOME,END};
+    static final String[] GROUP={"Tiere","Materialien","Geheimrezepte","Wildtiere","Garten","Wohnen"};
     static final String[] ANIMAL={"Schaf","Hase","Ente","Hund","Katze"};
     static final String[] CLUES={
         "Auf der Wiese wächst ein weiches Fell.","Wer hüpft mit langen Ohren durchs Gras?",
@@ -41,12 +41,22 @@ final class Discovery {
         "Setze Eisenerz direkt über eine Lavaquelle und warte.",
         "Baue auf sechs Lavaquellen ein Rechteck aus zwei Spalten und drei Reihen.\n\nStein     Glas\nEisen     Eisen\nGlas       Stein\n\nNimm zwei Eisenblöcke. Die sechs Baublöcke werden zu einem Leuchtstein."
     };
+    static final int[] ROOM={Furniture.CHAIR,Furniture.LAMP,Furniture.CHEST};
+    static final String[] ROOM_HINTS={"Schau auf den Boden eines Stuhls.","Schau auf den Boden einer eingeschalteten Lampe.","Schau auf den Boden einer gefüllten Truhe."};
+    static int furnishing(Furniture.Item p){
+        if(p==null)return -1;
+        if(p.kind==Furniture.CHAIR)return HOME;
+        if(p.kind==Furniture.LAMP&&p.on)return HOME+1;
+        if(p.kind==Furniture.CHEST&&p.total()>0)return HOME+2;
+        return -1;
+    }
     static String title(int i){
+        if(i>=HOME)return Furniture.NAMES[ROOM[i-HOME]];
         if(i>=GARDEN)return Garden.NAMES[i-GARDEN];
         if(i>=EXTRA)return Habitats.NAMES[i-EXTRA];
         return i<MATERIALS?ANIMAL[i]:i<RECIPES?World.NAMES[i-MATERIALS+1]:World.NAMES[TO[i-RECIPES]];
     }
-    static String hint(int i){return i>=GARDEN?Garden.tip(i-GARDEN):i>=EXTRA?Habitats.HINTS[i-EXTRA]:i<RECIPES?CLUES[i]:RIDDLE[i-RECIPES];}
+    static String hint(int i){return i>=HOME?ROOM_HINTS[i-HOME]:i>=GARDEN?Garden.tip(i-GARDEN):i>=EXTRA?Habitats.HINTS[i-EXTRA]:i<RECIPES?CLUES[i]:RIDDLE[i-RECIPES];}
     static long bit(int i){return 1L<<i;}
     static long range(int start,int end){return bit(end)-bit(start);}
     static int count(long bits,int group){return Long.bitCount(bits&range(FIRST[group],FIRST[group+1]));}

@@ -89,6 +89,7 @@ final class GameView {
         drives.step(w,dt);
         boolean portals=art.ready(w,online);
         boolean riding=helm.tick(w,online,dt,fw,st,-tx*.004f)||sail(w,online,dt,fw,st)||rail.tick(w,online,dt);
+        if(w.home.sit(w,riding||len>.12f||vertical!=0)){riding=true;resetMotion();}
         for(int i=0;!riding&&i<steps;i++){
             float vx=dx+pushX,vz=dz+pushZ;
             if((!w.online||online.canMove(w.x+vx*step,w.z))&&!w.collides(w.x+vx*step,w.y,w.z))w.x+=vx*step;
@@ -118,7 +119,12 @@ final class GameView {
             }
         }
         boolean beforeRainbow=w.weather.rainbow;
-        w.weather.tick(w.seed,time);w.wildlife.tick(w,time);
+        w.weather.tick(w.seed,time);
+        if(w.home.wakeUntil>time&&w.home.wakeUntil-time<=720000){
+            if(w.online)w.weather.solarTime=0;
+            else if(!w.story)w.weather.dusk=0;
+        }
+        w.wildlife.tick(w,time);
         if(!beforeRainbow&&w.weather.rainbow&&w.wildlife.bow!=null)
             message("Regenbogen! Schau auf die Weltkarte unter Ziele.");
         if(!activity.paused)book.observe(w,dt,target);

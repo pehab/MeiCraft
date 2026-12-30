@@ -86,6 +86,53 @@ final class Pictures {
         p.setColor(color);c.drawRect(x,y,x+w,y+h,p);
     }
     void paint(Canvas c,String key){
+        if(key.startsWith("finish")){
+            int f=Integer.parseInt(key.substring(6));
+            box(c,INK,2,4,28,25);box(c,0xff000000|Furniture.COLORS[f],3,3,26,24);
+            if(f<3)for(int i=1;i<4;i++)box(c,0x77512912,3,3+i*6,26,1);
+            box(c,0x55ffffff,5,5,21,2);return;
+        }
+        if(key.startsWith("room")){
+            int k=Integer.parseInt(key.substring(4)),dark=0xff633922;
+            switch(k){
+                case Furniture.BED:
+                    box(c,dark,2,11,4,17);box(c,dark,26,17,4,11);box(c,WOOD,3,20,26,4);
+                    box(c,WHITE,6,14,7,6);box(c,RED,13,13,16,7);break;
+                case Furniture.CHAIR:case Furniture.TABLE:
+                    for(int i=0;i<2;i++)box(c,dark,5+i*18,16,4,12);
+                    box(c,WOOD,2,13,28,5);
+                    if(k==Furniture.CHAIR){box(c,WOOD,4,3,4,11);box(c,GOLD,4,3,16,5);}
+                    break;
+                case Furniture.SOFA:
+                    box(c,dark,4,19,24,8);box(c,BLUE,4,7,24,15);box(c,SEA,6,15,20,6);
+                    box(c,BLUE,1,13,5,10);box(c,BLUE,26,13,5,10);break;
+                case Furniture.CUPBOARD:case Furniture.SHELF:case Furniture.DOOR:
+                    box(c,dark,5,2,22,28);box(c,WOOD,7,4,18,24);
+                    if(k==Furniture.SHELF){
+                        for(int j=0;j<3;j++){
+                            box(c,dark,7,10+8*j,18,2);
+                            for(int i=0;i<4;i++)box(c,0xff000000|Furniture.COLORS[(i+j)%5+2],8+4*i,5+8*j,3,5);
+                        }
+                    }else if(k==Furniture.CUPBOARD){
+                        box(c,dark,15,4,2,24);box(c,GOLD,11,15,3,4);box(c,GOLD,18,15,3,4);
+                    }else{box(c,SEA,10,6,12,9);box(c,GOLD,20,18,4,4);}
+                    break;
+                case Furniture.WINDOW:case Furniture.CURTAIN:
+                    box(c,WOOD,3,4,26,24);box(c,SEA,5,6,22,20);box(c,WHITE,15,6,2,20);box(c,WHITE,5,15,22,2);
+                    if(k==Furniture.CURTAIN){box(c,GOLD,1,2,30,3);box(c,RED,2,5,8,24);box(c,RED,22,5,8,24);}
+                    break;
+                case Furniture.LAMP:
+                    box(c,WOOD,14,12,4,15);box(c,dark,8,25,16,4);
+                    box(c,GOLD,7,4,18,11);box(c,GOLD,4,10,24,7);box(c,CREAM,12,17,8,3);break;
+                case Furniture.RUG:
+                    box(c,CREAM,2,6,28,20);box(c,RED,4,7,24,18);box(c,GOLD,7,10,18,12);box(c,RED,10,12,12,8);break;
+                case Furniture.CHEST:
+                    box(c,WOOD,2,6,28,21);box(c,dark,6,6,3,21);box(c,dark,23,6,3,21);
+                    box(c,dark,2,13,28,3);box(c,GOLD,13,12,6,8);break;
+                default:break;
+            }
+            return;
+        }
         if(key.startsWith("garden")){
             int k=Integer.parseInt(key.substring(6)),color=0xff000000|Garden.COLOR[k];
             if(k>=Garden.HIVE){

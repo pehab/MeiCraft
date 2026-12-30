@@ -137,6 +137,21 @@ public final class ShipTests {
         check(scan(limit,10,13,10).parts.size()==4096,"maximum raft");
         limit.set(10,14,10,9);reject(()->scan(limit,10,13,10));
     }
+    static void cabin()throws Exception{
+        World w=sea();
+        Furniture.Item chair=w.home.make(w,23,13,23,Furniture.CHAIR,3,0);
+        int k=w.idx(23,13,23);w.home.install(w,k,chair);
+        Hull h=scan(w,22,13,23);
+        w.ships.update(w,h.helm,h.encode());h=w.ships.all.get(h.helm);
+        h.pose(3,1,(float)Math.PI/2);
+        check(chair.hull(w)==h&&Math.abs(chair.px(h)-25.5f)<.01f&&Math.abs(chair.pz(h)-23.5f)<.01f,"chair rotates with deck");
+        w.home.seat=k;
+        check(w.home.sit(w,false)&&Math.abs(w.x-25.5f)<.01f,"sit on deck");
+        check(!w.home.sit(w,true)&&w.home.seat<0,"stand up");
+        w.x=25.5f;w.z=23.5f;w.pitch=-1.55f;
+        int[] hit=w.home.target(w);
+        check(hit!=null&&hit[0]==23&&hit[1]==13&&hit[2]==23,"select chair on moved hull");
+    }
     static void liveRide()throws Exception{
         World w=sea();w.online=true;
         Hull h=scan(w,22,13,23);h.bow=0;
@@ -161,7 +176,7 @@ public final class ShipTests {
         check(!guest.project(trail,h,11500,11500,32,w.y,24.5f,p),"walk off");
     }
     public static void main(String[] args)throws Exception{
-        liveRide();
+        cabin();liveRide();
         pirate();
         maneuver();
         speedTest(3,0,7.2f);

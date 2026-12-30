@@ -100,6 +100,7 @@ final class PlayMenu {
         p.row("Weltkarte","Orte markieren und Ziele finden",g.map::open);
         p.row("Entdeckerbuch",g.book.summary(),g.book::open);
         p.row("Mein Zoo","Gesammelte Tiere ins Gehege setzen",()->new PetControls(g).zoo());
+        p.tile("room0","Wohnen","Schau auf den Boden oder ein Möbelstück. Hier kannst du einrichten.",()->new HomeControls(this).open(),0xff844b32);
         p.tile("garden7","Mein Garten","Schau auf Gras, Erde, Wasser oder Holz. Hier kannst du pflanzen und ernten.",this::garden,0xff32634d);
         p.row("Meine Haustiere","Rufen, warten lassen oder umbenennen",()->new PetControls(g).list());
         p.row("Bauwerkzeuge","Schalter, Aufzüge, Bahnen, Schiffe und Farben",this::tools);
@@ -165,7 +166,7 @@ final class PlayMenu {
             String result;
             synchronized(world){
                 int x=hit[0],y=hit[1],z=hit[2],id=world.idx(x,y,z);
-                if(world.garden.plots.get(id)!=old)throw new IllegalArgumentException("Öffne den Garten noch einmal.");
+                if(world.home.reserved(world,x,y,z)||world.garden.plots.get(id)!=old)throw new IllegalArgumentException("Öffne den Garten noch einmal.");
                 long now=System.currentTimeMillis();
                 Garden.Plot next=k<0?null:old==null?world.garden.plant(world,x,y,z,k,now):old.harvest(world,now);
                 result=k<0?"Entfernt":old==null?Garden.NAMES[k]+" · "+Garden.tip(k):"Im Korb · "+next.basket+" "+Garden.GOODS[k];
