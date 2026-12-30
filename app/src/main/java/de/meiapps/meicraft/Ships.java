@@ -87,9 +87,10 @@ final class Ships {
     static int near(int p,int[] d){return key(x(p)+d[0],y(p)+d[1],z(p)+d[2]);}
     static boolean large(String s){return s.startsWith("mech_D")&&s.length()>6&&"ABCDEFGHIJKLMNOP".indexOf(s.charAt(6))>=0;}
     static boolean tag(String s){return large(s)||s.startsWith("mech_C")&&s.length()>6&&"ghijklmnopqrstuvwxyz0123456789-_".indexOf(s.charAt(6))>=0;}
-    static Hull scan(World w,int a,int b,int c){
+    static Hull scan(World w,int a,int b,int c){return scan(w,a,b,c,false);}
+    static Hull scan(World w,int a,int b,int c,boolean road){
         require(w.solid(a,b,c)&&!w.home.all.containsKey(w.idx(a,b,c)),"Einen freien festen Steuerblock anvisieren");
-        Hull h=new Hull(key(a,b,c));
+        Hull h=new Hull(key(a,b,c));h.road=road;
         ArrayDeque<Integer> q=new ArrayDeque<>();q.add(h.helm);h.parts.add(h.helm);
         boolean afloat=false;
         while(!q.isEmpty()){
@@ -99,6 +100,7 @@ final class Ships {
                 w.mechanics.at(w,i,j,k)==null&&!w.art.marks.containsKey(w.idx(i,j,k)),"Mechanik oder Markierung im Rumpf");
             for(int[] d:DIR){
                 int u=i+d[0],v=j+d[1],t=k+d[2];
+                if(road&&d[1]<0&&w.get(i,j,k)==Materials.COAL)continue;
                 if(w.get(u,v,t)==10&&v<=j)afloat=true;
                 if(w.solid(u,v,t)&&h.parts.add(key(u,v,t))){
                     require(h.parts.size()<=LIMIT,"Mehr als 4.096 feste Blöcke · Verbindung zu Steg oder Grund prüfen");
@@ -106,13 +108,39 @@ final class Ships {
                 }
             }
         }
-        require(afloat,"Kein Kontakt zum Wasser");
+        if(road){
+            int low=World.H,wheels=0;
+            for(int p:h.parts)low=Math.min(low,y(p));
+            for(int p:h.parts)if(y(p)==low){
+                require(w.get(x(p),low,z(p))==Materials.COAL&&w.solid(x(p),low-1,z(p)),
+                    "Unten nur Kohleräder auf ebener Straße. Bauhilfen entfernen.");
+                wheels++;
+            }
+            require(wheels>=2,"Mindestens zwei Kohleblöcke als Räder bauen");
+            require(h.thrust(w)>0,"Mindestens einen Glutstein einbauen");
+            require(h.fits(w),"Straße oder Räder prüfen");
+        }else require(afloat,"Kein Kontakt zum Wasser");
         h.encode();
         return h;
     }
     static float wrap(float r){return (float)Math.IEEEremainder(r,Math.PI*2);}
     static final class Hull {
         final int helm;
+        boolean road,anchored;
+        int bottom=-1,sails=-1;
+        int bottom(){
+            if(bottom<0){bottom=World.H;for(int p:parts)bottom=Math.min(bottom,y(p));}
+            return bottom;
+        }
+        float tailwind(World w){
+            if(road||!Float.isFinite(bow))return 0;
+            if(sails<0){
+                sails=0;
+                for(int p:parts)if(y(p)>bottom()+1&&w.get(x(p),y(p),z(p))==12)sails++;
+            }
+            float wind=(float)Math.cos(yaw+bow-w.weather.drift*6.2831853f);
+            return Math.min(3,sails*.12f)*Math.max(0,wind)*(.7f+.3f*w.weather.cloud);
+        }
         Set<Integer> parts=new LinkedHashSet<>();
         // Confirmed pose is kept separate from the on-screen pose, including on the pilot's device.
         float dx,dz,angle,ox,oz,yaw,cos=1,sin,speed,bow=Float.NaN;
@@ -189,7 +217,7 @@ final class Ships {
             return parts.contains(key((int)Math.floor(localX(a,c)),b,(int)Math.floor(localZ(a,c))));
         }
         Hull copy(){
-            Hull h=new Hull(helm);h.parts=parts;h.layout=layout;
+            Hull h=new Hull(helm);h.parts=parts;h.layout=layout;h.road=road;h.anchored=anchored;h.bottom=bottom;h.sails=sails;
             h.pose(ox,oz,yaw);h.dx=ox;h.dz=oz;h.angle=yaw;h.bow=bow;
             h.pilot=pilot;h.until=until;return h;
         }
@@ -202,7 +230,7 @@ final class Ships {
             }
             return false;
         }
-        boolean activeMotor(World w,int p){return w.get(x(p),y(p),z(p))==Materials.EMBER&&wet(w,p);}
+        boolean activeMotor(World w,int p){return w.get(x(p),y(p),z(p))==Materials.EMBER&&(road||wet(w,p));}
         int thrust(World w){
             int n=0;for(int p:parts)if(activeMotor(w,p)&&++n==12)break;
             return n;
@@ -214,7 +242,8 @@ final class Ships {
         }
         // One block per metre. At 100 blocks a motor still adds 1 m/s.
         float forwardLimit(World w){
-            return 2f+Math.min(12f,10f*thrust(w)/(float)Math.sqrt(parts.size()));
+            float power=thrust(w)/(float)Math.sqrt(parts.size());
+            return road?Math.min(18f,26f*power):2f+Math.min(12f,10f*power)+tailwind(w);
         }
         String obstruction;
         int obstructionX,obstructionY,obstructionZ;
@@ -234,6 +263,19 @@ final class Ships {
                 " · Drehung "+Math.round(Math.toDegrees(yaw))+"° · Wasser "+(water?"ja":"nein")+
                 " · aktive Motoren "+thrust(w)+" · Fußhöhe "+(w.y-1.6f);
         }
+        // Test both local frames, including a corner crossing another vehicle at an angle.
+        boolean touches(Hull other,float a,int b,float c){
+            float u=other.localX(a,c),v=other.localZ(a,c);
+            float cs=cos*other.cos+sin*other.sin,sn=sin*other.cos-cos*other.sin;
+            float radius=.4998f*(1+Math.abs(cs)+Math.abs(sn));
+            for(int i=(int)Math.floor(u-1);i<=Math.floor(u+1);i++)
+                for(int j=(int)Math.floor(v-1);j<=Math.floor(v+1);j++){
+                    float dx=i+.5f-u,dz=j+.5f-v;
+                    if(Math.abs(dx)<radius&&Math.abs(dz)<radius&&Math.abs(dx*cs-dz*sn)<radius&&
+                        Math.abs(dx*sn+dz*cs)<radius&&other.parts.contains(key(i,b,j)))return true;
+                }
+            return false;
+        }
         boolean fits(World w){
             bankX=bankZ=0;
             if(w.online&&!w.ships.fullMap&&Math.hypot(ox,oz)>56)return blocked("Zu weit vom Bauplatz",0,-1,0);
@@ -241,6 +283,11 @@ final class Ships {
             float radius=.5f*(Math.abs(cos)+Math.abs(sin))-.0001f;
             for(int p:parts){
                 float a=px(p),c=pz(p);int b=y(p);
+                if(road&&b==bottom()){
+                    int i=(int)Math.floor(a),k=(int)Math.floor(c);
+                    if(!w.solid(i,b-1,k)||w.ships.hidden.get(w.idx(i,b-1,k)))
+                        return blocked("Rad ohne Straße",i,b-1,k);
+                }
                 for(int u=(int)Math.floor(a-radius);u<=Math.floor(a+radius);u++)
                     for(int t=(int)Math.floor(c-radius);t<=Math.floor(c+radius);t++){
                         if(!overlaps(u+.5f-a,t+.5f-c,.5f))continue;
@@ -256,10 +303,10 @@ final class Ships {
                         }
                         if(block==10||w.get(u,b-1,t)==10)water=true;
                     }
-                if(!water&&wet(w,p))water=true;
-                if(w.ships.all.size()>1)for(Hull other:w.ships.all.values())if(other.helm!=helm&&other.at(a,b,c))return blocked("Anderes Schiff",(int)a,b,(int)c);
+                if(!road&&!water&&wet(w,p))water=true;
+                if(!w.ships.all.isEmpty())for(Hull other:w.ships.all.values())if(other.helm!=helm&&touches(other,a,b,c))return blocked(other.road?"Anderes Fahrzeug":"Anderes Schiff",(int)a,b,(int)c);
             }
-            return water||blocked("Kein Wasserkontakt",0,-1,0);
+            return road||water||blocked("Kein Wasserkontakt",0,-1,0);
         }
         boolean deck(float a,float b,float c){
             float feet=b-1.6f;
@@ -333,6 +380,7 @@ final class Ships {
             return move(w,ox+bankX*shift,oz+bankZ*shift,r,true);
         }
         boolean drive(World w,float dt,float forward,float steer,float swipe){
+            if(anchored){speed=0;return blocked(road?"Parkbremse":"Anker",0,-1,0);}
             // Fine throttle up to half stick, then blend to the normal motor limit.
             float throttle=forward;
             if(forward>0&&forward<1)throttle=forward*(.35f+.65f*forward);
@@ -404,6 +452,9 @@ final class Ships {
             java.nio.ByteBuffer buf=java.nio.ByteBuffer.allocate(28+data.length);
             buf.put(data,0,7).putFloat(dx).putFloat(dz).putFloat(angle).putFloat(bow);
             buf.putInt(pilot).putLong(until).put(data,7,data.length-7);
+            // The low seven bits hold dimensions up to 64. Geometry checksums stay unchanged.
+            if(road)buf.put(4,(byte)(data[4]|128));
+            if(anchored)buf.put(5,(byte)(data[5]|128));
             return "mech_"+Base64.getUrlEncoder().withoutPadding().encodeToString(buf.array());
         }
     }
@@ -426,6 +477,7 @@ final class Ships {
     }
     static byte[] layoutOf(java.nio.ByteBuffer buf){
         byte[] layout=Arrays.copyOf(buf.array(),13);
+        layout[4]&=127;layout[5]&=127;
         System.arraycopy(buf.array(),35,layout,7,6);return layout;
     }
     static Hull decode(World w,int helm,String value)throws IOException{
@@ -436,8 +488,10 @@ final class Ships {
             require(version==10||version==11||version==12,"Version");
             int a=x(helm)+buf.get(),b=y(helm)+buf.get(),c=z(helm)+buf.get();
             int l=buf.get(),m=buf.get(),n=buf.get();
+            boolean road=l<0,anchored=m<0;
+            if(version!=10){l&=127;m&=127;}
             require(l>0&&m>0&&n>0&&l<=SPAN&&m<World.H&&n<=SPAN&&b>0&&w.contains(a,b,c)&&w.contains(a+l-1,b+m-1,c+n-1)&&(version==12||l*m*n<=LEGACY_VOLUME),"Größe");
-            Hull h=new Hull(helm);h.original=value;
+            Hull h=new Hull(helm);h.original=value;h.road=road;h.anchored=anchored;
             if(version==10){h.dx=buf.getShort();h.dz=buf.getShort();}
             else{
                 h.dx=buf.getFloat();h.dz=buf.getFloat();h.angle=buf.getFloat();h.bow=buf.getFloat();
@@ -478,11 +532,11 @@ final class Ships {
         if(old!=null&&value.equals(old.original))return;
         Hull next=tag(value)?decode(w,helm,value):null;
         if(next!=null&&old!=null){
-            if(next.pilot==old.pilot&&old.liveTime>=next.until-8000&&old.liveTime>0){
+            if(!next.anchored&&next.pilot==old.pilot&&old.liveTime>=next.until-8000&&old.liveTime>0){
                 next.liveTime=old.liveTime;next.liveX=old.liveX;next.liveZ=old.liveZ;
                 next.liveAngle=old.liveAngle;next.liveBlend=old.liveBlend;
             }
-            next.pose(old.ox,old.oz,old.yaw);next.speed=old.speed;next.straightening=old.straightening;
+            next.pose(old.ox,old.oz,old.yaw);next.speed=next.anchored?0:old.speed;next.straightening=old.straightening;
             next.blend=.20f;
         }
         if(next==null)all.remove(helm);else all.put(helm,next);

@@ -86,6 +86,29 @@ final class Pictures {
         p.setColor(color);c.drawRect(x,y,x+w,y+h,p);
     }
     void paint(Canvas c,String key){
+        if(key.equals("anchor")){
+            box(c,CREAM,12,2,8,7);box(c,INK,14,4,4,3);box(c,CREAM,14,8,4,20);box(c,CREAM,6,11,20,3);
+            box(c,CREAM,7,23,18,4);box(c,CREAM,4,18,5,7);box(c,CREAM,23,18,5,7);return;
+        }
+        if(key.equals("wheel")){
+            box(c,INK,4,7,24,18);box(c,INK,7,4,18,24);box(c,CREAM,10,10,12,12);box(c,BLUE,14,14,4,4);return;
+        }
+        if(key.equals("truck")||key.equals("train")||key.equals("freight")||key.equals("coach")){
+            box(c,INK,2,21,28,4);
+            for(int i=0;i<2;i++){box(c,INK,5+15*i,22,7,7);box(c,CREAM,7+15*i,24,3,3);}
+            if(key.equals("train")){
+                box(c,RED,3,6,13,16);box(c,CREAM,6,8,7,6);box(c,GOLD,14,13,15,9);
+                box(c,INK,22,7,5,6);box(c,INK,20,5,9,3);box(c,GOLD,1,3,17,3);
+            }else if(key.equals("truck")){
+                box(c,SEA,3,8,15,14);box(c,GOLD,19,12,10,10);box(c,INK,21,13,7,5);
+            }else if(key.equals("coach")){
+                box(c,SEA,2,7,28,15);
+                for(int i=0;i<3;i++)box(c,CREAM,4+i*9,9,6,7);
+            }else{
+                box(c,GOLD,6,7,20,11);box(c,WOOD,2,14,28,8);box(c,INK,7,15,3,7);box(c,INK,22,15,3,7);
+            }
+            return;
+        }
         if(key.startsWith("finish")){
             int f=Integer.parseInt(key.substring(6));
             box(c,INK,2,4,28,25);box(c,0xff000000|Furniture.COLORS[f],3,3,26,24);

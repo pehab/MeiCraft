@@ -14,6 +14,11 @@ final class Tracks {
     static final class Node {
         final int x,y,z,kind,choice;
         Node a,b;
+        Railway.Train train;
+        Node with(Railway.Train value){
+            if(kind!=STATION)throw new IllegalArgumentException("Nur am Bahnhof");
+            Node n=new Node(x,y,z,kind,choice);n.train=value;return n;
+        }
         int degree;
         float ax,az,ay,bx,bz,by;
         Node(int x,int y,int z,int kind,int choice){
@@ -24,6 +29,8 @@ final class Tracks {
         // Journal version 8, reserved bytes keep this record within the shared wire contract.
         String encode(){
             byte[] data=new byte[15];data[0]=8;data[1]=(byte)kind;data[2]=(byte)choice;
+            if(train!=null)java.nio.ByteBuffer.wrap(data,3,12).putLong(train.epoch)
+                .put((byte)(train.coaches*8+train.vans)).put((byte)train.block).putShort((short)train.amount);
             return "mech_"+Base64.getUrlEncoder().withoutPadding().encodeToString(data);
         }
         int pairs(){return Math.max(1,degree*(degree-1)/2);}
@@ -56,6 +63,7 @@ final class Tracks {
     final Map<Integer,Node> nodes=new LinkedHashMap<>();
     final List<Node> stations=new ArrayList<>();
     boolean dirty;
+    final Railway railway=new Railway();
     final Ride ride=new Ride();
     static boolean tag(String value){return value.startsWith("mech_CA");}
     Node get(World w,int x,int y,int z){return nodes.isEmpty()||!w.contains(x,y,z)?null:nodes.get(w.idx(x,y,z));}
@@ -71,9 +79,15 @@ final class Tracks {
             byte[] data=Base64.getUrlDecoder().decode(value.substring(5));
             if(data.length!=15||!w.contains(x,y,z)||y==0)throw new IOException("Schienenposition ungültig");
             Node n=new Node(x,y,z,data[1],data[2]);
+            java.nio.ByteBuffer payload=java.nio.ByteBuffer.wrap(data,3,12);
+            long time=payload.getLong();
+            if(time!=0){
+                int cars=payload.get()&255;
+                n=n.with(new Railway.Train(time,cars/8,cars%8,payload.get()&255,payload.getShort()));
+            }
             if(!value.equals(n.encode()))throw new IOException("Schienendaten ungültig");
             Node old=get(w,x,y,z);
-            if(old==null||old.kind!=n.kind||old.choice!=n.choice)set(w,n);
+            if(old==null||!value.equals(old.encode()))set(w,n);
         }catch(IllegalArgumentException ex){throw new IOException("Schiene ungültig",ex);}
     }
     void link(World w){
@@ -90,16 +104,34 @@ final class Tracks {
             if(n.kind==STATION&&count>0)stations.add(n);
         }
         dirty=false;
+        railway.rebuild(w);
     }
     void validate(World w,int x,int y,int z){
         // A journal removal can arrive before the next animation frame.
         w.machines.rebuild(w);
         if(!w.solid(x,y,z)||y==0||w.get(x,y,z)==6)throw new IllegalArgumentException("Festen Unterbau anvisieren");
-        if(w.machines.occupied(w,x,y,z)||w.mechanics.at(w,x,y,z)!=null||
+        if(w.home.reserved(w,x,y,z)||w.machines.occupied(w,x,y,z)||w.mechanics.at(w,x,y,z)!=null||
             w.art.marks.containsKey(w.idx(x,y,z))||w.art.reserved(x,y,z))
             throw new IllegalArgumentException("Dieser Block ist bereits belegt");
         for(int h=1;h<=3;h++)if(w.solid(x,y+h,z)||w.machines.occupied(w,x,y+h,z))
             throw new IllegalArgumentException("Drei Blöcke über der Strecke freilassen");
+    }
+    boolean hasTrain(World w,int x,int y,int z){Node n=get(w,x,y,z);return n!=null&&n.train!=null;}
+    boolean trains(){for(Node n:nodes.values())if(n.train!=null)return true;return false;}
+    void writeTrains(DataOutputStream out,World w)throws IOException{
+        int count=0;for(Node n:nodes.values())if(n.train!=null)count++;
+        out.writeInt(count);
+        for(Node n:nodes.values())if(n.train!=null){out.writeInt(w.idx(n.x,n.y,n.z));out.writeUTF(n.encode());}
+    }
+    void readTrains(DataInputStream in,World w)throws IOException{
+        int count=in.readInt();if(count<0||count>nodes.size())throw new IOException("Zuganzahl");
+        while(count-->0){
+            int id=in.readInt();Node n=nodes.get(id);
+            if(n==null||n.kind!=STATION||n.train!=null)throw new IOException("Bahnhof");
+            update(w,n.x,n.y,n.z,in.readUTF());
+            if(nodes.get(id)==null||nodes.get(id).train==null)throw new IOException("Zug fehlt");
+        }
+        link(w);
     }
     void write(DataOutputStream out,World w)throws IOException{
         out.writeInt(nodes.size());
@@ -143,17 +175,18 @@ final class Tracks {
         }
         volatile Node node;
         float t,speed,vx,vy,vz;
-        int sign;
+        int sign,train=-1,car;
+        long trainEpoch;
         boolean airborne,departing;
         String notice="";
         boolean active(){return node!=null;}
-        void stop(String reason){node=null;airborne=false;notice=reason;speed=0;}
+        void stop(String reason){train=-1;node=null;airborne=false;notice=reason;speed=0;}
         void start(World w,Node station,int direction){
             link(w);
             if(station==null||station.kind!=STATION||get(w,station.x,station.y,station.z)!=station||
                 (direction>0?station.b:station.a)==null)throw new IllegalArgumentException("Station mit der Strecke verbinden");
             if(w.collides(station.x(.5f),station.y(.5f)+EYE,station.z(.5f)))throw new IllegalArgumentException("Station blockiert");
-            heading=incline=pan=tilt=0;
+            train=-1;heading=incline=pan=tilt=0;
             node=station;t=.5f;sign=direction;speed=5.5f;airborne=false;departing=true;notice="";
             place(w,1);
         }

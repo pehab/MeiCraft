@@ -137,6 +137,32 @@ public final class ShipTests {
         check(scan(limit,10,13,10).parts.size()==4096,"maximum raft");
         limit.set(10,14,10,9);reject(()->scan(limit,10,13,10));
     }
+    static void transport()throws Exception{
+        World w=World.emptyOnlineTile(777);w.online=w.story=false;
+        for(int x=14;x<34;x++)for(int z=10;z<33;z++)w.set(x,10,z,3);
+        for(int x=20;x<=22;x++)for(int z=18;z<=22;z++){
+            if(x!=21&&z%4==2)w.set(x,11,z,Materials.COAL);
+            w.set(x,12,z,x==20&&z==20?Materials.EMBER:9);
+        }
+        w.x=21.5f;w.y=14.61f;w.z=20.5f;
+        Hull car=scan(w,21,12,20,true);car.bow=0;
+        check(car.parts.size()==19&&car.thrust(w)==1,"wheels separate road from chassis");
+        w.ships.update(w,car.helm,car.encode());car=w.ships.aboard(w);
+        check(car.road&&car.drive(w,.1f,1,0,0)&&w.z<20.5f,"road drive");
+        check(!car.move(w,0,-10,0,true),"no driving over cliffs");
+        Hull parked=car.copy();parked.anchored=true;
+        w.ships.update(w,parked.helm,parked.encode());
+        World copy=World.decode(w.encode());
+        Hull brake=copy.ships.all.get(parked.helm);
+        check(brake.road&&brake.anchored&&!brake.drive(copy,.1f,1,0,0),"parking brake reload");
+        World ocean=sea();ocean.set(22,14,24,5);ocean.set(22,15,24,12);
+        Hull boat=scan(ocean,22,13,23);boat.bow=0;
+        check(boat.forwardLimit(ocean)>2,"snow sail with tailwind");
+        boat.bow=(float)Math.PI;
+        check(boat.forwardLimit(ocean)==2,"headwind");
+        boat.anchored=true;
+        check(decode(ocean,boat.helm,boat.encode()).anchored&&!boat.drive(ocean,.1f,1,0,0),"anchor");
+    }
     static void cabin()throws Exception{
         World w=sea();
         Furniture.Item chair=w.home.make(w,23,13,23,Furniture.CHAIR,3,0);
@@ -176,7 +202,7 @@ public final class ShipTests {
         check(!guest.project(trail,h,11500,11500,32,w.y,24.5f,p),"walk off");
     }
     public static void main(String[] args)throws Exception{
-        cabin();liveRide();
+        transport();cabin();liveRide();
         pirate();
         maneuver();
         speedTest(3,0,7.2f);

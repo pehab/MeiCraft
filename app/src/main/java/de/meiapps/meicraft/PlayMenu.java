@@ -100,6 +100,7 @@ final class PlayMenu {
         p.row("Weltkarte","Orte markieren und Ziele finden",g.map::open);
         p.row("Entdeckerbuch",g.book.summary(),g.book::open);
         p.row("Mein Zoo","Gesammelte Tiere ins Gehege setzen",()->new PetControls(g).zoo());
+        p.tile("train","Transport","Züge, Fahrzeuge, Schiffe und Anker",()->new TransportControls(g).open(),0xff275780);
         p.tile("room0","Wohnen","Schau auf den Boden oder ein Möbelstück. Hier kannst du einrichten.",()->new HomeControls(this).open(),0xff844b32);
         p.tile("garden7","Mein Garten","Schau auf Gras, Erde, Wasser oder Holz. Hier kannst du pflanzen und ernten.",this::garden,0xff32634d);
         p.row("Meine Haustiere","Rufen, warten lassen oder umbenennen",()->new PetControls(g).list());
@@ -189,6 +190,7 @@ final class PlayMenu {
         Page p=new Page("Bauwerkzeuge");
         p.row("Schalter und Türen","Blöcke bewegen und Druckplatten verbinden",g.mechanics::open);
         p.row("Aufzüge und Drehmotoren","Fahrstuhl, Riesenrad oder Karussell bauen",g.drives::menu);
+        p.tile("truck","Transport","Fahrzeuge, Bahn und Anker",()->new TransportControls(g).open(),0xff275780);
         p.row("Schienen und Achterbahn","Gleise, Weichen und Stationen setzen",g.rail::menu);
         p.row("Schiff · Steuerblock","Einen Block am Schiff anvisieren oder an Bord gehen",g.helm::menu);
         p.row("Sprühdose · Name und Farbe","Beschriften und bemalen",g.art::open);

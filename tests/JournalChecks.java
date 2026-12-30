@@ -246,6 +246,21 @@ final class JournalChecks {
             ready(a);a.progressAction(Story.TEST_SUPPLIES);drain(a,game);
             v(b).readSync();check(OnlineInventory.same(peer,b.inventory),"test supplies stay personal");
             check(a.world.progress.inventory[18]>=999&&a.world.progress.inventory[10]>=999,"test supplies reach online hotbar");
+            ready(a);v(a).rail(null,station,14);drain(a,game);
+            Tracks.Node consist=station.with(new Railway.Train(10000L,1,1,0,0));
+            ready(a);v(a).rail(station,consist,14);drain(a,game);
+            int bricks=a.inventory.inventory[7];
+            Tracks.Node loadedTrain=consist.with(consist.train.transfer(OnlineInventory.copy(a.inventory),7,10));
+            ready(a);v(a).rail(consist,loadedTrain,14,7,10);drain(a,game);
+            v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
+            Tracks.Node guestTrain=b.world.tracks.get(b.world,44,44,60);
+            check(guestTrain.train.amount==10&&a.inventory.inventory[7]==bricks-10,"freight and inventory reach peer");
+            int guestBricks=b.inventory.inventory[7];
+            ready(b);v(b).rail(guestTrain,consist,14,7,-10);drain(b,game);
+            v(a).readSync();v(a).syncVisible(false);test.onGl(game,()->{});
+            check(b.inventory.inventory[7]==guestBricks+10&&w.tracks.get(w,44,44,60).train.amount==0,"unload cargo once");
+            ready(a);v(a).rail(consist,station,14);drain(a,game);
+            ready(a);v(a).rail(station,null,14);drain(a,game);
             // Transport across two independent clients, through the same journal as player edits.
             for(int[] cell:new int[][]{{35,42,55,10},{36,42,55,10},{35,43,55,Materials.EMBER},{35,44,55,15}}){
                 OnlineChange event=new OnlineChange(v(a).sequence+1,0,cell[0],cell[1],cell[2],cell[3],false,OnlineWorld.randomId(),"","parent","user");
