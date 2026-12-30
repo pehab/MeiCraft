@@ -16,6 +16,7 @@ final class DiscoveryBook {
     final MainActivity a;
     final SharedPreferences prefs;
     volatile long bits;
+    volatile int treasures;
     int slot;
     long lastNotice;
     DiscoveryBook(GameView g){
@@ -23,6 +24,11 @@ final class DiscoveryBook {
         prefs=a.getSharedPreferences("discovery-books",0);
         slot=prefs.getInt("active",0);
         bits=prefs.getLong("found"+slot,0);
+        treasures=prefs.getInt("treasures"+slot,0)&63;
+    }
+    void reward(int kind){
+        treasures|=1<<kind;
+        prefs.edit().putInt("treasures"+slot,treasures).apply();
     }
     String profile(int i){return prefs.getString("name"+i,"Buch "+(i+1));}
     String summary(){return profile(slot)+"  ·  "+Long.bitCount(bits)+" von "+END+" entdeckt";}
@@ -109,6 +115,9 @@ final class DiscoveryBook {
                 String label=i==6?"Abzeichen  "+medals+"/"+MEDALS.length:GROUP[i]+"  "+count(bits,i)+"/"+(FIRST[i+1]-FIRST[i]);
                 tabs.addView(button(label,i==page?GREEN:PAPER,i==page?Color.WHITE:INK,()->{page=tab;refresh();}));
             }
+            tabs.addView(button("Schätze  "+Integer.bitCount(treasures)+"/6",PAPER,INK,()->{
+                dialog.dismiss();a.handler.post(()->new TreasureHunt(game).collection());
+            }));
             String[] tips={"Schau ein Tier aus der Nähe kurz an. Auch Haustiere zählen.",
                 "Halte das Fadenkreuz kurz auf einen Block in der Welt.",
                 "Bleib beim Experiment in der Nähe. Entdeckte Rezepte kannst du hier nachlesen.",
@@ -160,7 +169,7 @@ final class DiscoveryBook {
                 d.dismiss();
                 synchronized(game.world){
                     game.world.discovery.take();game.world.discovery.look(-1,0);
-                    slot=i;bits=prefs.getLong("found"+i,0);prefs.edit().putInt("active",i).apply();
+                    slot=i;treasures=prefs.getInt("treasures"+slot,0)&63;bits=prefs.getLong("found"+i,0);prefs.edit().putInt("active",i).apply();
                 }
                 refresh();
             }).setNegativeButton("Zurück",null).setPositiveButton("Mein Buch benennen",(d,i)->rename()).show();

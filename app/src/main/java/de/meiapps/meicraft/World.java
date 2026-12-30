@@ -18,6 +18,7 @@ public final class World {
     final Boat boat=new Boat();
     final Discovery discovery=new Discovery();
     final Atlas atlas=new Atlas();
+    Adventure adventure;
     final Furniture home=new Furniture();
     final Garden garden=new Garden();
     final Pets pets=new Pets();
@@ -39,12 +40,20 @@ public final class World {
     public World(long seed,boolean story){this(seed,story,true,1);}
     public static World fresh(long seed,boolean story){return new World(seed,story,true,Materials.TERRAIN);}
     World(long seed,boolean story,boolean caves){this(seed,story,caves,1);}
+    static World expedition(long seed,boolean story,int profile){
+        World w=fresh(seed,story,profile);
+        w.adventure=new Adventure(seed,false);
+        w.adventure.build(w,0,0);
+        return w;
+    }
     static World fresh(long seed,boolean story,int profile){return new World(seed,story,true,Materials.TERRAIN+profile);}
     World(long seed,boolean story,boolean caves,int terrain){this();int profile=Math.max(0,terrain-2);terrainVersion=terrain;this.seed=seed;this.story=story;flying=!story;selected=story?2:1;generate(profile);if(terrainVersion>=2)MaterialTerrain.decorate(this,0,0,false);nature.capture(this);survival.spawnX=x;survival.spawnZ=z;if(caves){nature.addCaves(this);if(story)Forge.ruin(this);}forge.initialize(this);}
     private World(){this(W,D);}
     private World(int width,int depth){this.width=width;this.depth=depth;blocks=new byte[width*H*depth];}
     static World onlineSpace(long seed,int side){if(side!=2&&side!=3)throw new IllegalArgumentException("Invalid online world size");World world=new World(W*side,D*side);world.seed=seed;world.online=true;world.story=true;world.progress.onlineTools=true;world.flying=false;world.selected=2;world.nature.flowEnabled=false;world.survival.enemiesEnabled=false;return world;}
-    static World onlineSpace(long seed,int side,int terrain){World w=onlineSpace(seed,side);w.terrainVersion=terrain;return w;}
+    static World onlineSpace(long seed,int side,int terrain){World w=onlineSpace(seed,side);w.terrainVersion=terrain>=6?terrain-4:terrain;
+        if(terrain>=6)w.adventure=new Adventure(seed,true);
+        return w;}
     static World emptyOnlineTile(long seed){World world=new World();world.seed=seed;world.online=true;world.story=true;world.progress.onlineTools=true;world.flying=false;world.selected=2;world.nature.flowEnabled=false;world.survival.enemiesEnabled=false;return world;}
     public int idx(int x,int y,int z){return (y*depth+z)*width+x;}
     public boolean contains(int x,int y,int z){return x>=0&&z>=0&&y>=0&&x<width&&z<depth&&y<H;}
@@ -112,7 +121,7 @@ public final class World {
     public boolean collides(float a,float b,float c){
         if(a<.3f||a>width-.3f||c<.3f||c>depth-.3f||b<1.62f||b>H+16)return true;
         for(int xx=(int)Math.floor(a-.28f);xx<=Math.floor(a+.28f);xx++)for(int yy=(int)Math.floor(b-1.60f);yy<=Math.floor(b+.15f);yy++)for(int zz=(int)Math.floor(c-.28f);zz<=Math.floor(c+.28f);zz++)if(solid(xx,yy,zz)&&!machines.hidden.get(idx(xx,yy,zz)))return true;
-        return home.blocked(this,a,b,c)||!ships.all.isEmpty()&&ships.collides(a,b,c)||!machines.rigs.isEmpty()&&machines.collides(a,b,c);
+        return adventure!=null&&adventure.blocked(this,a,b,c)||home.blocked(this,a,b,c)||!ships.all.isEmpty()&&ships.collides(a,b,c)||!machines.rigs.isEmpty()&&machines.collides(a,b,c);
     }
     public boolean overlapsPlayer(int a,int b,int c){return a+1>x-.28f&&a<x+.28f&&b+1>y-1.6f&&b<y+.15f&&c+1>z-.28f&&c<z+.28f;}
     public int[] ray(float distance){
@@ -127,12 +136,12 @@ public final class World {
     public byte[] encode()throws IOException{
         if(width!=W||depth!=D)throw new IOException("Online-Welten werden in Firebase gespeichert.");
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-        try(DataOutputStream out=new DataOutputStream(new GZIPOutputStream(bytes))){out.writeInt(0x4d454943);garden.plots.values().removeIf(p->get(p.x,p.y,p.z)!=p.soil);boolean hasTrains=tracks.trains(),hasRooms=hasTrains||!home.all.isEmpty(),hasGarden=hasRooms||!garden.plots.isEmpty(),hasPets=hasGarden||!pets.all.isEmpty(),hasShips=hasPets||!ships.all.isEmpty(),hasTracks=hasShips||!tracks.nodes.isEmpty(),hasRigs=hasTracks||!machines.rigs.isEmpty(),hasArt=hasRigs||!art.marks.isEmpty();out.writeInt(hasTrains?17:hasRooms?16:hasGarden?15:hasPets?14:hasShips?13:hasTracks?12:hasRigs?11:hasArt?10:9);out.writeLong(seed);out.writeInt(terrainVersion);out.writeFloat(x);out.writeFloat(y);out.writeFloat(z);out.writeFloat(yaw);out.writeFloat(pitch);out.writeInt(selected);out.writeBoolean(flying);out.writeInt(blocks.length);out.write(blocks);out.writeBoolean(story);out.writeInt(progress.chapter);out.writeInt(progress.iron);out.writeInt(progress.placed);out.writeInt(progress.glassPlaced);out.writeInt(progress.inventory.length);for(int count:progress.inventory)out.writeInt(count);out.writeInt(progress.buckets);out.writeBoolean(progress.sword);survival.write(out);nature.write(out);forge.write(out);nature.writeTrees(out,this);materials.write(out);mechanics.write(out);if(hasArt)art.write(out,this);if(hasRigs)machines.write(out,this);if(hasTracks)tracks.write(out,this);if(hasShips)ships.write(out);if(hasPets)pets.write(out);if(hasGarden)garden.write(this,out);if(hasRooms)home.write(this,out);if(hasTrains)tracks.writeTrains(out,this);}return bytes.toByteArray();
+        try(DataOutputStream out=new DataOutputStream(new GZIPOutputStream(bytes))){out.writeInt(0x4d454943);garden.plots.values().removeIf(p->get(p.x,p.y,p.z)!=p.soil);boolean hasTrains=adventure!=null||tracks.trains(),hasRooms=hasTrains||!home.all.isEmpty(),hasGarden=hasRooms||!garden.plots.isEmpty(),hasPets=hasGarden||!pets.all.isEmpty(),hasShips=hasPets||!ships.all.isEmpty(),hasTracks=hasShips||!tracks.nodes.isEmpty(),hasRigs=hasTracks||!machines.rigs.isEmpty(),hasArt=hasRigs||!art.marks.isEmpty();out.writeInt(adventure!=null?18:hasTrains?17:hasRooms?16:hasGarden?15:hasPets?14:hasShips?13:hasTracks?12:hasRigs?11:hasArt?10:9);out.writeLong(seed);out.writeInt(terrainVersion);out.writeFloat(x);out.writeFloat(y);out.writeFloat(z);out.writeFloat(yaw);out.writeFloat(pitch);out.writeInt(selected);out.writeBoolean(flying);out.writeInt(blocks.length);out.write(blocks);out.writeBoolean(story);out.writeInt(progress.chapter);out.writeInt(progress.iron);out.writeInt(progress.placed);out.writeInt(progress.glassPlaced);out.writeInt(progress.inventory.length);for(int count:progress.inventory)out.writeInt(count);out.writeInt(progress.buckets);out.writeBoolean(progress.sword);survival.write(out);nature.write(out);forge.write(out);nature.writeTrees(out,this);materials.write(out);mechanics.write(out);if(hasArt)art.write(out,this);if(hasRigs)machines.write(out,this);if(hasTracks)tracks.write(out,this);if(hasShips)ships.write(out);if(hasPets)pets.write(out);if(hasGarden)garden.write(this,out);if(hasRooms)home.write(this,out);if(hasTrains)tracks.writeTrains(out,this);}return bytes.toByteArray();
     }
     private static boolean validCount(int value){return value>=0&&value<=1000000;}
     public static World decode(byte[] bytes)throws IOException{
         World w=new World();try(DataInputStream in=new DataInputStream(new GZIPInputStream(new ByteArrayInputStream(bytes)))){
-            if(in.readInt()!=0x4d454943)throw new IOException("Unbekannter Spielstand");int format=in.readInt();if(format<1||format>17)throw new IOException("Unbekannte Speicher-Version");w.seed=in.readLong();if(format>=7){w.terrainVersion=in.readInt();if(w.terrainVersion<1||w.terrainVersion>5)throw new IOException("Unbekannte Landschaftsversion");}w.x=in.readFloat();w.y=in.readFloat();w.z=in.readFloat();w.yaw=in.readFloat();w.pitch=in.readFloat();w.selected=in.readInt();w.flying=in.readBoolean();
+            if(in.readInt()!=0x4d454943)throw new IOException("Unbekannter Spielstand");int format=in.readInt();if(format<1||format>18)throw new IOException("Unbekannte Speicher-Version");w.seed=in.readLong();if(format>=7){w.terrainVersion=in.readInt();if(w.terrainVersion<1||w.terrainVersion>5)throw new IOException("Unbekannte Landschaftsversion");}w.x=in.readFloat();w.y=in.readFloat();w.z=in.readFloat();w.yaw=in.readFloat();w.pitch=in.readFloat();w.selected=in.readInt();w.flying=in.readBoolean();
             if(!Float.isFinite(w.x)||!Float.isFinite(w.y)||!Float.isFinite(w.z)||!Float.isFinite(w.yaw)||!Float.isFinite(w.pitch)||w.x<.3f||w.x>W-.3f||w.z<.3f||w.z>D-.3f||w.y<1.62f||w.y>H+16||w.selected<1||w.selected>=(format<5?16:format<7?17:NAMES.length))throw new IOException("Ungültiger Spielstand");
             if(in.readInt()!=w.blocks.length)throw new IOException("Ungültige Weltgröße");in.readFully(w.blocks);for(byte b:w.blocks)if(b<0||b>=(format<5?16:format<7?17:NAMES.length))throw new IOException("Ungültiger Block");if(format>=2){w.story=in.readBoolean();w.progress.chapter=in.readInt();w.progress.iron=in.readInt();w.progress.placed=in.readInt();w.progress.glassPlaced=in.readInt();if(w.progress.chapter<0||w.progress.chapter>7||!validCount(w.progress.iron)||!validCount(w.progress.placed)||!validCount(w.progress.glassPlaced))throw new IOException("Ungültiger Story-Fortschritt");int count=in.readInt();if(count!=(format==2?15:format<5?16:format<7?17:w.progress.inventory.length))throw new IOException("Ungültiges Inventar");for(int i=0;i<count;i++){w.progress.inventory[i]=in.readInt();if(!validCount(w.progress.inventory[i]))throw new IOException("Ungültiger Vorrat");}if(w.story)w.flying=false;}
             if(format>=3){w.progress.buckets=in.readInt();w.progress.sword=in.readBoolean();if(!validCount(w.progress.buckets))throw new IOException("Ungültige Eimer");w.survival.read(in);}else{w.survival.spawnX=w.x;w.survival.spawnZ=w.z;}
@@ -149,6 +158,7 @@ public final class World {
             if(format>=15)w.garden.read(w,in);
             if(format>=16)w.home.read(w,in);
             if(format>=17)w.tracks.readTrains(in,w);
+            if(format>=18)w.adventure=new Adventure(w.seed,false);
             if(in.read()!=-1)throw new IOException("Zusätzliche Daten");
         }return w;
     }

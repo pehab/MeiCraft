@@ -771,7 +771,7 @@ public final class SmokeInstrumentation extends Instrumentation {
     android.widget.EditText suggested=new android.widget.EditText(activity);
     activity.kids.dice(suggested,Kids.WORLDS,true);
     check(suggested.length()>0,"world name without keyboard");
-    for(String symbol:new String[]{"train","coach","freight","truck","wheel","anchor"})check(activity.kids.art.icon(symbol,42).getIntrinsicWidth()>0,"transport picture");
+    for(String symbol:new String[]{"treasure","clue5","site4","prize1","heart","star","paw","train","coach","freight","truck","wheel","anchor"})check(activity.kids.art.icon(symbol,42).getIntrinsicWidth()>0,"transport picture");
     for(int i=0;i<Furniture.NAMES.length;i++)check(activity.kids.art.icon("room"+i,42).getIntrinsicWidth()>0,"room picture");
     for(int i=0;i<=Habitats.CHAMELEON;i++)check(activity.kids.art.icon("animal"+i,42).getIntrinsicWidth()>0,"animal picture");
    });

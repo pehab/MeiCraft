@@ -5,8 +5,8 @@ import java.util.*;
 
 /** One fixture anchored to a floor cell, in the same local coordinates as a hull. */
 final class Furniture {
-    static final int BED=0,CHAIR=1,SOFA=2,TABLE=3,CUPBOARD=4,SHELF=5,DOOR=6,WINDOW=7,LAMP=8,RUG=9,CURTAIN=10,CHEST=11;
-    static final String[] NAMES={"Bett","Stuhl","Sofa","Tisch","Schrank","Regal","Tür","Fenster","Lampe","Teppich","Vorhang","Truhe"};
+    static final int BED=0,CHAIR=1,SOFA=2,TABLE=3,CUPBOARD=4,SHELF=5,DOOR=6,WINDOW=7,LAMP=8,RUG=9,CURTAIN=10,CHEST=11,TROPHY=12;
+    static final String[] NAMES={"Bett","Stuhl","Sofa","Tisch","Schrank","Regal","Tür","Fenster","Lampe","Teppich","Vorhang","Truhe","Schatzsockel"};
     static final String[] FINISH={"Apfelholz","Birnenholz","Kirschholz","Rot","Blau","Grün","Violett","Weiß"};
     static final int[] COLORS={0xb48353,0xe1b979,0x9c4940,0xd54748,0x378ace,0x57b264,0x9860ca,0xfff0ce};
     static final String PREFIX="mech_Room_";
@@ -62,6 +62,7 @@ final class Furniture {
     }
     static void require(boolean ok,String msg){if(!ok)throw new IllegalArgumentException(msg);}
     Item make(World w,int x,int y,int z,int kind,int finish,int turn){
+        require(kind!=TROPHY||finish>=0&&finish<Adventure.PRIZES.length,"Schatz auswählen");
         int id=w.idx(x,y,z);
         require(y>0&&w.solid(x,y,z)&&w.get(x,y,z)!=Materials.EMBER&&w.get(x,y,z)!=16,"Auf einen festen Boden schauen");
         require(all.size()<512&&!all.containsKey(id)&&!w.garden.plots.containsKey(id)&&!w.art.marks.containsKey(id)&&
@@ -152,7 +153,7 @@ final class Furniture {
             DataInputStream d=new DataInputStream(new ByteArrayInputStream(Base64.getUrlDecoder().decode(tag.substring(PREFIX.length()))));
             int b=d.readUnsignedByte(),kind=d.readUnsignedByte(),f=d.readUnsignedByte(),t=d.readUnsignedByte();
             boolean on=d.readBoolean();long until=d.readLong();
-            require(w.contains(x,y,z)&&y>0&&base==b&&b>0&&b<World.NAMES.length&&!Nature.liquid(b)&&kind<NAMES.length&&f<COLORS.length&&t<4&&
+            require(w.contains(x,y,z)&&y>0&&base==b&&b>0&&b<World.NAMES.length&&!Nature.liquid(b)&&kind<NAMES.length&&(kind!=TROPHY||f<Adventure.PRIZES.length)&&f<COLORS.length&&t<4&&
                 until>=0&&until<10000000000000L&&(kind==BED||until==0),"Möbeldaten");
             int[] stock=null;
             if(kind==CHEST){

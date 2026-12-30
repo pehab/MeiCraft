@@ -15,12 +15,21 @@ public final class OnlineWorld {
     public static String randomId(){byte[] bytes=new byte[16];RANDOM.nextBytes(bytes);StringBuilder result=new StringBuilder(32);for(byte b:bytes){result.append("0123456789abcdef".charAt((b&255)>>>4));result.append("0123456789abcdef".charAt(b&15));}return result.toString();}
     // A versioned namespace for new landscape IDs. Invitation secrets stay fully random.
     private static final String LAND="24b10ceacafe";
+    private static final String EXPEDITION="2100addecafe";
+    static String adventureId(int profile){
+        if(profile<0||profile>3)throw new IllegalArgumentException("Landschaft");
+        return EXPEDITION+profile+randomId().substring(EXPEDITION.length()+1);
+    }
     static String landscapeId(int profile){
         if(profile<0||profile>3)throw new IllegalArgumentException("Landschaft");
         String id=randomId();
         return profile==0?id:LAND+profile+id.substring(LAND.length()+1);
     }
     int terrain(int base){
+        if(base==2&&id.startsWith(EXPEDITION)){
+            int p=id.charAt(EXPEDITION.length())-'0';
+            if(p>=0&&p<=3)return 6+p;
+        }
         if(base!=2||!id.startsWith(LAND))return base;
         int n=id.charAt(LAND.length())-'0';
         return n>=1&&n<=3?2+n:base;

@@ -1,6 +1,6 @@
-# 2.9.0 · Fahrzeuge und Transport (Entwurf)
+# 2.9.0 · Fahrzeuge und Transport
 
-Diese Vorschau bleibt für die getrennten Tests von 2.8.0 auf einem eigenen Branch. Bitte keine gemeinsamen Spielstände mit gemischten Versionen bearbeiten. Neue Zugdaten, Straßenfahrzeuge und Anker sind für ältere Apps nicht lesbar.
+Bitte keine gemeinsamen Spielstände mit gemischten Versionen bearbeiten. Neue Zugdaten, Straßenfahrzeuge und Anker sind für ältere Apps nicht lesbar.
 
 ## Pendelzug bauen
 1. Lege unter **Transport → Gleise und Weichen** eine durchgehende Strecke mit einer Station an jedem Ende. Lass über den Gleisen drei Blöcke frei. Kurven, Steigungen, weitere Stationen und passend gestellte Weichen sind möglich. Schleifen und Sprungschanzen bleiben der Achterbahn vorbehalten.

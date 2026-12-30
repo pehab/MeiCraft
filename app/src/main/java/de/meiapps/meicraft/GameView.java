@@ -127,6 +127,12 @@ final class GameView {
         w.wildlife.tick(w,time);
         if(!beforeRainbow&&w.weather.rainbow&&w.wildlife.bow!=null)
             message("Regenbogen! Schau auf die Weltkarte unter Ziele.");
+        if(w.adventure!=null){
+            int last=w.adventure.active;
+            w.adventure.tick(w,time,dt,book.slot,book.treasures);
+            if(last!=w.adventure.active&&w.adventure.active>=0)
+                message("Schatzplatte! Öffne im Menü die Schatzkarte.");
+        }
         if(!activity.paused)book.observe(w,dt,target);
         if(online!=null&&w.online)online.position(w);
         if(w.survival.tick(w,dt)){w.boat.leave();if(w.tracks.ride.active())w.tracks.ride.stop("");resetMotion();clearInput();}

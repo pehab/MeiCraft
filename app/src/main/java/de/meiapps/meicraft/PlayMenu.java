@@ -98,6 +98,7 @@ final class PlayMenu {
         Page p=new Page(s==null?a.active.label():s.name+" · Online",true);
         p.row("Weiterbauen","Zurück in die Welt",null,0xffffdb76);
         p.row("Weltkarte","Orte markieren und Ziele finden",g.map::open);
+        p.tile("treasure","Schatzkarte","Ziele suchen und Schalterrätsel lösen",()->new TreasureHunt(g).open(),0xff77532e);
         p.row("Entdeckerbuch",g.book.summary(),g.book::open);
         p.row("Mein Zoo","Gesammelte Tiere ins Gehege setzen",()->new PetControls(g).zoo());
         p.tile("train","Transport","Züge, Fahrzeuge, Schiffe und Anker",()->new TransportControls(g).open(),0xff275780);

@@ -86,6 +86,39 @@ final class Pictures {
         p.setColor(color);c.drawRect(x,y,x+w,y+h,p);
     }
     void paint(Canvas c,String key){
+        if(key.startsWith("clue")){
+            int pattern=Integer.parseInt(key.substring(4));
+            for(int j=0;j<3;j++){
+                int k=(pattern%3+(pattern<3?j:2*j))%3;
+                c.save();c.translate(j*10.6f,10);c.scale(.34f,.34f);paint(c,TreasureHunt.SYMBOLS[k]);c.restore();
+            }
+            return;
+        }
+        if(key.equals("room12"))key="prize0";
+        if(key.equals("treasure")){
+            box(c,CREAM,2,4,28,24);box(c,LEAF,4,6,9,10);box(c,SEA,14,18,14,7);
+            for(int j=0;j<5;j++){box(c,RED,17+j*2,6+j*2,3,3);box(c,RED,25-j*2,6+j*2,3,3);}
+            box(c,WOOD,5,21,3,3);box(c,WOOD,10,19,3,3);box(c,WOOD,13,15,3,3);return;
+        }
+        if(key.startsWith("site")){
+            int k=key.charAt(4)-'0';
+            if(k==2){paint(c,"boat");box(c,SEA,1,25,30,4);return;}
+            if(k==4){paint(c,"garden4");box(c,WOOD,8,11,16,10);box(c,CREAM,14,13,5,5);return;}
+            if(k==3){for(int i=0;i<6;i++)box(c,GOLD,2+i*2,24-i*4,28-i*4,4);}
+            else if(k==5){box(c,SEA,1,24,30,5);box(c,CREAM,3,21,26,4);box(c,WOOD,7,5,6,16);box(c,WOOD,20,11,5,10);return;}
+            else{box(c,0xff849199,2,11,28,16);box(c,0xffa4b7bc,6,5,20,10);}
+            box(c,INK,11,15,10,12);
+            if(k==1){box(c,WOOD,6,9,20,4);box(c,WOOD,7,13,4,14);box(c,WOOD,21,13,4,14);}
+            if(k==0){box(c,0xffb870df,6,20,4,8);box(c,0xffd5a5fe,22,17,5,11);}
+            return;
+        }
+        if(key.startsWith("prize")){
+            int k=key.charAt(5)-'0',tint=0xff000000|Adventure.COLORS[k];
+            box(c,tint,6,8,20,14);box(c,tint,10,4,12,22);box(c,WHITE,10,8,5,5);
+            if(k==1){box(c,INK,9,13,5,5);box(c,INK,18,13,5,5);box(c,INK,15,22,2,5);}
+            if(k==5){box(c,WOOD,10,10,11,3);box(c,WOOD,18,11,3,9);box(c,WOOD,12,17,6,3);}
+            box(c,WOOD,4,27,24,4);return;
+        }
         if(key.equals("anchor")){
             box(c,CREAM,12,2,8,7);box(c,INK,14,4,4,3);box(c,CREAM,14,8,4,20);box(c,CREAM,6,11,20,3);
             box(c,CREAM,7,23,18,4);box(c,CREAM,4,18,5,7);box(c,CREAM,23,18,5,7);return;

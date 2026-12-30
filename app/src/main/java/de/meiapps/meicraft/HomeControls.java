@@ -25,15 +25,25 @@ final class HomeControls {
         }
         if(old==null){
             PlayMenu.Page page=menu.new Page("Wohnen · auf den Boden stellen",true);
-            for(int i=0;i<NAMES.length;i++){
+            for(int i=0;i<TROPHY;i++){
                 final int k=i;
                 page.tile("room"+k,NAMES[k],"Farbe oder Holz auswählen",()->colors(k),0xff74452c);
+            }
+            for(int j=0;j<Adventure.PRIZES.length;j++)if((g.book.treasures&(1<<j))!=0){
+                final int prize=j;
+                page.tile("prize"+j,Adventure.PRIZES[j],"Auf einem Sockel ausstellen",()->{
+                    try{
+                        Item next;
+                        synchronized(w){next=home.make(w,x,y,z,TROPHY,prize,0);}
+                        save(next,0,0,Adventure.PRIZES[prize]);
+                    }catch(IllegalArgumentException ex){error(ex.getMessage());}
+                },0xff684e78);
             }
             page.tile("paint","Bilderrahmen","Schau auf dein Graffiti und öffne Wohnen.",()->error("Sprühe zuerst ein Graffiti. Schau es an und öffne Wohnen."),0xff445578);
             page.row("Zurück zum Spiel","",null);page.show();return;
         }
         Item p=old;
-        PlayMenu.Page page=menu.new Page(NAMES[p.kind]+" · "+FINISH[p.finish]);
+        PlayMenu.Page page=menu.new Page(p.kind==TROPHY?Adventure.PRIZES[p.finish]:NAMES[p.kind]+" · "+FINISH[p.finish]);
         if(p.seat())page.tile("room"+p.kind,"Hinsetzen","Bewege dich zum Aufstehen.",()->{
             synchronized(w){
                 if(g.helm.driving>=0||w.tracks.ride.active()||w.boat.active||home.all.get(key)!=p){error("Bitte zuerst aussteigen.");return;}
@@ -52,7 +62,7 @@ final class HomeControls {
             page.tile("room11","Einlagern","Aus deinem Vorrat in die Truhe",()->contents(true),0xff245d57);
             page.tile("pack","Herausnehmen",p.total()+" Blöcke in der Truhe",()->contents(false),0xff245d57);
         }
-        page.tile("paint","Farbe und Holz","Aussehen ändern",()->colors(p.kind),0xff524971);
+        if(p.kind!=TROPHY)page.tile("paint","Farbe und Holz","Aussehen ändern",()->colors(p.kind),0xff524971);
         page.tile("gear","Drehen","Eine Vierteldrehung",()->save(p.style(p.finish,(p.turn+1)%4,p.on,p.dawn),0,0,"Gedreht"),0xff415d78);
         page.tile("bin","Entfernen","Der Boden bleibt erhalten.",()->save(null,0,0,"Einrichtung entfernt"),0xff843b43);
         page.row("Zurück zum Spiel","",null);page.show();

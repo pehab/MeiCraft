@@ -757,7 +757,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             float phase=(world.forge.animation*.8f+(i%17)/17f)%1f;
             particle(x+(float)Math.sin(i+phase*5)*.24f,y+phase*.7f,z+(float)Math.cos(i+phase*4)*.24f,.055f,.055f,.055f,24);
         }
-        drawVegetation();drawGarden();drawRooms();
+        drawVegetation();drawGarden();drawRooms();drawTreasures();
         drawResourceClues();
         drawLavaAtmosphere();
         drawMaterialEffects();
@@ -795,6 +795,49 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         creatureBuffer.position(3);GLES20.glVertexAttribPointer(uv,2,GLES20.GL_FLOAT,false,24,creatureBuffer);creatureBuffer.position(5);GLES20.glVertexAttribPointer(light,1,GLES20.GL_FLOAT,false,24,creatureBuffer);GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,creatures.size/6);
     }
     /** Deterministic, local-only foliage: no block IDs, save changes or network traffic. */
+    void displayPrize(float x,float y,float z,float r,int k){
+        int c=Adventure.COLORS[k],dark=0x342c46;
+        actorPart(x,y,z,r,-.4f,0,-.4f,.8f,.14f,.8f,dark);
+        actorPart(x,y,z,r,-.32f,.14f,-.32f,.64f,.06f,.64f,0xe5ae42);
+        if(k==1){
+            actorPart(x,y,z,r,-.29f,.2f,-.24f,.58f,.44f,.48f,c);
+            actorPart(x,y,z,r,-.21f,.2f,.24f,.42f,.18f,.18f,c);
+            for(int d=-1;d<=1;d+=2){
+                actorPart(x,y,z,r,d*.15f-.07f,.4f,.24f,.14f,.13f,.02f,dark);
+                actorPart(x,y,z,r,d*.2f-.05f,.64f,-.21f,.1f,.19f,.11f,c);
+            }
+        }else if(k==5){
+            actorPart(x,y,z,r,-.32f,.2f,-.16f,.64f,.64f,.32f,c);
+            actorPart(x,y,z,r,-.23f,.27f,.16f,.46f,.48f,.02f,dark);
+            actorPart(x,y,z,r,-.13f,.36f,.18f,.36f,.3f,.02f,c);
+            actorPart(x,y,z,r,-.04f,.46f,.2f,.27f,.1f,.02f,dark);
+        }else if(k==3){
+            actorPart(x,y,z,r,-.12f,.2f,-.31f,.24f,.27f,.62f,c);
+            for(int d=-1;d<=1;d+=2){
+                actorPart(x,y,z,r,d*.15f-.13f,.26f,-.26f,.26f,.23f,.44f,0x198c87);
+                for(int j=-1;j<=1;j++)actorPart(x,y,z,r,d*.26f-.12f,.21f,j*.18f,.24f,.06f,.06f,c);
+            }
+        }else{
+            for(int i=-2;i<=2;i++){
+                float h=.29f-.075f*Math.abs(i);
+                actorPart(x,y,z,r,-h,.2f+(i+2)*.13f,-h,h*2,.13f,h*2,c);
+            }
+            actorPart(x,y,z,r,-.12f,.46f,.29f,.09f,.12f,.01f,0xffffef);
+        }
+    }
+    void drawTreasures(){
+        if(world.adventure==null)return;
+        for(Adventure.Site s:world.adventure.sites){
+            float x=s.x+.5f,y=s.y+1,z=s.z+.5f;
+            if(!s.valid(world)||!frustum.intersects(x-1,y,z-4,x+1,y+3,z+1))continue;
+            actorPart(x,y,z,0,-.38f,0,-.38f,.76f,.04f,.76f,world.adventure.active==s.kind?0x55ffbb:0xfeba38);
+            if(s.door<1){
+                for(int i=-1;i<=1;i++)actorPart(x,y,z,0,i*.33f-.16f,2*s.door,-2.09f,.32f,2*(1-s.door),.18f,i==0?0xb67936:0x684432);
+            }
+            if(world.get(s.x,s.y+1,s.z-3)==20&&world.get(s.x,s.y+2,s.z-3)==(s.kind==2?10:0))
+                displayPrize(x,y+1,z-3,0,s.kind);
+        }
+    }
     void drawRooms(){
         for(Furniture.Item p:world.home.all.values()){
             Ships.Hull h=p.hull(world);
@@ -872,6 +915,9 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                     actorPart(x,y,z,r,-.5f,1.9f,-.09f,1,.09f,.18f,gold);
                     for(int j=0;j<8;j++)if(!p.on||j==0||j==7)
                         actorPart(x,y,z,r,-.5f+j*.125f,.05f,-.08f+.055f*(j%2),.125f,1.85f,.11f,c);
+                    break;
+                case Furniture.TROPHY:
+                    displayPrize(x,y,z,r,p.finish);
                     break;
                 case Furniture.CHEST:
                     actorPart(x,y,z,r,-.44f,0,-.37f,.88f,.51f,.74f,c);
