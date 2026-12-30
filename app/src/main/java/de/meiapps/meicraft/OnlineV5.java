@@ -90,7 +90,7 @@ class OnlineV5 {
         heads.clear();tail.clear();List<OnlineSession.Player> players=new ArrayList<>();
         for(String uid:keys(people)){
             JSONObject data=fields(people,uid);long seq=integer(data,"seq");if(seq<0||seq>=9000000000000L)throw new IOException("Ungültiger Abgleichstand.");heads.put(uid,seq);
-            JSONObject log=data.has("log")?fields(data,"log"):new JSONObject();for(String slot:keys(log)){OnlineChange change=OnlineChange.decode(FirebaseRest.string(log,slot),uid);if(change.sequence>seq||!slot.equals("e"+(change.sequence%OnlineChange.TAIL)))throw new IOException("Ungültige Änderungsfolge.");tail.add(change);}
+            JSONObject log=data.has("log")?fields(data,"log"):new JSONObject();for(String slot:keys(log)){OnlineChange change=OnlineChange.decode(FirebaseRest.string(log,slot),uid);if(change.region>=s.side*s.side||change.sequence>seq||!slot.equals("e"+(change.sequence%OnlineChange.TAIL)))throw new IOException("Ungültige Änderungsfolge.");tail.add(change);}
             JSONObject position=data.has("position")?fields(data,"position"):new JSONObject();if(position.has("updatedAt")&&access.has(uid)&&access.getJSONObject(uid).getBoolean("booleanValue")){
                 String time=position.getJSONObject("updatedAt").getString("timestampValue");if(System.currentTimeMillis()-Instant.parse(time).toEpochMilli()<=OnlineSyncPolicy.PRESENCE_TTL_MS&&players.size()<32)players.add(new OnlineSession.Player(uid,new JSONObject(position.toString()).put("banned",FirebaseRest.value(false))));
             }

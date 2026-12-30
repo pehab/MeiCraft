@@ -114,8 +114,25 @@ final class JournalChecks {
             check(backend.firestore.commits.size()>fsCommits&&backend.firestore.writes<40,"Many builds are coalesced into a small number of checkpoint writes");
         }finally{finish(a);finish(b);}
         OnlineSession warm=session(activity,backend,invite,"parent");try{v(warm).start(false,"",2);ready(warm);check(warm.world.get(45,44,10)==2&&warm.inventory.inventory[2]==78,"Restart restores durable peer builds and the private inventory after a host change");}finally{finish(warm);}
-        portalJoin(activity);mechanics(activity,game);deleteRecovery(activity,backend,invite);largeUpload(activity);resumeMigration(activity,game);nature(activity,game);materials(activity,game);resources(activity,game);
+        largeWorld(activity);portalJoin(activity);mechanics(activity,game);deleteRecovery(activity,backend,invite);largeUpload(activity);resumeMigration(activity,game);nature(activity,game);materials(activity,game);resources(activity,game);
         System.out.println("JOURNAL CHECKS: migration, zero-write builds, lost replies, ring gaps, coherent checkpoints, host takeover and warm restart verified");
+    }
+    void largeWorld(MainActivity activity)throws Exception{
+        Backend backend=new Backend();
+        OnlineWorld invite=new OnlineWorld(OnlineWorld.villageId(0),OnlineWorld.randomId());
+        OnlineSession host=session(activity,backend,invite,"parent"),guest=session(activity,backend,invite,"child");
+        try{
+            OnlineV6 engine=v(host);
+            engine.start(true,"Große Reise",4);
+            check(host.world.width==384&&!host.readyRegions.contains(15),"large spawn streams on demand");
+            engine.commit(host.inventory,new OnlineChange(engine.sequence+1,15,91,44,91,7,false,OnlineWorld.randomId(),"","parent","user"));
+            engine.readSync();
+            OnlineV6 other=v(guest);
+            other.start(false,"",2);
+            check(guest.side==4&&guest.world.terrainVersion==Horizon.MOSAIC,"guest uses shared landscape");
+            guest.px=379.5f;guest.pz=379.5f;other.syncVisible(true);
+            check(guest.readyRegions.contains(15)&&guest.world.get(379,44,379)==7,"guest reads sector 15 after travel");
+        }finally{finish(host);finish(guest);}
     }
     void portalJoin(MainActivity activity)throws Exception{
         Backend backend=new Backend();

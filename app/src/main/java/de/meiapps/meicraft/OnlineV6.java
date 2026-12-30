@@ -72,7 +72,8 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
     }
     JournalHead fetchHead()throws Exception{return new JournalHead(remote(storage()+"/head"));}
     void accept(JournalHead next)throws Exception{
-        if(head!=null&&next.generation<head.generation)return;JSONObject me=next.actors.optJSONObject(f.uid);
+        if(head!=null&&next.generation<head.generation)return;
+        for(OnlineChange c:next.tail)if(c.region>=s.side*s.side)throw new IOException("Änderung außerhalb der Welt.");JSONObject me=next.actors.optJSONObject(f.uid);
         if(me!=null&&me.getLong("rev")<revision)return;
         if(nature!=null&&head!=null&&s.world!=null&&next.generation>head.generation)for(OnlineChange c:next.tail){
             if(c.sequence<=head.heads.getOrDefault(c.actor,0L)||c.type!=0||!s.readyRegions.contains(c.region))continue;
