@@ -130,7 +130,44 @@ public final class WildlifeTests {
         desert.terrainVersion=2;desert.wildlife.nearby.clear();Zoo.trees(desert,desert.wildlife);
         if(!desert.wildlife.nearby.isEmpty())throw new AssertionError("outside desert");
     }
+    static void garden()throws Exception{
+        World w=World.emptyOnlineTile(777);w.online=w.story=false;
+        for(int x=10;x<24;x++)for(int z=40;z<=44;z++)w.set(x,14,z,1);
+        long now=1798600000000L;
+        Garden.Plot wheat=w.garden.plant(w,12,14,42,0,now);
+        int key=w.idx(12,14,42);
+        w.garden.plots.put(key,wheat);
+        if(wheat.stage(w,now+45000)>=3)throw new AssertionError("dry crop");
+        w.set(11,14,42,10);
+        if(wheat.stage(w,now+45000)!=3)throw new AssertionError("wet crop");
+        Garden.Plot hive=w.garden.plant(w,18,14,42,Garden.HIVE,now);
+        if(hive.stage(w,now+90000)!=0)throw new AssertionError("no pollination");
+        w.garden.plots.put(w.idx(19,14,42),w.garden.plant(w,19,14,42,Garden.FLOWER,now));
+        if(hive.stage(w,now+90000)!=3)throw new AssertionError("honey");
+        Pets.Pet sheep=Zoo.place(w,1,0,new int[]{14,14,42},null);
+        w.pets.install(w,sheep);
+        try{Zoo.offspring(w,sheep,now+46000);throw new AssertionError("no partner");}
+        catch(IllegalArgumentException expected){}
+        w.pets.install(w,Zoo.place(w,1,0,new int[]{16,14,42},null));
+        Pets.Pet child=Zoo.offspring(w,sheep,now+46000);
+        w.pets.install(w,child);
+        try{Zoo.offspring(w,sheep,now+47000);throw new AssertionError("second baby");}
+        catch(IllegalArgumentException expected){}
+        Garden.Plot picked=wheat.harvest(w,now+48000);
+        w.garden.plots.put(key,picked);
+        World copy=World.decode(w.encode());
+        Pets.Pet saved=copy.pets.all.get(child.id);
+        if(saved.size(now+50000)>=1||saved.size(now+646000)!=1||copy.garden.plots.get(key).basket!=1)
+            throw new AssertionError("age and harvest persistence");
+        OnlineChange c=new OnlineChange(1,0,12,14,42,1,false,OnlineWorld.randomId(),"","parent",picked.encode());
+        World peer=World.onlineSpace(777,3);
+        peer.garden.metadata(peer,108,14,42,1,OnlineChange.decode(c.encode(),"parent").nature);
+        if(peer.garden.plots.get(peer.idx(108,14,42)).basket!=1)throw new AssertionError("online plot");
+        copy.set(12,14,42,0);
+        if(copy.garden.plots.containsKey(key))throw new AssertionError("removed soil");
+    }
     public static void main(String[] args)throws Exception{
+        garden();
         zoo();
         pets();
         encounters();

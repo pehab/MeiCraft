@@ -81,6 +81,15 @@ final class PetControls {
         if(mine&&p.mode==Pets.ZOO){
             int[] hit;
             synchronized(w){hit=w.ray(6);}
+            if(p.kind<=Wildlife.DUCK){
+                page.tile("heart","Nachwuchs","Zwei erwachsene Tiere, reifes Futter und Wasser. Jungtiere wachsen zehn Minuten.",()->{
+                    try{
+                        Pets.Pet baby;
+                        synchronized(w){baby=Zoo.offspring(w,p,System.currentTimeMillis());}
+                        save(null,baby);
+                    }catch(IllegalArgumentException ex){g.message(ex.getMessage());a.kids.say(ex.getMessage());}
+                },0xff88455e);
+            }
             page.row("Hierher umsetzen",Zoo.tip(p.kind),()->place(p.kind,hit,p));
             page.row("Umbenennen","Neuen Namen aussuchen",()->name(p.model,p));
             page.row("Aus dem Zoo nehmen","Die Art bleibt in deiner Sammlung.",()->release(p));

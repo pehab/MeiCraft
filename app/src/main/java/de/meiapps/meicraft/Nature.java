@@ -90,7 +90,7 @@ public final class Nature {
             int column=grassColumn++%(World.W*World.D),x=column%World.W,z=column/World.W;
             for(int y=World.H-1;y>0;y--){
                 int b=w.get(x,y,z);if(b==0)continue;
-                if(b==2&&w.get(x,y+1,z)==0){
+                if(b==2&&w.get(x,y+1,z)==0&&!w.garden.plots.containsKey(w.idx(x,y,z))){
                     for(int[] d:SIDES)for(int dy=-1;dy<=1;dy++)
                         if(w.get(x+d[0],y+dy,z+d[1])==1&&w.get(x+d[0],y+dy+1,z+d[1])==0)grass.set(World.index(x,y,z));
                 }

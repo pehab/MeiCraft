@@ -47,7 +47,9 @@ final class Pets {
         final Wildlife.Animal model;
         int slot=-1;
         float px,py,pz,heading,step;
-        long last,seen;
+        long last,seen,born;
+        Pet ageFrom(long time){born=time;return this;}
+        float size(long now){return born==0?1f:.45f+.55f*Math.min(1f,Math.max(0,now-born)/600000f);}
         int rangeRevision,lo,hi,dx,dz;
         boolean visible;
         float leaderX,leaderY,leaderZ;
@@ -62,14 +64,14 @@ final class Pets {
             if(who!=owner)throw new IllegalArgumentException("Das Tier gehört jemand anderem");
             if((command==ZOO)!=(mode==ZOO))throw new IllegalArgumentException("Unpassender Tierbefehl");
             boolean keep=command==mode;
-            return new Pet(id,kind,owner,next,command,keep?x:(int)px,keep?y:Math.round(py)-1,keep?z:(int)pz);
+            return new Pet(id,kind,owner,next,command,keep?x:(int)px,keep?y:Math.round(py)-1,keep?z:(int)pz).ageFrom(born);
         }
         String encode(){
             try{
                 ByteArrayOutputStream bytes=new ByteArrayOutputStream();
                 DataOutputStream d=new DataOutputStream(bytes);
                 d.writeByte(21);d.writeShort(id);d.writeByte(kind);d.writeLong(owner);d.writeByte(mode);
-                d.writeShort(x);d.writeByte(y);d.writeShort(z);d.writeUTF(name);
+                d.writeShort(x);d.writeByte(y);d.writeShort(z);d.writeUTF(name);if(born!=0)d.writeLong(born);
                 return "mech_"+Base64.getUrlEncoder().withoutPadding().encodeToString(bytes.toByteArray());
             }catch(IOException impossible){throw new AssertionError(impossible);}
         }
@@ -134,6 +136,10 @@ final class Pets {
             int id=d.readUnsignedShort(),kind=d.readUnsignedByte();long owner=d.readLong();int mode=d.readUnsignedByte();
             int x=d.readUnsignedShort(),y=d.readUnsignedByte(),z=d.readUnsignedShort();
             Pet p=new Pet(id,kind,owner,d.readUTF(),mode,x,y,z);
+            if(d.available()==8){
+                p.born=d.readLong();
+                if(p.born<=0||p.born>9999999999999L||mode!=ZOO||kind>Wildlife.DUCK)throw new IOException("Tieralter");
+            }
             boolean valid=mode==ZOO?Zoo.validId(id,kind):
                 kind<=Wildlife.CAT&&mode<=ROAM&&w.contains(id%24*12,1,id/24*12);
             if(!valid||owner==0||!w.contains(x,y,z)||y<1||!p.encode().equals(value))throw new IOException("Haustierdaten");

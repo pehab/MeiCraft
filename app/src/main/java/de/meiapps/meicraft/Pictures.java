@@ -86,6 +86,30 @@ final class Pictures {
         p.setColor(color);c.drawRect(x,y,x+w,y+h,p);
     }
     void paint(Canvas c,String key){
+        if(key.startsWith("garden")){
+            int k=Integer.parseInt(key.substring(6)),color=0xff000000|Garden.COLOR[k];
+            if(k>=Garden.HIVE){
+                box(c,color,4,5,24,22);
+                for(int j=0;j<3;j++)box(c,0xff613627,4,10+6*j,24,2);
+                if(k==Garden.HIVE){box(c,WOOD,2,3,28,4);box(c,INK,12,17,8,6);}
+            }else if(k>=4&&k<=6){
+                box(c,WOOD,13,16,6,14);box(c,0xff37863d,3,7,26,13);box(c,LEAF,8,2,16,9);
+                box(c,color,6,12,5,5);box(c,color,20,10,5,6);box(c,color,12,5,5,5);
+            }else if(k==0){
+                for(int j=0;j<3;j++){box(c,color,8+j*7,8,2,22);box(c,GOLD,6+j*7,3+j*2,6,12);}
+            }else if(k<4){
+                box(c,LEAF,10,2,5,9);box(c,LEAF,16,5,8,6);
+                box(c,color,k==1?10:4,10,k==1?12:24,13);box(c,color,k==1?14:9,23,k==1?5:14,5);
+                if(k==3)for(int j=0;j<3;j++)box(c,CREAM,8+j*6,14+j%2*4,2,3);
+                if(k==2)box(c,WOOD,14,10,3,18);
+            }else{
+                box(c,LEAF,14,11,4,17);box(c,LEAF,4,19,24,6);
+                if(k==Garden.LILY)box(c,SEA,1,25,30,4);
+                box(c,color,6,9,20,8);box(c,color,12,3,8,20);
+                if(k!=Garden.BUSH)box(c,GOLD,13,10,6,6);
+            }
+            return;
+        }
         if(key.startsWith("block")){
             int b=Integer.parseInt(key.substring(5)),tile=Materials.tile(b);
             Bitmap atlas=a.game.hud.atlas;

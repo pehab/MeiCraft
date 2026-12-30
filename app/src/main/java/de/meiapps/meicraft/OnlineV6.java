@@ -165,6 +165,8 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
         String key=x+"_"+y+"_"+z;if(tag.isEmpty())r.tags.remove(key);else r.tags.put(key,tag);
         World world=s.world;if(world==null)return;int gx=r.id%s.side*World.W+x,gz=r.id/s.side*World.D+z;
         synchronized(world){
+            world.garden.metadata(world,gx,y,gz,type,tag);
+            if(tag.startsWith(Garden.PREFIX))tag="";
             world.atlas.metadata(world,gx,y,gz,tag);
             if(tag.startsWith(Atlas.PREFIX))tag="";
             world.pets.metadata(world,gx,y,gz,tag);
@@ -322,6 +324,26 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
         },error->{
             if(error==null&&s.activity.game.world==s.world)s.activity.game.message(next==null?"Markierung entfernt":next.name+" · Für alle markiert");
         });
+    }
+    void garden(Garden.Plot old,Garden.Plot next,String result){
+        mechanisms.submit(()->{
+            Garden.Plot p=old==null?next:old;
+            int id=OnlineWorld.sectorAt(p.x,p.z,s.side),x=p.x%World.W,z=p.z%World.D;
+            OnlineSession.Region r=s.regions.get(id);
+            if(r==null||!r.generated)throw new IllegalArgumentException("Garten lädt noch");
+            String key=x+"_"+p.y+"_"+z;
+            String before=r.tags.getOrDefault(key,"");
+            synchronized(s.world){
+                if(s.world.garden.plots.get(s.world.idx(p.x,p.y,p.z))!=old||
+                   s.world.get(p.x,p.y,p.z)!=p.soil||next!=null&&!next.valid(s.world)||
+                   (old==null?!before.isEmpty()&&!before.equals("user"):!before.equals(old.encode())))
+                    throw new IllegalArgumentException("Der Platz ist belegt oder wurde inzwischen verändert.");
+            }
+            boolean spring=p.soil==10&&r.renewable.getOrDefault(key,!r.versions.containsKey(key));
+            OnlineChange c=new OnlineChange(sequence+1,id,x,p.y,z,p.soil,spring,OnlineWorld.randomId(),
+                OnlineChange.nonce(r.versions.getOrDefault(key,"")),f.uid,next==null?"user":next.encode());
+            commit(s.inventory,c,"Garten");mechanisms.refresh();
+        },error->{if(error==null)s.activity.game.message(result);});
     }
     void pet(Pets.Pet old,Pets.Pet next){
         mechanisms.submit(()->{

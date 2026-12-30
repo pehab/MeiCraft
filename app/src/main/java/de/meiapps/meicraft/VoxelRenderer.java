@@ -575,6 +575,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             if(!frustum.intersects(x-1,y-.2f,z-1,x+1,y+2,z+1))continue;
             boolean duck=a.kind==Wildlife.DUCK,hare=a.kind==Wildlife.HARE;
             float scale=hare?.63f:duck?.72f:a.kind>=Wildlife.DOG?.8f:1;
+            if(a.pet!=null&&a.pet.born>0)scale*=a.pet.size(System.currentTimeMillis());
             if(a.joy>0){
                 float s=.105f*a.joy,base=y+1.05f*scale+.32f*a.joy;
                 for(int side=-1;side<=1;side+=2)
@@ -600,7 +601,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                 companion(a,x,y,z,r,a.kind==Wildlife.CAT);continue;
             }
             int coat=hare?2:12;
-            float head=y+(duck?.20f:0)-a.graze*.36f*scale;
+            float head=y+(duck?.28f*scale:0)-a.graze*.36f*scale;
             actorPart(x,y,z,r,-.32f*scale,.24f*scale,-.45f*scale,.64f*scale,.56f*scale,.9f*scale,coat);
             actorPart(x,head,z,r,-.22f*scale,.45f*scale,-.72f*scale,.44f*scale,.45f*scale,.4f*scale,duck?1:hare?2:5);
             actorPart(x,head,z,r,-.15f*scale,.47f*scale,-.84f*scale,.30f*scale,.12f*scale,.15f*scale,duck?11:hare?12:25);
@@ -608,7 +609,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             for(int side=-1;side<=1;side+=2){
                 actorPart(x,head,z,r,(side*.14f-.045f)*scale,.7f*scale,-.74f*scale,.09f*scale,.09f*scale,.04f*scale,33);
                 if(duck){
-                    actorPart(x,y,z,r,side*.23f-.035f,.25f,-.21f,.07f,.2f,.47f,9);
+                    actorPart(x,y,z,r,(side*.23f-.035f)*scale,.25f*scale,-.21f*scale,.07f*scale,.2f*scale,.47f*scale,9);
                     continue;
                 }
                 actorPart(x,head,z,r,(side*(hare?.13f:.24f)-.055f)*scale,(hare?.86f:.76f)*scale,-.54f*scale,
@@ -711,7 +712,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             float phase=(world.forge.animation*.8f+(i%17)/17f)%1f;
             particle(x+(float)Math.sin(i+phase*5)*.24f,y+phase*.7f,z+(float)Math.cos(i+phase*4)*.24f,.055f,.055f,.055f,24);
         }
-        drawVegetation();
+        drawVegetation();drawGarden();
         drawResourceClues();
         drawLavaAtmosphere();
         drawMaterialEffects();
@@ -745,6 +746,59 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         creatureBuffer.position(3);GLES20.glVertexAttribPointer(uv,2,GLES20.GL_FLOAT,false,24,creatureBuffer);creatureBuffer.position(5);GLES20.glVertexAttribPointer(light,1,GLES20.GL_FLOAT,false,24,creatureBuffer);GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,creatures.size/6);
     }
     /** Deterministic, local-only foliage: no block IDs, save changes or network traffic. */
+    void drawGarden(){
+        if(world.garden.plots.isEmpty())return;
+        long now=System.currentTimeMillis();
+        for(Garden.Plot p:world.garden.plots.values()){
+            float x=p.x+.5f,y=p.y+1,z=p.z+.5f;
+            float dx=x-world.x,dz=z-world.z,d2=dx*dx+dz*dz;
+            if(d2>(lightEffects?225:484)||Math.abs(y-world.y)>18||
+               !frustum.intersects(x-1,y-1,z-1,x+1,y+3,z+1)||!p.valid(world))continue;
+            int k=p.kind,color=Garden.COLOR[k],stage=p.stage(world,now);
+            boolean near=d2<100;
+            if(k>=Garden.WOOD){
+                actorPart(x,y,z,0,-.502f,-1.002f,-.502f,1.004f,1.004f,1.004f,color);
+                if(near)for(int j=1;j<=3;j++)actorPart(x,y,z,0,-.504f,-j*.25f,-.504f,1.008f,.025f,1.008f,0x71412c);
+            }else if(p.tree()){
+                float h=p.basket>0?1.8f:.34f+.48f*stage;
+                float r=.18f+h*.27f;
+                actorPart(x,y,z,0,-.16f,0,-.16f,.32f,h,.32f,Garden.COLOR[Garden.WOOD+k-Garden.TREE]);
+                actorPart(x,y,z,0,-r,h*.8f,-r,r*2,r*1.35f,r*2,k==6?0xffa4bd:k==5?0x9abb36:0x468840);
+                if(near)actorPart(x,y,z,0,-r*.62f,h*.8f+r,-r*.62f,r*1.24f,r*.9f,r*1.24f,k==6?0xffc7d7:0x7dba4d);
+                if(stage==3)for(int j=0;j<4;j++)actorPart(x,y,z,j*1.5708f,-.19f,h*.85f,-r-.09f,.18f,.22f,.18f,color);
+            }else if(k==Garden.HIVE){
+                actorPart(x,y,z,0,-.35f,0,-.35f,.7f,.72f,.7f,color);
+                actorPart(x,y,z,0,-.39f,.66f,-.39f,.78f,.1f,.78f,0x733517);
+                actorPart(x,y,z,0,-.36f,.25f,-.36f,.72f,.1f,.72f,stage==3?0xffed75:0x5b3524);
+                if(near&&world.garden.flowers(world,p)){
+                    float t=(now%6000)*.0010472f+x;
+                    for(int j=0;j<(lightEffects?1:3);j++,t+=2.1f){
+                        float bx=x+.85f*(float)Math.sin(t),bz=z+.85f*(float)Math.cos(t),by=y+1+.21f*(float)Math.sin(t*3);
+                        actorPart(bx,by,bz,-t,-.08f,0,-.06f,.19f,.12f,.12f,0xffc338);
+                        actorPart(bx,by,bz,-t,-.03f,0,-.065f,.05f,.13f,.13f,0x342622);
+                        actorPart(bx,by,bz,-t,-.04f,.12f,-.14f,.09f,.035f,.28f,0xbaefff);
+                    }
+                }
+            }else if(k==Garden.LILY){
+                actorPart(x,y,z,0,-.39f,.01f,-.38f,.76f,.043f,.76f,0x358e4b);
+                actorPart(x,y,z,.6f,-.18f,.05f,-.18f,.36f,.1f,.36f,color);
+                actorPart(x,y,z,0,-.07f,.15f,-.07f,.14f,.06f,.14f,0xffaf34);
+            }else if(k==Garden.BUSH){
+                actorPart(x,y,z,0,-.42f,0,-.42f,.84f,.59f,.84f,color);
+                actorPart(x,y,z,0,-.29f,.58f,-.29f,.58f,.24f,.58f,0x7fc640);
+            }else{
+                float h=.13f+stage*(k==0?.23f:.1f);
+                if(k==2&&stage==3){
+                    actorPart(x,y,z,0,-.37f,0,-.37f,.74f,.57f,.74f,color);
+                    actorPart(x,y,z,0,-.08f,.57f,-.08f,.16f,.15f,.16f,0x39772d);
+                }else for(int j=0;j<(near?4:1);j++){
+                    float a=1.5708f*j;
+                    actorPart(x,y,z,a,-.25f,0,-.25f,.12f,h,.12f,k==0&&stage==3?color:0x669c34);
+                    if(stage>=2)actorPart(x,y,z,a,-.3f,k==1?.02f:h-.04f,-.3f,.23f,k==0?.22f:.15f,.23f,stage==3?color:0xb6d64d);
+                }
+            }
+        }
+    }
     void drawVegetation(){
         int px=(int)Math.floor(world.x),pz=(int)Math.floor(world.z),drawn=0;
         for(int x=Math.max(1,px-12);x<Math.min(world.width-1,px+13);x++)
@@ -755,7 +809,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                 if(!frustum.intersects(x-1,world.y-10,z-1,x+2,world.y+11,z+2))continue;
                 int top=-1;
                 for(int y=World.H-2;y>=World.SEA;y--)if(world.get(x,y,z)==1&&world.get(x,y+1,z)==0){top=y;break;}
-                if(top<0||Math.abs(top+1-world.y)>9)continue;
+                if(top<0||Math.abs(top+1-world.y)>9||world.garden.plots.containsKey(world.idx(x,top,z)))continue;
                 float bx=x+.32f+((hash>>>8)&7)*.035f,bz=z+.32f+((hash>>>12)&7)*.035f;
                 int kind=(int)((hash>>>20)&7);
                 if(kind==0){
