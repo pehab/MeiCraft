@@ -116,7 +116,10 @@ final class Kids {
                     engine.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener(){
                         @Override public void onStart(String id){}
                         @Override public void onDone(String id){finished(id);}
+                        // Android still requires the original abstract callback alongside the overload.
+                        @SuppressWarnings("deprecation")
                         @Override public void onError(String id){finished(id);}
+                        @Override public void onError(String id,int code){finished(id);}
                         @Override public void onStop(String id,boolean interrupted){finished(id);}
                     });
                     engine.setSpeechRate(.9f);ready=true;play();
