@@ -31,8 +31,11 @@ final class VillageMenu {
             Person p=village.people[job];
             if(!village.near(w,job)){
                 float x=p.visible?p.x:village.x+.5f,z=p.visible?p.z:village.z+.5f;
-                g.map.goal=g.map.new Point(NAME[job],"♥",0xffffca59,x,z);
-                tell("Folge dem Pfeil. Geh nah heran und tippe im Dorf noch einmal auf "+NAME[job]+".");return;
+                WorldMap.Point goal=g.map.new Point(NAME[job],"♥",0xffffca59,x,z);
+                goal.resident=job;g.map.goal=goal;
+                if(!p.visible)tell("Geh zum Dorf. Prüfe, ob die Wege vor den Häusern frei sind.");
+                else tell(NAME[job]+(p.home?" ist zu Hause.":" ist unterwegs.")+" Folge dem Pfeil und tippe in der Nähe noch einmal auf das Bild.");
+                return;
             }
         }
         PlayMenu.Page page=menu.new Page(NAME[job]+" · "+JOB[job],true);

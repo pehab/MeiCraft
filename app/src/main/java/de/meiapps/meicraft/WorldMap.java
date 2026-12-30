@@ -24,7 +24,7 @@ final class WorldMap {
         final String name,symbol;
         final int color,profile=ui.slot;
         float x,z;
-        int pet=-1,cell=-1;
+        int pet=-1,cell=-1,resident=-1;
         String player;
         boolean rainbow;
         Atlas.Pin pin;
@@ -33,6 +33,12 @@ final class WorldMap {
         }
         boolean locate(World w,OnlineSession s){
             if(profile!=ui.slot)return false;
+            if(resident>=0){
+                if(w.village==null)return false;
+                Village.Person p=w.village.people[resident];
+                x=p.visible?p.x:w.village.x+.5f;
+                z=p.visible?p.z:w.village.z+.5f;
+            }
             if(player!=null){
                 if(!g.hints()||s==null)return false;
                 for(OnlineSession.Player p:s.players)if(player.equals(p.uid)){

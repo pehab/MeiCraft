@@ -104,14 +104,41 @@ public final class WorldTests {
    check(guest.home&&guest.visible&&guest.x==x+.5f&&guest.z==z+.5f,"bed after load");
    copy.set(x,y+3,z,0);copy.village.tick(copy,3000);
    check(guest.x!=x+.5f,"return without shelter");
+   copy.set(v.x,y,v.z,0);World changed=World.decode(copy.encode());
+   changed.village.tick(changed,4000);
+   check(changed.village.floor==y,"offline fallback to doorways");
    OnlineWorld invite=new OnlineWorld(OnlineWorld.villageId(profile),OnlineWorld.randomId());
    int terrain=OnlineWorld.decode(invite.encode()).terrain(2);
    check(terrain==10+profile,"village invitation");
    World tile=OnlineTerrain.region(seed,0,3,terrain);
    World shared=World.onlineSpace(seed,3,terrain);
-   shared.village.locate(tile);
-   check(shared.village.floor>1&&shared.terrainVersion==profile+2,"village on starting tile");
    check(Arrays.equals(tile.blocks,OnlineTerrain.region(seed,0,2,terrain).blocks),"shared market");
+   shared.village.tick(shared,1000);
+   for(Village.Person person:shared.village.people)check(!person.visible,"no residents before sector load");
+   OnlineInventory.install(shared,tile,0,3);
+   shared.weather.solarTime=20;shared.village.tick(shared,1600);
+   Village market=shared.village;
+   int level=market.floor;
+   check(tile.get(market.x,level,market.z)==23&&tile.get(market.x,level-1,market.z)==11,"original elevation");
+   for(Village.Person person:market.people)check(person.visible&&!person.detour,"normal online route");
+   tile.set(market.x,level,market.z,9);tile.set(market.x,level-1,market.z,0);
+   World rejoined=World.onlineSpace(seed,2,terrain);
+   OnlineInventory.install(rejoined,tile,0,2);
+   rejoined.weather.solarTime=20;
+   Village restored=rejoined.village;restored.tick(rejoined,2000);
+   for(Village.Person person:restored.people){
+    check(person.visible&&!person.detour,"residents after market edit and reconnect");
+    rejoined.set((int)person.x,level+1,(int)person.z,3);
+   }
+   byte[] untouched=rejoined.blocks.clone();
+   restored.tick(rejoined,2600);
+   for(Village.Person person:restored.people)
+    check(person.visible&&person.detour&&!rejoined.collides(person.x,person.y+1.62f,person.z),"walkway fallback");
+   check(restored.report(rejoined).contains("Ausweichplatz"),"online diagnostics");
+   rejoined.weather.solarTime=510;restored.tick(rejoined,3200);
+   for(Village.Person person:restored.people)check(person.home&&person.visible,"online night");
+   check(Arrays.equals(untouched,rejoined.blocks),"no terrain repair writes");
+   check(shared.village.floor>1&&shared.terrainVersion==profile+2,"village on starting tile");
   }
  }
  static void adventures()throws Exception{

@@ -2,6 +2,10 @@
 
 Öffne **Menü → Spiel und Spaß**. Die Geräte funktionieren in bestehenden Welten. Für Onlinewelten bitte alle Geräte auf den gleichen Stand bringen. Ältere Versionen kennen die neuen Einrichtungen nicht.
 
+## Bewohner wiederfinden
+
+In Onlinewelten mit Dorf dürfen der polierte Basalt und der Leuchtstein in der Marktmitte verändert werden. Die Bewohner finden ihre ursprüngliche Höhe auch nach einem erneuten Beitritt. Bei einem Hindernis suchen sie einen freien Nachbarplatz. Das Ziel im Dorfmenü folgt der Person auch beim Wechsel ins Nachtquartier. Die Online-Diagnose zeigt Position, Tagesphase und fehlende Standplätze. Es werden keine Blöcke zurückgesetzt.
+
 ## Bauen und fahren
 
 Schau auf einen festen Block mit zwei freien Blöcken darüber und wähle **Spielgerät bauen**. Halte ein Bild für die Erklärung gedrückt. Zum Ändern auf den Boden des Geräts schauen und **Bearbeiten** öffnen.
