@@ -43,7 +43,7 @@ final class PlayMenu {
             label.setSingleLine(true);label.setEllipsize(android.text.TextUtils.TruncateAt.END);
             label.setPadding(dp(8),0,dp(6),0);a.kids.listen(label,title);
             bar.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-            String intro="Halte ein Bild mit dem Finger fest. Dann sage ich dir, was es macht. Tippe kurz, um es zu öffnen.";
+            String intro="Halte ein Bild mit dem Finger fest. Dann sage ich dir, was es macht. Tippe kurz, um es zu öffnen. Das rote Quadrat stoppt das Vorlesen.";
             bar.addView(a.kids.action("sound","Vorlesen",()->a.kids.say(title+". "+intro)),dp(48),dp(48));
             bar.addView(a.kids.action("cancel","Schließen",dialog::dismiss),dp(48),dp(48));
             root.addView(bar);
@@ -92,12 +92,13 @@ final class PlayMenu {
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);
             lp.setMargins(dp(4),dp(4),dp(4),dp(4));line.addView(tile,lp);
         }
-        void show(){a.paused=true;g.clearInput();dialog.show();}
+        void show(){a.paused=true;g.clearInput();dialog.show();a.kids.watch(root);}
     }
     void main(OnlineSession s){
         Page p=new Page(s==null?a.active.label():s.name+" · Online",true);
         p.row("Weiterbauen","Zurück in die Welt",null,0xffffdb76);
         p.row("Weltkarte","Orte markieren und Ziele finden",g.map::open);
+        p.tile("village","Dorf","Bewohner finden, tauschen und helfen",()->new VillageMenu(this).open(),0xff476328);
         p.tile("treasure","Schatzkarte","Ziele suchen und Schalterrätsel lösen",()->new TreasureHunt(g).open(),0xff77532e);
         p.row("Entdeckerbuch",g.book.summary(),g.book::open);
         p.row("Mein Zoo","Gesammelte Tiere ins Gehege setzen",()->new PetControls(g).zoo());

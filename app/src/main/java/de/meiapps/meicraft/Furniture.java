@@ -86,6 +86,10 @@ final class Furniture {
         require(all.get(w.idx(p.x,p.y,p.z))==old&&w.get(p.x,p.y,p.z)==p.base,"Bitte Wohnen erneut öffnen.");
         if(next==null){require(old.total()==0,"Zuerst die Truhe leeren.");return;}
         require(next.clear(w),"Bitte den Platz darüber frei machen.");
+        if(next.kind==BED&&next.on&&w.village!=null){
+            require(Village.sheltered(w,next),"Über dem Bett müssen zwei Blöcke frei sein. Baue darüber ein Dach.");
+            for(Item b:all.values())require(b==old||b.kind!=BED||!b.on||b.finish!=next.finish,"Dieser Bewohner hat schon ein Bett. Lass ihn dort zuerst ausziehen.");
+        }
         if(next.barrier()){
             Ships.Hull h=p.hull(w);
             require(Math.abs(w.x-p.px(h))>.8f||Math.abs(w.z-p.pz(h))>.8f||w.y-1.6f>=p.y+1+p.height()||

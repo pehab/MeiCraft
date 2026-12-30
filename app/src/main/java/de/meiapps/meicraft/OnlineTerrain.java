@@ -94,6 +94,8 @@ public final class OnlineTerrain {
     }
     static World area(long seed,int x,int z){return area(seed,x,z,1);}
     static World area(long seed,int originX,int originZ,int terrain) {
+        boolean village=terrain>=10&&terrain<=13;
+        if(village)terrain-=4;
         boolean expedition=terrain>=6&&terrain<=9;
         if(expedition)terrain-=4;
         if(terrain<1||terrain>5)throw new IllegalArgumentException("Unsupported terrain version");
@@ -126,6 +128,7 @@ public final class OnlineTerrain {
         if(terrain>=2)MaterialTerrain.decorate(tile,originX,originZ,true);
         if(expedition)new Adventure(seed,true).build(tile,originX,originZ);
         else tile.forge.initialize(tile);
+        if(village&&originX==0&&originZ==0)new Village(true).build(tile);
         return tile;
     }
 }

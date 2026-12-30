@@ -1,4 +1,4 @@
-# 2.10.0 · Abenteuer und Geheimnisse (Entwurf)
+# 2.10.0 · Abenteuer und Geheimnisse
 
 Zum Testen eine **neue Welt** erstellen. Das geht in allen vier Landschaften, in Kreativ und Story sowie online. Vorhandene Welten behalten ihre Landschaft und Bauten. Online bitte auf allen Geräten denselben Stand verwenden. Ältere Apps kennen die neuen Landschaftsmerkmale, Sockel und Spielstände nicht.
 

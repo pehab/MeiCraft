@@ -23,6 +23,54 @@ public final class WorldTests {
   for(int i=0;i<Discovery.MEDALS.length;i++)check(!Discovery.won(0,i)&&Discovery.won(Discovery.range(0,Discovery.END),i),"medal "+i);
   check(!Discovery.won(8,2)&&Discovery.won(24,2),"both rare species required");
  }
+ static void villages()throws Exception{
+  check(World.decode(World.expedition(166,true,1).encode()).village==null,"preserve pre-village save");
+  for(int i=0;i<Village.DEAL.length;i++){
+   Story stock=new Story();
+   int[] d=Village.DEAL[i];
+   stock.craft(Village.FIRST+i);
+   check(stock.inventory[d[2]]==0,"no free trade");
+   stock.inventory[d[0]]=d[1];stock.inventory[d[2]]=1000000;
+   stock.craft(Village.FIRST+i);
+   check(stock.inventory[d[0]]==d[1],"no loss if full");
+   stock.inventory[d[2]]=0;
+   stock.craft(Village.FIRST+i);
+   check(stock.inventory[d[0]]==0&&stock.inventory[d[2]]==d[3],"atomic delivery");
+  }
+  for(int profile=0;profile<4;profile++){
+   long seed=420+profile;
+   World w=World.settled(seed,true,profile);
+   Village v=w.village;
+   for(Adventure.Site site:w.adventure.sites){site.locate(w);check(site.valid(w),"village outside adventure");}
+   w.survival.time=20;v.tick(w,1000);
+   check(v.floor>1,"market");
+   for(Village.Person p:v.people){
+    check(p.visible&&!p.home,"day");
+    w.x=p.x;w.y=p.y+1.62f;w.z=p.z;
+    check(!w.collides(w.x,w.y,w.z),"path");
+   }
+   check(v.near(w,3)&&!v.near(w,2),"distance");
+   int x=v.x,z=v.z+5,y=v.floor;
+   Furniture.Item bed=w.home.make(w,x,y,z,Furniture.BED,1,0).style(1,0,true,0);
+   check(!Village.sheltered(w,bed),"outdoor bed");
+   w.set(x,y+3,z,9);w.home.validate(w,null,bed);w.home.install(w,w.idx(x,y,z),bed);
+   World copy=World.decode(w.encode());
+   check(Arrays.equals(w.blocks,copy.blocks),"village preserved");
+   copy.survival.time=500;copy.village.tick(copy,2000);
+   Village.Person guest=copy.village.people[1];
+   check(guest.home&&guest.visible&&guest.x==x+.5f&&guest.z==z+.5f,"bed after load");
+   copy.set(x,y+3,z,0);copy.village.tick(copy,3000);
+   check(guest.x!=x+.5f,"return without shelter");
+   OnlineWorld invite=new OnlineWorld(OnlineWorld.villageId(profile),OnlineWorld.randomId());
+   int terrain=OnlineWorld.decode(invite.encode()).terrain(2);
+   check(terrain==10+profile,"village invitation");
+   World tile=OnlineTerrain.region(seed,0,3,terrain);
+   World shared=World.onlineSpace(seed,3,terrain);
+   shared.village.locate(tile);
+   check(shared.village.floor>1&&shared.terrainVersion==profile+2,"village on starting tile");
+   check(Arrays.equals(tile.blocks,OnlineTerrain.region(seed,0,2,terrain).blocks),"shared market");
+  }
+ }
  static void adventures()throws Exception{
   check(World.decode(World.fresh(901,true).encode()).adventure==null,"preserve old worlds");
   for(int p=0;p<4;p++){
@@ -94,6 +142,7 @@ public final class WorldTests {
   }
  }
  public static void main(String[]args)throws Exception{
+  villages();
   adventures();
   landscapes();
   discovery();

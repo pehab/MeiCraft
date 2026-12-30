@@ -33,21 +33,70 @@ final class Kids {
     }
     void hint(String s){
         if(!automatic||s==null||s.isEmpty())return;
+        long ticket=cancelled;
         a.handler.post(()->{
+            if(ticket!=cancelled)return;
             long now=android.os.SystemClock.elapsedRealtime();
             if(!automatic||closed||!foreground||s.equals(last)&&now-lastTime<5000)return;
             lastTime=now;last=s;say(s);
         });
     }
-    void stop(){pending=null;if(engine!=null)engine.stop();}
+    PopupWindow stopButton;
+    private long serial;
+    private volatile long cancelled;
+    private boolean reading;
+    private java.lang.ref.WeakReference<View> host=new java.lang.ref.WeakReference<>(null);
+    void watch(View v){
+        View root=v.getRootView();
+        if(root==host.get())return;
+        host=new java.lang.ref.WeakReference<>(root);
+        root.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+            public void onViewAttachedToWindow(View view){}
+            public void onViewDetachedFromWindow(View view){
+                view.removeOnAttachStateChangeListener(this);
+                if(host.get()==view){host.clear();hideStop();if(reading)a.handler.post(Kids.this::showStop);}
+            }
+        });
+        if(reading){hideStop();showStop();}
+    }
+    void hideStop(){
+        if(stopButton!=null){stopButton.dismiss();stopButton=null;}
+    }
+    void showStop(){
+        if(!reading||stopButton!=null||closed||!foreground)return;
+        View anchor=host.get();
+        if(anchor==null||!anchor.isAttachedToWindow())anchor=a.getWindow().getDecorView();
+        if(!anchor.isAttachedToWindow())return;
+        ImageButton b=new ImageButton(a);
+        b.setImageDrawable(art.icon("stopSpeech",36));
+        b.setBackgroundColor(0xffad2636);
+        b.setContentDescription("Vorlesen stoppen");
+        b.setOnClickListener(v->stop());
+        stopButton=new PopupWindow(b,dp(54),dp(54),false);
+        try{stopButton.showAtLocation(anchor,Gravity.TOP|Gravity.CENTER_HORIZONTAL,0,dp(4));}
+        catch(WindowManager.BadTokenException e){stopButton=null;}
+    }
+    void stop(){
+        cancelled++;serial++;pending=null;reading=false;hideStop();
+        if(engine!=null)engine.stop();
+    }
+    private void finished(String id){
+        a.handler.post(()->{
+            if(Long.toString(serial).equals(id)){reading=false;hideStop();}
+        });
+    }
     void close(){closed=true;stop();if(engine!=null)engine.shutdown();engine=null;}
     private void unavailable(){
-        ready=false;pending=null;
+        boolean notify=reading&&foreground;
+        ready=false;stop();
         if(engine!=null){engine.shutdown();engine=null;}
-        Toast.makeText(a,"Bitte in Android eine deutsche Offline-Stimme für die Sprachausgabe installieren.",Toast.LENGTH_LONG).show();
+        if(notify)Toast.makeText(a,"Bitte in Android eine deutsche Offline-Stimme für die Sprachausgabe installieren.",Toast.LENGTH_LONG).show();
     }
+    void beginReading(){serial++;reading=true;showStop();}
+    boolean canStop(){return reading&&stopButton!=null&&stopButton.isShowing();}
     void say(String words){
         if(closed||!foreground||words==null||words.isEmpty())return;
+        beginReading();
         pending=words.replace(" · ",". ").replace("→"," ").replace("↑"," ").replace("↓"," ");
         if(ready){play();return;}
         if(engine!=null)return;
@@ -64,6 +113,12 @@ final class Kids {
                         if(chosen==null||v.getLocale().equals(Locale.GERMANY)){chosen=v;if(v.getLocale().equals(Locale.GERMANY))break;}
                     }
                     if(chosen==null||engine.setVoice(chosen)!=TextToSpeech.SUCCESS){unavailable();return;}
+                    engine.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener(){
+                        @Override public void onStart(String id){}
+                        @Override public void onDone(String id){finished(id);}
+                        @Override public void onError(String id){finished(id);}
+                        @Override public void onStop(String id,boolean interrupted){finished(id);}
+                    });
                     engine.setSpeechRate(.9f);ready=true;play();
                 }catch(RuntimeException ex){unavailable();}
             }));
@@ -71,10 +126,10 @@ final class Kids {
     }
     private void play(){
         String s=pending;pending=null;
-        if(s!=null&&engine.speak(s,TextToSpeech.QUEUE_FLUSH,null,"meiCraft")!=TextToSpeech.SUCCESS)unavailable();
+        if(s!=null&&engine.speak(s,TextToSpeech.QUEUE_FLUSH,null,Long.toString(serial))!=TextToSpeech.SUCCESS)unavailable();
     }
     void listen(View v,String words){
-        v.setOnLongClickListener(view->{say(words);return true;});
+        v.setOnLongClickListener(view->{watch(view);say(words);return true;});
     }
     void icon(TextView v,String key,int size){
         v.setCompoundDrawablesRelative(art.icon(key,size),null,null,null);
@@ -155,6 +210,7 @@ final class Kids {
         }
     }
     void decorate(AlertDialog d){
+        if(d.getWindow()!=null)watch(d.getWindow().getDecorView());
         ListView list=d.getListView();
         if(list!=null)list.setOnItemLongClickListener((parent,v,i,id)->{
             Object label=parent.getItemAtPosition(i);if(label!=null)say(label.toString());return true;

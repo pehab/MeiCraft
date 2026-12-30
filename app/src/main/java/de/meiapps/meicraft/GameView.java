@@ -124,6 +124,7 @@ final class GameView {
             if(w.online)w.weather.solarTime=0;
             else if(!w.story)w.weather.dusk=0;
         }
+        if(w.village!=null)w.village.tick(w,time);
         w.wildlife.tick(w,time);
         if(!beforeRainbow&&w.weather.rainbow&&w.wildlife.bow!=null)
             message("Regenbogen! Schau auf die Weltkarte unter Ziele.");
