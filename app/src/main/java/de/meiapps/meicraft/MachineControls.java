@@ -28,7 +28,7 @@ final class MachineControls {
     }
     void choose(String title,String[] rows,java.util.function.IntConsumer action){
         a.paused=true;game.clearInput();World w=game.world;
-        new AlertDialog.Builder(a).setTitle(title).setItems(rows,(d,i)->a.handler.post(()->{
+        new Kids.Builder(a).setTitle(title).setItems(rows,(d,i)->a.handler.post(()->{
             if(game.world==w)action.accept(i);
         })).setNegativeButton("Zurück",null).setOnDismissListener(d->a.resumePlay()).show();
     }
@@ -64,7 +64,7 @@ final class MachineControls {
     }
     void help(){
         a.paused=true;
-        new AlertDialog.Builder(a).setTitle("Bauen und fahren").setMessage(
+        new Kids.Builder(a).setTitle("Bauen und fahren").setMessage(
             "Aufzug\nBaue eine feste Plattform bis 5 × 5. Markiere mit + zwei gegenüberliegende Ecken. Für einen einzigen Block wähle ihn zweimal. Wähle 2 bis 6 feste Rufschalter neben dem Schacht. Der erste gehört zur Starthöhe, die anderen sitzen entsprechend höher oder tiefer. Lass zwei Blöcke Kopffreiheit. Eine Druckplatte direkt unter dem Rufschalter öffnet bei Ankunft deine Tür.\n\n"+
             "Drehmotor\nWähle die Achse, dann mit + den Drehpunkt und bis zu 24 weitere Blöcke. Halte den ganzen Drehkreis frei. Bei X und Z kannst du danach im Menü Gondeln anbauen. Mit ⚙ geht es zum festen Schalter neben dem Drehkreis.\n\n"+
             "Mit − nimmst du die letzte Auswahl zurück. ⚙ speichert die Auswahl. Danach den Schalter anvisieren und ⚙ drücken. Auf dem Aufzug fahren ↓ und ↑ zur nächsten Etage. Für die Etagenwahl vom Schalter wegschauen und »Etage wählen« antippen. Zum Mitfahren den Flugmodus ausschalten.")
@@ -201,7 +201,7 @@ final class MachineControls {
             "Gondeln entfernen","Bauanleitung"},n->{
             if(n==4){
                 a.paused=true;
-                new AlertDialog.Builder(a).setTitle("Riesenrad").setMessage(
+                new Kids.Builder(a).setTitle("Riesenrad").setMessage(
                     "Baue das Rad flach in einer senkrechten Ebene. Der erste Motorblock ist die Mitte. Der äußerste markierte Block bestimmt den Radius. Wähle die Seite für die Gondeln und halte dort zwei Blockreihen frei. Unter dem tiefsten Radblock brauchst du drei freie Ebenen.\n\n"+
                     "Steige von der Außenseite ein. Mit ⚙ kannst du an Bord starten. Jede Gondel hält unten vier Sekunden. Schalte den Flugmodus zum Mitfahren aus.")
                     .setPositiveButton("Verstanden",null).setOnDismissListener(d->a.resumePlay()).show();return;

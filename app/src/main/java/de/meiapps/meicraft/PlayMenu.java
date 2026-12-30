@@ -17,42 +17,85 @@ final class PlayMenu {
     final World world;
     PlayMenu(GameView game){g=game;a=g.activity;world=g.world;}
     int dp(int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
-    final class Page {
-        final AlertDialog dialog;
-        final LinearLayout rows=new LinearLayout(a);
-        Page(String title){
-            rows.setOrientation(LinearLayout.VERTICAL);
-            rows.setPadding(dp(12),dp(6),dp(12),dp(12));
-            ScrollView scroll=new ScrollView(a);scroll.addView(rows);
-            dialog=new AlertDialog.Builder(a).setTitle(title).setView(scroll).create();
-            dialog.setOnDismissListener(d->a.resumePlay());
+    final class Page{
+        final android.app.Dialog dialog=new android.app.Dialog(a,android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
+        final LinearLayout root=g.book.line(false),rows=g.book.line(false);
+        final boolean compact;
+        final int columns;
+        int n;
+        LinearLayout line;
+        Page(String title){this(title,false);}
+        Page(String title,boolean compact){
+            this.compact=compact;
+            int width=a.getResources().getConfiguration().screenWidthDp;
+            columns=compact?(width>=580?4:width>=420?3:2):(width>=800?3:width>=490?2:1);
+            root.setBackgroundColor(0xff102f35);
+            if(android.os.Build.VERSION.SDK_INT>=30){
+                root.setOnApplyWindowInsetsListener((v,insets)->{
+                    android.graphics.Insets edges=insets.getInsets(android.view.WindowInsets.Type.systemBars()|android.view.WindowInsets.Type.displayCutout());
+                    v.setPadding(edges.left,edges.top,edges.right,edges.bottom);
+                    return insets;
+                });
+            }else root.setFitsSystemWindows(true);
+            LinearLayout bar=g.book.line(true);
+            bar.setPadding(dp(9),dp(4),dp(9),dp(4));bar.setBackgroundColor(0xff143d42);
+            TextView label=g.book.text(title,18,Pictures.GOLD);
+            label.setSingleLine(true);label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            label.setPadding(dp(8),0,dp(6),0);a.kids.listen(label,title);
+            bar.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+            String intro="Halte ein Bild mit dem Finger fest. Dann sage ich dir, was es macht. Tippe kurz, um es zu öffnen.";
+            bar.addView(a.kids.action("sound","Vorlesen",()->a.kids.say(title+". "+intro)),dp(48),dp(48));
+            bar.addView(a.kids.action("cancel","Schließen",dialog::dismiss),dp(48),dp(48));
+            root.addView(bar);
+            rows.setPadding(dp(7),dp(4),dp(7),dp(8));
+            ScrollView scroll=new ScrollView(a);scroll.addView(rows);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+            dialog.setContentView(root);dialog.setOnDismissListener(d->a.resumePlay());
         }
         void row(String title,String hint,Runnable run){row(title,hint,run,0xff19494e);}
-        void row(String title,String hint,Runnable run,int color){
-            LinearLayout tile=new LinearLayout(a);tile.setOrientation(LinearLayout.VERTICAL);
-            tile.setGravity(Gravity.CENTER_VERTICAL);tile.setMinimumHeight(dp(58));
-            tile.setPadding(dp(16),dp(10),dp(16),dp(10));
-            GradientDrawable bg=new GradientDrawable();bg.setColor(color);bg.setCornerRadius(dp(14));
-            tile.setBackground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(0x55ffffff),bg,null));
-            int ink=color==0xffffdb76?0xff153d42:Color.WHITE;
-            TextView label=new TextView(a);label.setText(title);label.setTextSize(17);
-            label.setTypeface(Typeface.DEFAULT_BOLD);label.setTextColor(ink);tile.addView(label);
-            if(!hint.isEmpty()){
-                TextView detail=new TextView(a);detail.setText(hint);detail.setTextSize(14);
-                detail.setTextColor(ink==Color.WHITE?0xffcde6e7:ink);tile.addView(detail);
+        void row(String title,String hint,Runnable run,int color){tile(Pictures.key(title),title,hint,run,color);}
+        void tile(String key,String title,String hint,Runnable run,int color){
+            if(n++%columns==0){
+                line=g.book.line(true);line.setWeightSum(columns);line.setBaselineAligned(false);
+                rows.addView(line,new LinearLayout.LayoutParams(-1,-2));
             }
-            tile.setFocusable(true);
+            if(key.equals("bin"))color=0xff843b43;
+            else if(color==0xff19494e){
+                switch(key){
+                    case "map":case "friends":case "boat":case "fly":color=0xff215b7a;break;
+                    case "book":case "gear":case "save":case "rail":color=0xff514970;break;
+                    case "bench":case "hammer":case "pack":case "paint":color=0xff844b32;break;
+                    case "zoo":case "paw":case "walk":color=0xff32634d;break;
+                    default:break;
+                }
+            }
+            LinearLayout tile=g.book.line(!compact);tile.setGravity(compact?Gravity.CENTER:Gravity.CENTER_VERTICAL);
+            int pad=dp(compact?5:10);
+            tile.setPadding(pad,dp(6),pad,dp(6));
+            tile.setMinimumHeight(dp(compact?75:72));
+            tile.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x55ffffff),g.book.panel(color,14),null));
+            android.widget.ImageView picture=new android.widget.ImageView(a);
+            int size=compact&&a.getResources().getConfiguration().screenHeightDp>=480?58:42;
+            picture.setImageDrawable(a.kids.art.icon(key,size));tile.addView(picture,dp(size),dp(size));
+            int ink=color==0xffffdb76?Pictures.INK:Color.WHITE;
+            LinearLayout words=g.book.line(false);
+            if(!compact)words.setPadding(dp(10),0,0,0);
+            TextView label=g.book.text(title,compact?14:16,ink);label.setTypeface(Typeface.DEFAULT_BOLD);
+            if(compact)label.setGravity(Gravity.CENTER);
+            words.addView(label,new LinearLayout.LayoutParams(-1,-2));
+            if(!compact&&!hint.isEmpty())words.addView(g.book.text(hint,13,ink==Color.WHITE?0xffd5eeee:Pictures.INK));
+            tile.addView(words,compact?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(0,-2,1));
+            tile.setFocusable(true);a.kids.listen(tile,title+". "+hint);
             tile.setOnClickListener(v->{dialog.dismiss();if(run!=null)a.handler.post(()->{
                 if(g.world==world&&!a.busy)run.run();
             });});
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0,dp(3),0,dp(3));rows.addView(tile,lp);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);
+            lp.setMargins(dp(4),dp(4),dp(4),dp(4));line.addView(tile,lp);
         }
         void show(){a.paused=true;g.clearInput();dialog.show();}
     }
     void main(OnlineSession s){
-        Page p=new Page(s==null?a.active.label():s.name+" · Online");
+        Page p=new Page(s==null?a.active.label():s.name+" · Online",true);
         p.row("Weiterbauen","Zurück in die Welt",null,0xffffdb76);
         p.row("Weltkarte","Orte markieren und Ziele finden",g.map::open);
         p.row("Entdeckerbuch",g.book.summary(),g.book::open);
@@ -89,6 +132,8 @@ final class PlayMenu {
     }
     void settings(OnlineSession s){
         Page p=new Page("Hilfe und Einstellungen");
+        p.row("Hinweise vorlesen",a.kids.automatic?"An · Tippen zum Ausschalten":"Aus · Tippen zum Einschalten",a.kids::toggle);
+        if(!g.status.isEmpty())p.row("Letzten Hinweis vorlesen",g.status,()->a.kids.say(g.status));
         p.row("So geht’s","Tiere, Fahrten und Bauen",this::help);
         p.row("Spielmodus",g.lookOnly?"Umschauen":"Bauen",g::playMode);
         p.row("Anzeigehilfen",g.showPlayerHints?"Namen anzeigen":"Namen ausgeblendet",g::visibilitySettings);
@@ -106,8 +151,8 @@ final class PlayMenu {
     }
     void help(){
         a.paused=true;
-        new AlertDialog.Builder(a).setTitle("So geht’s").setMessage(
-            "Links läufst du, rechts wischst du zum Umsehen. Schau Tiere und Blöcke kurz an, um dein Entdeckerbuch zu füllen. Schau ein Tier an und tippe auf »Tier«. Entdeckte Arten stehen in „Mein Zoo“ bereit. Schau auf den Boden im Gehege und wähle dort „Tier einsetzen“."+
+        new Kids.Builder(a).setTitle("So geht’s").setMessage(
+            "Halte ein Bild gedrückt, um es dir vorlesen zu lassen. Links läufst du, rechts wischst du zum Umsehen. Schau Tiere und Blöcke kurz an, um dein Entdeckerbuch zu füllen. Schau ein Tier an und tippe auf »Tier«. Entdeckte Arten stehen in „Mein Zoo“ bereit. Schau auf den Boden im Gehege und wähle dort „Tier einsetzen“."+
             "\n\nAn einer Station erscheint »Einsteigen«. Am Steuerblock kannst du das Schiff steuern. Im Aufzug bringen dich die Pfeile nach oben und unten."+
             "\n\nMit + baust du, mit − baust du ab. Unter »Bauen« richtest du Schalter und Fahrzeuge ein. Zum Erkunden ohne Abbauen wähle den Spielmodus »Umschauen«.")
             .setPositiveButton("Los geht’s",null).setOnDismissListener(d->a.resumePlay()).show();

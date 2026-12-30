@@ -150,13 +150,13 @@ final class WorldMap {
             refresh();
             String[] names=new String[points.size()];
             for(int i=0;i<names.length;i++)names[i]=label(points.get(i));
-            AlertDialog.Builder b=new AlertDialog.Builder(a).setTitle("Ziele · "+ui.profile(ui.slot)).setNegativeButton("Zurück",null);
+            AlertDialog.Builder b=new Kids.Builder(a).setTitle("Ziele · "+ui.profile(ui.slot)).setNegativeButton("Zurück",null);
             if(names.length==0)b.setMessage("Tippe auf die Karte, um deinen ersten Ort zu markieren.");
             else b.setItems(names,(d,i)->{Point p=points.get(i);chart.focus(p.x,p.z);details(p);});
             b.show();
         }
         void details(Point p){
-            AlertDialog.Builder b=new AlertDialog.Builder(a).setTitle(label(p)).setMessage("X "+(int)p.x+"   /   Z "+(int)p.z)
+            AlertDialog.Builder b=new Kids.Builder(a).setTitle(label(p)).setMessage("X "+(int)p.x+"   /   Z "+(int)p.z)
                 .setPositiveButton("Als Ziel",(d,i)->{goal=p;dialog.dismiss();}).setNegativeButton("Zurück",null);
             if(p.pin==null||p.pin.owner==0||p.pin.owner==w.pets.local){
                 b.setNeutralButton(p.pin==null?"Markieren":"Bearbeiten",(d,i)->edit(p.pin==null?null:p,(int)p.x,(int)p.z));
@@ -170,7 +170,7 @@ final class WorldMap {
             EditText name=new EditText(a);name.setSingleLine(true);name.setHint("Name, z. B. Hafen");
             name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(16)});
             if(pin!=null)name.setText(pin.name);
-            box.addView(name);
+            box.addView(a.kids.dice(name,Kids.PLACES,true));
             int[] choice={pin==null?0:pin.icon,pin==null?0:pin.color};
             for(int row=0;row<2;row++){
                 int r=row;
@@ -181,18 +181,22 @@ final class WorldMap {
                         choice[r]=j;
                         for(int k=0;k<line.getChildCount();k++)line.getChildAt(k).setBackground(ui.panel(k==j?GREEN:INK,8));
                     });
+                    String description=r==0?new String[]{"Stern","Fahne","Raute","Haus","Anker","Herz"}[j]:
+                        new String[]{"Gelb","Rot","Blau","Grün","Lila","Weiß"}[j];
+                    item.setContentDescription(description);a.kids.listen(item,description);
                     item.setPadding(0,0,0,0);item.setTextSize(23);
                     if(i==choice[row])item.setBackground(ui.panel(GREEN,8));
                     line.addView(item,new LinearLayout.LayoutParams(0,-2,1));
                 }
             }
             CheckBox shared=new CheckBox(a);shared.setText(R.string.map_share);
+            a.kids.listen(shared,"Wenn du hier ein Häkchen setzt, sehen alle Spieler diese Markierung.");
             shared.setChecked(pin!=null&&pin.owner!=0);shared.setEnabled(pin==null);
             if(s!=null&&s.modern instanceof OnlineV6)box.addView(shared);
             ScrollView scroll=new ScrollView(a);scroll.addView(box);
-            AlertDialog.Builder b=new AlertDialog.Builder(a).setTitle("Markierung · X "+x+" / Z "+z).setView(scroll)
+            AlertDialog.Builder b=new Kids.Builder(a).setTitle("Markierung · X "+x+" / Z "+z).setView(scroll)
                 .setNegativeButton("Abbrechen",null).setPositiveButton("Speichern",null);
-            if(old!=null)b.setNeutralButton("Löschen",(d,i)->new AlertDialog.Builder(a).setTitle(pin.name+" löschen?")
+            if(old!=null)b.setNeutralButton("Löschen",(d,i)->new Kids.Builder(a).setTitle(pin.name+" löschen?")
                 .setPositiveButton("Löschen",(dd,j)->save(old,null)).setNegativeButton("Abbrechen",null).show());
             AlertDialog editor=b.show();
             editor.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
