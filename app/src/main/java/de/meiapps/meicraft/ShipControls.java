@@ -17,7 +17,8 @@ final class ShipControls {
         return String.format(java.util.Locale.GERMANY,
             "Aktive Glutsteinmotoren: %d · bis %.1f km/h",h.thrust(w),3.6f*h.forwardLimit(w));
     }
-    void menu(){
+    void menu(){menu(false);}
+    void menu(boolean road){
         World w=game.world;
         synchronized(w){
             if(w.boat.active||w.tracks.ride.active()){game.message("Zuerst aussteigen");return;}
@@ -27,10 +28,10 @@ final class ShipControls {
             int[] hit=w.ray(6);
             try{
                 require(hit!=null,"Steuerblock anvisieren");
-                Hull next=scan(w,hit[0],hit[1],hit[2]);
+                Hull next=scan(w,hit[0],hit[1],hit[2],road);
                 game.activity.paused=true;game.clearInput();
-                new Kids.Builder(game.activity).setTitle("Schiff · "+next.parts.size()+" Blöcke")
-                    .setMessage("Alle über Flächen verbundenen Blöcke fahren mit. Für eine andere Auswahl zuerst die Verbindung trennen oder Blöcke ergänzen.\n\nStell dich am goldenen Steuerblock aufs Deck, schau zum Bug und tippe auf »Steuern«. Die erste Blickrichtung legt vorwärts fest. Glutstein mit Wasserkontakt treibt an. Je weniger Blöcke, desto schneller fährt das Schiff mit denselben Motoren.\n\n"+motorInfo(w,next))
+                new Kids.Builder(game.activity).setTitle((road?"Fahrzeug · ":"Schiff · ")+next.parts.size()+" Blöcke")
+                    .setMessage(road?"Kohleblöcke sind Räder. Glutsteine treiben an. Auf ebener Straße bleiben. Stell dich zum goldenen Steuerblock und schau nach vorne. "+motorInfo(w,next):"Alle über Flächen verbundenen Blöcke fahren mit. Für eine andere Auswahl zuerst die Verbindung trennen oder Blöcke ergänzen.\n\nStell dich am goldenen Steuerblock aufs Deck, schau zum Bug und tippe auf »Steuern«. Die erste Blickrichtung legt vorwärts fest. Glutstein mit Wasserkontakt treibt an. Je weniger Blöcke, desto schneller fährt das Schiff mit denselben Motoren.\n\n"+motorInfo(w,next))
                     .setPositiveButton("Steuerblock festlegen",(d,i)->{
                         synchronized(w){if(w==game.world)save(w,null,next);}
                     }).setNegativeButton("Weiterbauen",null).setOnDismissListener(d->game.activity.resumePlay()).show();
@@ -39,7 +40,7 @@ final class ShipControls {
     }
     void manage(World w,Hull h){
         game.activity.paused=true;game.clearInput();
-        new Kids.Builder(game.activity).setTitle("Schiff · "+h.parts.size()+" Blöcke")
+        new Kids.Builder(game.activity).setTitle((h.road?"Fahrzeug · ":"Schiff · ")+h.parts.size()+" Blöcke")
             .setMessage(motorInfo(w,h)+
                 "\nBeim ersten Übernehmen zum Bug schauen und »Steuern« antippen. Stick vor oder zurück zum Fahren. Seitlich lenken oder wischen.\n\nBeim Auflösen kehren die Blöcke zum Bauplatz zurück ("+x(h.helm)+" / "+z(h.helm)+").")
             .setPositiveButton(driving<0?"Steuern":"Steuer abgeben",(d,i)->use())
@@ -49,8 +50,8 @@ final class ShipControls {
     void remove(World w,Hull h){
         if(w!=game.world)return;
         game.activity.paused=true;
-        new Kids.Builder(game.activity).setTitle("Schiff am Bauplatz auflösen?")
-            .setMessage("Alle Mitfahrer vorher an Land bringen. Das Schiff wird wieder zu einzelnen Baublöcken.")
+        new Kids.Builder(game.activity).setTitle("Am Bauplatz auflösen?")
+            .setMessage("Alle Mitfahrer vorher an Land bringen. Das Fahrzeug wird wieder zu einzelnen Baublöcken.")
             .setPositiveButton("Auflösen",(d,i)->{synchronized(w){
                 if(game.world!=w||w.ships.all.get(h.helm)!=h)return;
                 if(game.lookOnly||driving>=0||h.until>game.art.now()){
@@ -58,6 +59,15 @@ final class ShipControls {
                 }
                 save(w,h,null);
             }}).setNegativeButton("Zurück",null).setOnDismissListener(d->game.activity.resumePlay()).show();
+    }
+    void park(World w,Hull h){
+        synchronized(w){
+            if(w!=game.world||w.ships.aboard(w)!=h||driving>=0||h.until>game.art.now()||busy){
+                game.message("Zuerst das Steuer abgeben");return;
+            }
+            Hull next=h.copy();next.anchored=!h.anchored;next.pilot=0;next.until=0;
+            save(w,h,next);
+        }
     }
     boolean releasing;
     boolean use(){
@@ -70,6 +80,7 @@ final class ShipControls {
             if(busy){game.message("Schiff wird gespeichert");return true;}
             if(w.ships.all.isEmpty()||w.boat.active||w.tracks.ride.active()||game.drives.editing()||game.mechanics.stage!=0)return false;
             Hull h=w.ships.aboard(w);if(h==null)return false;
+            if(h.anchored){game.message(h.road?"Unter Transport die Parkbremse lösen":"Unter Transport den Anker lichten");return true;}
             if(Math.hypot(w.x-h.cx(),w.z-h.cz())>2.25||Math.abs(w.y-2.6f-y(h.helm))>1.1){
                 game.message("Zum goldenen Steuerblock gehen");return true;
             }
@@ -113,7 +124,7 @@ final class ShipControls {
         try{
             int id=(old==null?next:old).helm;
             require(w.ships.all.get(id)==old,"Schiff inzwischen geändert");
-            if(old==null)require(scan(w,x(id),y(id),z(id)).parts.equals(next.parts),"Rumpf inzwischen geändert");
+            if(old==null)require(scan(w,x(id),y(id),z(id),next.road).parts.equals(next.parts),"Rumpf inzwischen geändert");
             if(next==null){
                 for(int p:old.parts)require(!w.overlapsPlayer(x(p),y(p),z(p)),"Bitte den Bauplatz freimachen");
             }
@@ -169,9 +180,9 @@ final class ShipControls {
             if(Math.abs(st)>.12f||swipe!=0)action+=swipe-st*dt*1.65f>0?" links":" rechts";
             FirebaseRest.DIAGNOSTICS.shipStop(h.stopDetail(w,action));
         }
-        line=ok?Math.round(Math.abs(h.speed)*3.6f)+" km/h · Motoren "+h.thrust(w)+" · ⚙ Loslassen":h.blockedMessage();
+        line=ok?Math.round(Math.abs(h.speed)*3.6f)+" km/h · Motoren "+h.thrust(w) + (h.tailwind(w)>.1f?" · Rückenwind":"")+" · ⚙ Loslassen":h.blockedMessage();
         if(w.online){
-            if(!busy&&!s.pending&&now>=retry&&(h.dx!=h.ox||h.dz!=h.oz||h.angle!=h.yaw)){
+            if(!busy&&!s.pending&&now>=retry&&(h.dx!=h.ox||h.dz!=h.oz||h.angle!=h.yaw||h.until-now<3000)){
                 Hull next=h.copy();next.until=now+8000;retry=now+300;
                 save(w,h,next);
             }

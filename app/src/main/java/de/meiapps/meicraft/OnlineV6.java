@@ -227,7 +227,7 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
                 synchronized(s.world){
                     type=s.world.get(a,b,c);
                     Ships.require(s.world.ships.all.get(p)==old&&s.world.solid(a,b,c),"Steuerblock geändert");
-                    if(old==null)Ships.require(Ships.scan(s.world,a,b,c).parts.equals(next.parts),"Rumpf geändert");
+                    if(old==null)Ships.require(Ships.scan(s.world,a,b,c,next.road).parts.equals(next.parts),"Rumpf geändert");
                     if(next!=null&&!next.fits(s.world)){
                         FirebaseRest.DIAGNOSTICS.shipStop(next.stopDetail(s.world,old==null?"Einrichten":"Online-Abgleich"));
                         throw new IllegalArgumentException(next.blockedMessage());
@@ -248,7 +248,8 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
             finally{s.pending=false;Exception result=error;s.activity.runOnUiThread(()->{if(!s.closed)done.done(result);});}
         });
     }
-    void rail(Tracks.Node old,Tracks.Node next,int type){
+    void rail(Tracks.Node old,Tracks.Node next,int type){rail(old,next,type,0,0);}
+    void rail(Tracks.Node old,Tracks.Node next,int type,int block,int amount){
         Tracks.Node b=old==null?next:old;
         mechanisms.submit(()->{
             int id=OnlineWorld.sectorAt(b.x,b.z,s.side),x=b.x%World.W,z=b.z%World.D;
@@ -262,9 +263,14 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
                     throw new IllegalArgumentException("Unterbau verändert");
                 if(next!=null)s.world.tracks.validate(s.world,b.x,b.y,b.z);
             }
+            Story candidate=OnlineInventory.copy(s.inventory);
+            if(amount!=0){
+                Tracks.Node expected=old.with(old.train.transfer(candidate,block,amount));
+                if(!expected.encode().equals(next.encode()))throw new IllegalArgumentException("Fracht geändert");
+            }
             OnlineChange c=new OnlineChange(sequence+1,id,x,b.y,z,type,false,OnlineWorld.randomId(),
                 OnlineChange.nonce(region.versions.getOrDefault(key,"")),f.uid,next==null?"user":next.encode());
-            commit(s.inventory,c,"Schiene");
+            commit(candidate,c,"Schiene");
             mechanisms.refresh();
         },error->{
             if(error==null&&s.activity.game.world==s.world)synchronized(s.world){
@@ -441,6 +447,7 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
     @Override void edit(int x,int y,int z,int type){
         if(!activated){super.edit(x,y,z,type);return;}World target=s.world;
         if(target!=null&&target.atlas.reserved(x,y,z)){s.activity.game.message("Dieser Stein trägt eine Kartenmarkierung");return;}
+        if(target!=null&&target.tracks.hasTrain(target,x,y,z)){s.activity.game.message("Zuerst den Zug entfernen");return;}
         if(target!=null&&target.home.reserved(target,x,y,z)){s.activity.game.message("Zuerst die Einrichtung entfernen");return;}
         if(target!=null&&target.pets.reserved(x,y,z)){s.activity.game.message("Dieser Stein gehört zu einem Haustier");return;}
         if(target==null||!target.contains(x,y,z)||y==0||type<0||type>=World.NAMES.length||!s.beginAction())return;int r=OnlineWorld.sectorAt(x,z,s.side),lx=x-r%s.side*World.W,lz=z-r/s.side*World.D,expected=target.get(x,y,z);long started=s.actionStarted;

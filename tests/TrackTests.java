@@ -13,7 +13,38 @@ public final class TrackTests {
         for(int i=0;i<200&&w.tracks.ride.active();i++)w.tracks.ride.tick(w,.05f);
         check(!w.tracks.ride.active(),"ride ended");
     }
+    static void transport()throws Exception{
+        World w=empty();
+        for(int i=10;i<=30;i++)add(w,i,12,15,i%10==0?STATION:RAIL);
+        w.tracks.link(w);
+        Node origin=w.tracks.get(w,10,12,15);
+        Railway.Train train=new Railway.Train(10000,1,1,0,0);
+        w.progress.inventory[5]=12;
+        train=train.transfer(w.progress,5,10);
+        check(w.progress.inventory[5]==2&&train.amount==10,"load freight");
+        Node start=origin.with(train);w.tracks.set(w,start);w.tracks.link(w);
+        check(!w.mine(10,12,15),"train base protected");
+        Railway.Line line=w.tracks.railway.stations.get(start);check(line!=null&&line.cars.length==3,"coupled cars");
+        line.sample(11000);check(line.waiting==start&&line.speed==0,"dwell at origin");
+        World saved=World.decode(w.encode());
+        Node peer=saved.tracks.get(saved,10,12,15);
+        check(peer.train.amount==10&&peer.encode().equals(start.encode()),"reload and journal");
+        w.x=saved.x=10.5f;w.y=saved.y=14.6f;w.z=saved.z=15.5f;
+        w.tracks.railway.board(w,start,0,11000);saved.tracks.railway.board(saved,peer,1,11000);
+        w.tracks.railway.move(w,20000);saved.tracks.railway.move(saved,20000);
+        check(Math.abs(w.x-saved.x-Railway.GAP)<.01f&&w.x>14&&line.speed>0,"two passengers follow same timetable");
+        float[] passenger=new float[3];
+        check(w.tracks.railway.project(20000,20200,saved.x,saved.y,saved.z,passenger)&&passenger[0]>saved.x,"shared passenger catches up");
+        line.sample(23000);check(line.waiting!=null&&line.waiting.x==20,"automatic intermediate stop");
+        line.sample(34000);check(line.waiting!=null&&line.waiting.x==30&&line.reverse,"other terminus");
+        line.sample(10000+line.cycle);check(line.waiting==start,"return trip");
+        check(peer.train.transfer(saved.progress,5,-10).amount==0&&saved.progress.inventory[5]==12,"unload");
+        w.tracks.remove(w,15,12,15);w.tracks.link(w);
+        w.tracks.railway.move(w,35000);check(!w.tracks.ride.active(),"broken route releases rider");
+        check(w.tracks.get(w,10,12,15).train.amount==10,"broken route retains goods");
+    }
     public static void main(String[] args)throws Exception{
+        transport();
         World shared=empty();
         Mechanics.Block button=new Mechanics.Block(44,44,60,14);
         Mechanics.Block[] moving={new Mechanics.Block(49,44,60,7),new Mechanics.Block(50,44,60,9)};

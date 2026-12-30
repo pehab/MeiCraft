@@ -202,6 +202,7 @@ final class GameView {
                 box(c,designW/2-145,designH-76,290,48,0xe6153d42);
                 box(c,designW/2-75,designH-137,150,49,0xffffdb76);
                 center(c,"Geradeaus",designW/2,designH-106,17,0xff153d42);
+                if(w.tracks.ride.train>=0)center(c,w.tracks.ride.car==0?"Lok":"Wagen "+w.tracks.ride.car,designW/2,designH-154,16,0xffffdb76);
                 center(c,Math.round(w.tracks.ride.speed*3.6f)+" km/h",designW/2,designH-46,18,0xffffdb76);
                 c.restore();return;
             }

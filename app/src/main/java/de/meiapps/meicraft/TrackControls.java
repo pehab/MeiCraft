@@ -39,6 +39,7 @@ final class TrackControls {
     void write(World w,int x,int y,int z,Node next){
         try{
             Node old=w.tracks.get(w,x,y,z);
+            if(old!=null&&old.train!=null){game.message("Zuerst den Zug entfernen");return;}
             if(old==null&&next==null){game.message("Hier liegt keine Schiene");return;}
             if(next!=null)w.tracks.validate(w,x,y,z);
             if(w.online){
@@ -56,6 +57,7 @@ final class TrackControls {
     void confirmed(World w,Node n){
         if(game.world!=w)return;
         if(n==null){game.message("Schiene entfernt");return;}
+        if(n.train!=null){game.message("Zug · "+n.train.coaches+" Personenwagen · "+n.train.amount+" Blöcke");return;}
         if(n.kind==Tracks.SWITCH)game.message(n.degree<3?"Weiche · drei Anschlüsse nötig":"Weiche · "+n.direction(n.a)+" ↔ "+n.direction(n.b));
         else if(n.degree>2)game.message("Abzweigung · hier eine Weiche setzen");
         else if(n.kind==Tracks.STATION)game.message("Station · mit ⚙ einsteigen");
@@ -69,6 +71,9 @@ final class TrackControls {
         return w.tracks.nearby(w);
     }
     void board(World w,Node station){
+        if(w.tracks.railway.stations.containsKey(station)||station.train!=null){
+            new TransportControls(game).station(w,station);return;
+        }
         if(station.a==null)game.message("Erst die Station mit der Strecke verbinden");
         else if(station.b==null)start(w,station,-1);
         else game.drives.choose("Fahrtrichtung",new String[]{"Losfahren · "+station.direction(station.a),"Losfahren · "+station.direction(station.b)},
@@ -123,7 +128,8 @@ final class TrackControls {
             game.message("Strecke wird geladen …");return true;
         }
         float x=w.x,y=w.y,z=w.z;
-        ride.tick(w,dt);
+        if(ride.train>=0){w.tracks.link(w);w.tracks.railway.move(w,game.art.now());}
+        else ride.tick(w,dt);
         if(w.online&&!s.canMove(w.x,w.z)){
             w.x=x;w.y=y;w.z=z;
             ride.stop("Strecke noch nicht geladen");

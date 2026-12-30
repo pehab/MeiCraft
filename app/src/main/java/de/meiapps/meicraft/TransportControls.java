@@ -1,0 +1,152 @@
+package de.meiapps.meicraft;
+
+import static de.meiapps.meicraft.Tracks.*;
+import static de.meiapps.meicraft.Railway.*;
+
+final class TransportControls {
+    final GameView g;
+    final World w;
+    final PlayMenu menu;
+    final MainActivity a;
+    TransportControls(GameView game){g=game;w=g.world;a=g.activity;menu=new PlayMenu(g);}
+    void error(String msg){g.message(msg);a.kids.say(msg);}
+    void open(){
+        synchronized(w){
+            if(w.tracks.ride.active()||w.boat.active||g.helm.driving>=0){error("Zuerst aussteigen oder Steuer abgeben.");return;}
+            PlayMenu.Page page=menu.new Page("Transport");
+            Ships.Hull h=w.ships.aboard(w);
+            if(h!=null){
+                page.tile(h.road?"truck":"boat",h.road?"Fahrzeug":"Schiff","Steuern oder umbauen",g.helm::menu,0xff22525b);
+                String label=h.road?(h.anchored?"Parkbremse lösen":"Parkbremse anziehen"):(h.anchored?"Anker lichten":"Anker werfen");
+                page.tile("anchor",label,"Das Steuer bleibt bis zum Lösen gesperrt.",()->g.helm.park(w,h),0xff385582);
+            }else{
+                page.tile("truck","Fahrzeug festlegen","Schau auf den Steuerblock über den Kohlerädern.",()->g.helm.menu(true),0xff995339);
+                page.tile("wheel","Rad bauen","Kohleblock auswählen und auf die Straße setzen.",()->{
+                    synchronized(w){w.selected=Materials.COAL;g.rail.tool=-1;g.art.spraying=false;}
+                    g.message("Kohleblock setzen · Beim Festlegen wird er zum Rad");
+                },0xff45617a);
+                page.tile("boat","Schiff festlegen","Mit Glutstein und Schneesegel",g.helm::menu,0xff22525b);
+            }
+            page.tile("train","Bahnhof und Zug","Schau auf eine Station oder stell dich daneben.",()->{
+                synchronized(w){
+                    Node n=g.rail.target(w,w.ray(6));
+                    if(n==null||n.kind!=STATION){error("Baue eine Station und geh zu ihr.");return;}
+                    station(w,n);
+                }
+            },0xff524971);
+            page.tile("rail","Gleise und Weichen","Auch für die Achterbahn",g.rail::menu,0xff785231);
+            page.row("Hilfe","Fahrzeug, Segel und Zug bauen",this::help);
+            page.row("Zurück zum Spiel","",null);page.show();
+        }
+    }
+    void help(){
+        a.paused=true;g.clearInput();
+        new Kids.Builder(a).setTitle("Transport").setMessage(
+            "Auto oder Bus: Setze auf einer ebenen Straße mindestens zwei Kohleblöcke als Räder. Baue darüber einen verbundenen Boden mit Glutstein. Nur die Räder berühren die Straße. Ziele auf den Boden und wähle Fahrzeug festlegen. Stell dich zum goldenen Steuerblock und schau nach vorn.\n\n"+
+            "Schiff: Baue ein Segel aus Schnee mindestens zwei Blöcke über dem tiefsten Block. Rückenwind macht dich schneller. Gib das Steuer ab und öffne Transport zum Ankern.\n\n"+
+            "Bahn: Verbinde zwei Endstationen mit Gleisen. Lass drei Blöcke darüber frei. Öffne am Ende den Bahnhof und setze eine Lok ein. Der Zug pendelt automatisch. Er hält acht Sekunden. Tippe am Bahnsteig auf Einsteigen.")
+            .setPositiveButton("Zurück",null).setOnDismissListener(d->a.resumePlay()).show();
+    }
+    void station(World current,Node n){
+        if(w!=current||w!=g.world)return;
+        w.tracks.link(w);
+        Line line=w.tracks.railway.stations.get(n);
+        Node base=n.train!=null?n:line==null?null:line.base;
+        PlayMenu.Page page=menu.new Page("Bahnhof");
+        if(base==null){
+            page.tile("train","Lok einsetzen","Am Streckenende. Beginnt mit einem Personenwagen.",()->configure(n,1,0),0xff245d57);
+            page.tile("rail","Achterbahn","Ohne Zug mit der Lore fahren",()->g.rail.board(w,n),0xff615281);
+        }else{
+            Train train=base.train;
+            if(line!=null&&line.base==base){
+                line.sample(g.art.now());
+                for(int i=0;i<=train.coaches;i++){
+                    final int car=i;
+                    page.tile(i==0?"train":"coach",i==0?"Lok":"Personenwagen "+i,
+                        line.waiting==n?"Jetzt einsteigen":"Bitte auf den Zug warten",()->board(n,car),0xff245d57);
+                }
+            }else page.row("Strecke prüfen","Weiche stellen oder fehlende Gleise ergänzen",this::help);
+            if(train.vans>0){
+                int type=train.amount==0?w.selected:train.block;
+                page.tile("freight","Güterwagen · "+train.amount+" / "+train.vans*100,train.amount==0?
+                    "In der Leiste einen festen Block auswählen.":World.NAMES[type],()->cargo(n,type),0xff785231);
+            }
+            if(base==n){
+                page.tile("gear","Wagen ankuppeln",train.coaches+" Personenwagen · "+train.vans+" Güterwagen",()->couple(n),0xff524971);
+                page.tile("bin","Zug entfernen","Erst die Fracht abholen.",()->configure(n,-1,0),0xff843b43);
+            }
+        }
+        page.row("Zurück zum Spiel","",null);page.show();
+    }
+    void board(Node n,int car){
+        synchronized(w){
+            try{
+                w.tracks.railway.board(w,n,car,g.art.now());
+                g.rail.tool=-1;g.clearInput();g.resetMotion();
+                g.message("Mitfahrt · zum Aussteigen auf ⚙ tippen");
+            }catch(IllegalArgumentException ex){error(ex.getMessage());}
+        }
+    }
+    void couple(Node n){
+        Train t=n.train;PlayMenu.Page page=menu.new Page("Bis zu fünf Wagen");
+        if(t.coaches+t.vans<5){
+            page.tile("coach","Personenwagen dazu","Ein weiterer Sitzplatz",()->configure(n,t.coaches+1,t.vans),0xff245d57);
+            page.tile("freight","Güterwagen dazu","Platz für hundert Blöcke",()->configure(n,t.coaches,t.vans+1),0xff785231);
+        }
+        if(t.coaches>0)page.row("Personenwagen abkoppeln","",()->configure(n,t.coaches-1,t.vans));
+        if(t.vans>0)page.row("Güterwagen abkoppeln","",()->configure(n,t.coaches,t.vans-1));
+        page.row("Zurück zum Spiel","",null);page.show();
+    }
+    void configure(Node n,int people,int freight){
+        synchronized(w){
+            try{
+                check(!g.lookOnly,"In den Baumodus wechseln");
+                check(n.train==null||n.train.amount==0,"Zuerst den Zug entladen.");
+                w.tracks.link(w);
+                Line current=w.tracks.railway.lines.get(w.idx(n.x,n.y,n.z));
+                if(current!=null){current.sample(g.art.now());check(current.waiting==n,"Warte auf den Zug am Startbahnhof.");}
+                Train next=people<0?null:new Train(g.art.now(),people,freight,0,0);
+                if(next!=null){
+                    Line preview=new Line(w,n,next);
+                    for(Node stop:preview.stops){
+                        Line existing=w.tracks.railway.stations.get(stop);
+                        check((existing==null||existing==current)&&(stop==n||stop.train==null),"Hier fährt schon ein Zug.");
+                    }
+                }
+                save(n,n.with(next),0,0);
+            }catch(IllegalArgumentException ex){error(ex.getMessage());}
+        }
+    }
+    void cargo(Node n,int type){
+        if(type<=0||type>=World.NAMES.length||Nature.liquid(type)){error("Wähle einen festen Block.");return;}
+        PlayMenu.Page page=menu.new Page("Fracht · "+World.NAMES[type]);
+        for(int amount:new int[]{1,10,-1,-10}){
+            page.tile("block"+type,(amount>0?"Einladen · ":"Ausladen · ")+Math.abs(amount),World.NAMES[type],()->{
+                synchronized(w){
+                    try{
+                        Line line=w.tracks.railway.stations.get(n);
+                        check(line!=null,"Bahnhof erneut öffnen");
+                        line.sample(g.art.now());
+                        check(line.waiting==n,"Auf den Zug warten");
+                        Node b=line.base;
+                        Train next=b.train.transfer(OnlineInventory.copy(w.progress),type,amount);
+                        save(b,b.with(next),type,amount);
+                    }catch(IllegalArgumentException ex){error(ex.getMessage());}
+                }
+            },amount>0?0xff245d57:0xff785231);
+        }
+        page.row("Zurück zum Spiel","",null);page.show();
+    }
+    void save(Node old,Node next,int type,int amount){
+        check(g.world==w&&w.tracks.get(w,old.x,old.y,old.z)==old,"Bahnhof erneut öffnen");
+        if(w.online){
+            OnlineSession s=a.online==null?null:a.online.session;
+            check(s!=null&&s.world==w&&s.modern instanceof OnlineV6&&s.healthy&&!s.streaming,"Auf die Verbindung warten.");
+            ((OnlineV6)s.modern).rail(old,next,w.get(old.x,old.y,old.z),type,amount);
+        }else{
+            if(amount!=0)old.train.transfer(w.progress,type,amount);
+            w.tracks.set(w,next);w.tracks.link(w);w.revision++;
+            a.save();g.message(next.train==null?"Zug entfernt":"Zug gespeichert");
+        }
+    }
+}

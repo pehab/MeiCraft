@@ -229,6 +229,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             OnlinePose pose=avatarPositions.get(player.uid);if(pose==null){pose=new OnlinePose();avatarPositions.put(player.uid,pose);}
             pose.receive(player.receivedAt,targetX,player.y,targetZ,player.yaw);float[] p=pose.at(System.nanoTime());
             float remaining=(targetX-p[0])*(targetX-p[0])+(targetZ-p[2])*(targetZ-p[2]);
+            if(!player.sailing&&!world.tracks.railway.lines.isEmpty()&&world.tracks.railway.project(player.serverTime,serverNow,targetX,player.y,targetZ,p))remaining=0;
             if(!player.sailing&&steering!=null&&pose.rider.project(world.ships.trail,steering,player.serverTime,serverNow,targetX,player.y,targetZ,p))remaining=0;
             if(!player.sailing&&steering==null)for(Ships.Hull h:world.ships.all.values())
                 if(h.pilotMatches(player.uid)&&h.liveTime>0&&serverNow<h.until){
@@ -677,9 +678,41 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                 float scale=.43f/(float)Math.hypot(n.dx(t),n.dz(t)),u=n.dz(t)*scale,v=-n.dx(t)*scale;
                 beam(n.x(t)-u,n.y(t)-.075f,n.z(t)-v,n.x(t)+u,n.y(t)-.075f,n.z(t)+v,.12f,5);
             }
-            if(n.kind==Tracks.STATION&&tracks.ride.node!=n)cart(n.x(.5f),n.y(.5f),n.z(.5f),n.yaw(.5f,-1));
+            if(n.kind==Tracks.STATION&&tracks.railway.stations.containsKey(n)){
+                actorPart(x+world.x,y+world.y,z+world.z,0,-.43f,.01f,-.43f,.86f,.04f,.86f,0xf7ba43);
+            }else if(n.kind==Tracks.STATION&&tracks.ride.node!=n)cart(n.x(.5f),n.y(.5f),n.z(.5f),n.yaw(.5f,-1));
         }
-        if(tracks.ride.active())cart(world.x,world.y-Tracks.EYE,world.z,tracks.ride.heading);
+        long now=view.art.now();
+        for(Railway.Line line:tracks.railway.lines.values()){
+            line.sample(now);
+            Railway.Train train=line.base.train;
+            for(int i=0;i<line.cars.length;i++){
+                Railway.Car car=line.cars[i];
+                float x=car.x,y=car.y,z=car.z,r=car.yaw;
+                if(Math.abs(x-world.x)>32||Math.abs(z-world.z)>32||!frustum.intersects(x-1,y-.2f,z-1,x+1,y+2,z+1))continue;
+                actorPart(x,y,z,r,-.46f,.15f,-.78f,.92f,.19f,1.56f,0x353942);
+                actorPart(x,y,z,r,-.1f,.15f,-.88f,.2f,.11f,1.76f,0x55585a);
+                for(int j=0;j<4;j++)actorPart(x,y,z,r,j%2==0?-.47f:.32f,-.02f,j<2?-.66f:.34f,.15f,.33f,.32f,0x161b23);
+                if(i==0){
+                    actorPart(x,y,z,r,-.39f,.34f,-.74f,.78f,.55f,.81f,0xc73632);
+                    actorPart(x,y,z,r,-.15f,.89f,-.54f,.30f,.42f,.30f,0x252535);
+                    actorPart(x,y,z,r,-.22f,1.29f,-.61f,.44f,.14f,.44f,0x363841);
+                    actorPart(x,y,z,r,-.43f,.34f,.07f,.86f,.75f,.63f,0xe9aa31);
+                    actorPart(x,y,z,r,-.18f,.48f,-.77f,.36f,.25f,.03f,11);
+                }else if(i<=train.coaches){
+                    actorPart(x,y,z,r,-.4f,.35f,-.65f,.8f,.25f,1.3f,0x904933);
+                    for(int j=0;j<2;j++){
+                        actorPart(x,y,z,r,j==0?-.45f:.37f,.34f,-.73f,.08f,.56f,1.46f,0x2587a1);
+                        actorPart(x,y,z,r,-.42f,.58f,j==0?-.72f:.64f,.84f,.46f,.08f,0x33b6c8);
+                    }
+                }else{
+                    actorPart(x,y,z,r,-.44f,.34f,-.7f,.88f,.45f,1.4f,0xa66035);
+                    int load=Math.min(100,train.amount-(i-train.coaches-1)*100);
+                    if(load>0)actorPart(x,y,z,r,-.37f,.79f,-.58f,.74f,.1f+.006f*load,1.16f,Materials.tile(train.block));
+                }
+            }
+        }
+        if(tracks.ride.active()&&tracks.ride.train<0)cart(world.x,world.y-Tracks.EYE,world.z,tracks.ride.heading);
     }
     void drawMachines(){
         for(Machines.Rig r:world.machines.rigs.values()){
@@ -739,11 +772,15 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                 if(type==0)continue;
                 float px=h.px(p),pz=h.pz(p);
                 if(!frustum.intersects(px-1,b-.1f,pz-1,px+1,b+1.1f,pz+1))continue;
-                shipBlock(h,px,b,pz,Materials.tile(type),h.faces[index]);
+                if(h.road&&b==h.bottom()){
+                    actorPart(px,b,pz,h.yaw,-.45f,.12f,-.45f,.9f,.76f,.9f,0x1b2028);
+                    actorPart(px,b,pz,h.yaw,-.34f,0,-.34f,.68f,1,.68f,0x1b2028);
+                    actorPart(px,b,pz,h.yaw,-.46f,.3f,-.46f,.92f,.4f,.92f,0x989fac);
+                }else shipBlock(h,px,b,pz,Materials.tile(type),h.faces[index]);
                 if(h.activeMotor(world,p))
                     actorPart(px,b,pz,h.yaw,-.51f,.1f,-.51f,1.02f,.1f,1.02f,11);
                 if(p==h.helm){
-                    actorPart(px,b,pz,h.yaw,-.515f,.66f,-.515f,1.03f,.12f,1.03f,11);
+                    actorPart(px,b,pz,h.yaw,-.515f,.66f,-.515f,1.03f,.12f,1.03f,h.anchored?0xcb3329:11);
                     actorPart(px,b,pz,h.yaw,-.28f,1,-.28f,.56f,.03f,.56f,11);
                 }
             }
