@@ -24,7 +24,7 @@ final class WorldMap {
         final String name,symbol;
         final int color,profile=ui.slot;
         float x,z;
-        int pet=-1,cell=-1;
+        int pet=-1,cell=-1,resident=-1;
         String player;
         boolean rainbow;
         Atlas.Pin pin;
@@ -33,8 +33,14 @@ final class WorldMap {
         }
         boolean locate(World w,OnlineSession s){
             if(profile!=ui.slot)return false;
+            if(resident>=0){
+                if(w.village==null)return false;
+                Village.Person p=w.village.people[resident];
+                x=p.visible?p.x:w.village.x+.5f;
+                z=p.visible?p.z:w.village.z+.5f;
+            }
             if(player!=null){
-                if(!g.showPlayerHints||s==null)return false;
+                if(!g.hints()||s==null)return false;
                 for(OnlineSession.Player p:s.players)if(player.equals(p.uid)){
                     x=p.sector%s.side*96+p.x;z=p.sector/s.side*96+p.z;return true;
                 }
@@ -97,7 +103,7 @@ final class WorldMap {
                     Point event=new Point("Regenbogen","☀",GOLD,bow.x+.5f,bow.z+.5f);
                     event.rainbow=true;points.add(event);
                 }
-                if(s!=null&&g.showPlayerHints)for(OnlineSession.Player player:s.players){
+                if(s!=null&&g.hints())for(OnlineSession.Player player:s.players){
                     if(player.uid.equals(s.firebase.uid))continue;
                     Point p=new Point(player.name,"●",OnlineWorld.color(player.uid),0,0);
                     p.player=player.uid;if(p.locate(w,s))points.add(p);

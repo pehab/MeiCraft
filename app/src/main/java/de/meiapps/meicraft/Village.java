@@ -20,7 +20,7 @@ final class Village {
     }
     static final class Person {
         float x,y,z,walk,yaw;
-        boolean visible,home;
+        boolean visible,home,detour;
     }
     final Person[] people={new Person(),new Person(),new Person(),new Person()};
     final int x,z;
@@ -34,14 +34,56 @@ final class Village {
         return false;
     }
     void locate(World w){
-        for(floor=World.H-5;floor>1;floor--)
-            if(w.get(x,floor,z)==23&&w.get(x,floor-1,z)==11)break;
+        // The starting sector's original elevation is independent of edits and load order.
+        if(floor<=1){
+            if(w.online){
+                int h=OnlineTerrain.height(w.seed,x,z,w.terrainVersion);
+                floor=Math.max(World.SEA+1,Math.min(World.H-8,h));
+            }else{
+                for(int y=World.H-8;y>=World.SEA+1;y--){
+                    if(w.get(x,y,z)==23&&w.get(x,y-1,z)==11){floor=y;break;}
+                    // Older local saves have no separate elevation. Check the original doorways.
+                    int matches=0;
+                    for(int dx=-4;dx<=4;dx+=8)for(int dz=-5;dz<=5;dz+=10)
+                        if(w.get(x+dx,y,z+dz)==9&&w.get(x+dx,y+3,z+dz)==11)matches++;
+                    if(matches>=2){floor=y;break;}
+                }
+            }
+        }
         java.util.Arrays.fill(beds,null);
         for(Furniture.Item b:w.home.all.values()){
             if(b.kind!=Furniture.BED||!b.on||b.finish>=4||!sheltered(w,b))continue;
             Furniture.Item old=beds[b.finish];
             if(old==null||w.idx(b.x,b.y,b.z)<w.idx(old.x,old.y,old.z))beds[b.finish]=b;
         }
+    }
+    static boolean clear(World w,int px,int py,int pz){
+        return py>1&&py+1<World.H&&w.solid(px,py-1,pz)&&w.get(px,py,pz)==0&&w.get(px,py+1,pz)==0;
+    }
+    boolean alternative(World w,Person p,int index){
+        int cx=(int)p.x,cz=(int)p.z;
+        for(int r=1;r<=4;r++)for(int dx=-r;dx<=r;dx++)for(int dz=-r;dz<=r;dz++){
+            if(Math.abs(dx)+Math.abs(dz)!=r)continue;
+            int px=cx+dx,pz=cz+dz;
+            if(!clear(w,px,floor+1,pz)||w.home.all.containsKey(w.idx(px,floor,pz)))continue;
+            boolean taken=false;
+            for(int j=0;j<index;j++)if(people[j].visible&&(int)people[j].x==px&&(int)people[j].z==pz)taken=true;
+            if(taken)continue;
+            p.x=px+.5f;p.z=pz+.5f;p.walk=0;return true;
+        }
+        return false;
+    }
+    String report(World w){
+        StringBuilder out=new StringBuilder("Dorf · Markt X ").append(x).append(" / Z ").append(z)
+            .append(" · Boden ").append(floor).append(w.weather.dark(w)?" · Nacht":" · Tag");
+        if(w.get(x,floor,z)!=23||w.get(x,floor-1,z)!=11)out.append(" · Marktmitte verändert oder noch nicht geladen");
+        for(int i=0;i<people.length;i++){
+            Person p=people[i];
+            out.append("\n").append(NAME[i]).append(" · ").append(!p.visible?"Platz fehlt oder Bereich lädt":
+                p.detour?"Ausweichplatz":p.home?(beds[i]!=null?"am eigenen Bett":"im Dorfhaus"):"unterwegs");
+            out.append(" · X ").append((int)p.x).append(" / Y ").append((int)p.y).append(" / Z ").append((int)p.z);
+        }
+        return out.toString();
     }
     void tick(World w,long now){
         if(now>=nextCheck||nextCheck-now>500){locate(w);nextCheck=now+500;}
@@ -64,8 +106,9 @@ final class Village {
                 if(!night&&(phase<6||phase>=36&&phase<42))p.walk=(float)Math.sin(t*7)*.095f;
             }
             int px=(int)p.x,py=(int)p.y,pz=(int)p.z;
-            p.visible=(floor>1||night&&beds[i]!=null)&&w.solid(px,py-1,pz)&&
-                w.get(px,py,pz)==0&&w.get(px,py+1,pz)==0;
+            p.visible=clear(w,px,py,pz);
+            p.detour=!p.visible&&floor>1&&!(night&&beds[i]!=null)&&alternative(w,p,i);
+            p.visible|=p.detour;
         }
     }
     boolean near(World w,int i){

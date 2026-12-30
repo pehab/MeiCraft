@@ -43,6 +43,7 @@ final class HomeControls {
             page.row("Zurück zum Spiel","",null);page.show();return;
         }
         Item p=old;
+        if(p.kind==PLAY){new PlaygroundMenu(menu).edit(this);return;}
         PlayMenu.Page page=menu.new Page(p.kind==TROPHY?Adventure.PRIZES[p.finish]:NAMES[p.kind]+" · "+FINISH[p.finish]);
         if(p.seat())page.tile("room"+p.kind,"Hinsetzen","Bewege dich zum Aufstehen.",()->{
             synchronized(w){

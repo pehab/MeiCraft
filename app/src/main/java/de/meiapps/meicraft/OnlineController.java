@@ -125,7 +125,12 @@ final class OnlineController {
     }
     void diagnostics(){
         activity.paused=true;activity.game.clearInput();
-        String report="App-Version: "+activity.versionName()+" · Android "+android.os.Build.VERSION.RELEASE+"\n"+FirebaseRest.DIAGNOSTICS.report()+"\n"+activity.game.renderer.metrics.report()+"\nZuletzt gespeicherter Fehler (auch nach Neustart):\n"+activity.getSharedPreferences("online-diagnostics",0).getString("lastError","Keiner.")+"\n\nGesicherte Zähler beim letzten Fehler:\n"+activity.getSharedPreferences("online-diagnostics",0).getString("failureReport","Noch kein Bericht gespeichert.");
+        World currentWorld=activity.game.world;
+        String villageReport="";
+        if(currentWorld!=null&&currentWorld.online)synchronized(currentWorld){
+            villageReport=(currentWorld.village==null?"Dorf · Welt ohne Dorf":currentWorld.village.report(currentWorld))+"\n";
+        }
+        String report="App-Version: "+activity.versionName()+" · Android "+android.os.Build.VERSION.RELEASE+"\n"+villageReport+FirebaseRest.DIAGNOSTICS.report()+"\n"+activity.game.renderer.metrics.report()+"\nZuletzt gespeicherter Fehler (auch nach Neustart):\n"+activity.getSharedPreferences("online-diagnostics",0).getString("lastError","Keiner.")+"\n\nGesicherte Zähler beim letzten Fehler:\n"+activity.getSharedPreferences("online-diagnostics",0).getString("failureReport","Noch kein Bericht gespeichert.");
         android.widget.TextView text=new android.widget.TextView(activity);text.setText(report);text.setTextIsSelectable(true);int pad=(int)(20*activity.getResources().getDisplayMetrics().density);text.setPadding(pad,pad,pad,pad);
         android.widget.ScrollView scroll=new android.widget.ScrollView(activity);scroll.addView(text);
         new Kids.Builder(activity).setTitle("Online-Diagnose").setView(scroll).setPositiveButton("Zurück",null)
@@ -168,7 +173,7 @@ final class OnlineController {
     void players(){
         activity.paused=true;activity.game.clearInput();
         OnlineSession current=session;if(current==null)return;
-        List<OnlineSession.Player> list=new ArrayList<>(current.players);String[] names=new String[list.size()];for(int i=0;i<names.length;i++){OnlineSession.Player p=list.get(i);names[i]=p.name+(p.uid.equals(current.owner)?" · Besitzer":"")+(activity.game.showPlayerHints?" · "+(int)(p.sector%current.side*World.W+p.x)+" / "+(int)(p.sector/current.side*World.D+p.z):"");}
+        List<OnlineSession.Player> list=new ArrayList<>(current.players);String[] names=new String[list.size()];for(int i=0;i<names.length;i++){OnlineSession.Player p=list.get(i);names[i]=p.name+(p.uid.equals(current.owner)?" · Besitzer":"")+(activity.game.hints()?" · "+(int)(p.sector%current.side*World.W+p.x)+" / "+(int)(p.sector/current.side*World.D+p.z):"");}
         AlertDialog.Builder dialog=new Kids.Builder(activity).setTitle("Mitspieler · "+(current.healthy?"verbunden":"Verbindung unterbrochen")).setItems(names,(d,n)->{
             OnlineSession.Player player=list.get(n);if(current.owner()&&!player.uid.equals(current.owner))new Kids.Builder(activity).setTitle(player.name+" entfernen?").setMessage("Diese anonyme Geräte-ID bleibt auch mit der bisherigen Einladung gesperrt.").setPositiveButton("Entfernen",(dd,nn)->current.ban(player.uid)).setNegativeButton("Abbrechen",null).show();
         }).setNegativeButton("Zurück",null).setOnDismissListener(d->activity.resumePlay());

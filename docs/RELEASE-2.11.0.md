@@ -1,4 +1,4 @@
-# 2.11.0 · Dörfer und Bewohner (Entwurf)
+# 2.11.0 · Dörfer und Bewohner
 
 ## Vorlesen stoppen
 

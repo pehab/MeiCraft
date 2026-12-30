@@ -26,6 +26,7 @@ public final class World {
         w.village.build(w);
         return w;
     }
+    final Playground play=new Playground();
     final Furniture home=new Furniture();
     final Garden garden=new Garden();
     final Pets pets=new Pets();

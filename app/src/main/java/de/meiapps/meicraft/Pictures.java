@@ -86,6 +86,46 @@ final class Pictures {
         p.setColor(color);c.drawRect(x,y,x+w,y+h,p);
     }
     void paint(Canvas c,String key){
+        if(key.equals("room13"))key="fun0";
+        if(key.startsWith("fun")){
+            int k=Integer.parseInt(key.substring(3));
+            switch(k){
+                case 0:
+                    box(c,LEAF,2,20,28,5);box(c,CREAM,5,25,4,5);box(c,CREAM,23,25,4,5);
+                    box(c,GOLD,14,4,4,13);
+                    for(int i=0;i<4;i++)box(c,GOLD,8+2*i,9-2*i,16-4*i,2);break;
+                case 1:
+                    box(c,CREAM,3,5,4,24);
+                    for(int i=0;i<6;i++)box(c,SEA,5+4*i,5+3*i,5,6);
+                    box(c,BLUE,14,26,17,3);break;
+                case 2:case 3:
+                    box(c,CREAM,2,6,28,4);box(c,CREAM,2,8,4,20);box(c,CREAM,26,8,4,20);
+                    if(k==2){box(c,GOLD,10,9,2,14);box(c,GOLD,20,9,2,14);box(c,RED,9,22,14,4);}
+                    else{box(c,WHITE,12,19,8,8);box(c,INK,14,21,4,4);}break;
+                case 4:
+                    box(c,INK,9,1,14,30);box(c,RED,13,3,6,6);box(c,GOLD,13,13,6,6);box(c,LEAF,13,23,6,6);break;
+                case 5:case 6:
+                    box(c,CREAM,4,3,3,27);
+                    for(int j=0;j<12;j++)box(c,k==5?GOLD:((j+j/4)%2==0?INK:WHITE),7+j%4*5,4+j/4*5,5,5);break;
+                case 7:case 8:
+                    box(c,WHITE,1,3,30,3);box(c,WHITE,14,6,4,8);box(c,GOLD,5,23,22,4);
+                    box(c,GOLD,5,12,4,12);
+                    if(k==7){box(c,SEA,9,13,18,10);box(c,RED,4,10,24,4);}
+                    else box(c,CREAM,14,11,3,13);break;
+                case 9:
+                    box(c,WHITE,6,2,20,28);box(c,WHITE,2,6,28,20);box(c,INK,12,12,8,8);
+                    for(int i=0;i<4;i++)box(c,INK,5+17*(i%2),5+17*(i/2),5,5);break;
+                case 10:
+                    box(c,LEAF,2,16,28,13);box(c,LEAF,6,10,20,8);
+                    for(int i=0;i<2;i++){box(c,WHITE,7+i*10,8,8,10);box(c,INK,10+i*10,12,4,5);}break;
+                case 11:
+                    for(int i=0;i<8;i++){
+                        c.save();c.rotate(i*45,16,16);box(c,i%2==0?GOLD:RED,14,2,4,8);c.restore();
+                    }
+                    box(c,WHITE,13,13,6,6);break;
+            }
+            return;
+        }
         if(key.equals("village")){
             box(c,CREAM,4,14,24,15);box(c,WOOD,13,18,6,11);
             for(int j=0;j<5;j++)box(c,RED,1+j*3,13-j*3,30-j*6,3);

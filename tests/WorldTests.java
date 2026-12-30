@@ -23,6 +23,49 @@ public final class WorldTests {
   for(int i=0;i<Discovery.MEDALS.length;i++)check(!Discovery.won(0,i)&&Discovery.won(Discovery.range(0,Discovery.END),i),"medal "+i);
   check(!Discovery.won(8,2)&&Discovery.won(24,2),"both rare species required");
  }
+ static Furniture.Item fixture(World w,int x,int y,int z,int type){
+  w.set(x,y,z,9);
+  Furniture.Item p=w.home.make(w,x,y,z,Furniture.PLAY,type,0);
+  w.home.validate(w,null,p);w.home.install(w,w.idx(x,y,z),p);return p;
+ }
+ static void playground()throws Exception{
+  World w=World.emptyOnlineTile(777);w.online=w.story=false;
+  for(int x=5;x<40;x++)for(int z=5;z<40;z++)w.set(x,8,z,9);
+  w.x=10.5f;w.z=10.5f;w.y=10.62f;
+  Playground a=w.play;
+  fixture(w,10,8,10,Playground.JUMP);
+  check(a.bounce(w),"bounce");
+  Furniture.Item start=fixture(w,15,8,10,Playground.START);
+  fixture(w,18,8,10,Playground.CHECK);fixture(w,21,8,10,Playground.END);
+  w.x=15.5f;a.race(w,start);w.x=18.5f;a.tick(w,.1f);
+  check(a.start==null,"false start");
+  w.x=15.5f;a.race(w,start);a.tick(w,3.1f);
+  w.x=21.5f;a.tick(w,1);check(a.start!=null,"missing checkpoint");
+  w.x=18.5f;a.tick(w,1);a.tick(w,1);check(a.passed.size()==1,"checkpoint once");
+  w.x=21.5f;a.tick(w,1);check(a.start==null&&!a.result.isEmpty(),"finish");
+  Furniture.Item lift=fixture(w,12,8,15,Playground.LIFT);
+  w.x=12.5f;w.z=15.5f;a.board(w,lift);check(a.ride==null,"unpaired");
+  fixture(w,24,8,15,Playground.LIFT);
+  w.set(17,11,15,9);
+  a.board(w,lift);check(a.ride==lift,"board");
+  for(int i=0;i<80;i++)a.move(w,.05f);
+  check(a.ride==null&&w.x<17,"wall stops lift");
+  w.set(17,11,15,0);w.x=12.5f;w.y=10.62f;
+  a.board(w,lift);for(int i=0;i<80;i++)a.move(w,.05f);
+  check(a.ride==null&&w.x==24.5f,"arrival");
+  Furniture.Item top=fixture(w,12,13,22,Playground.SLIDE);
+  fixture(w,24,8,22,Playground.SLIDE);w.x=12.5f;w.z=22.5f;w.y=15.62f;
+  a.board(w,top);for(int i=0;i<80;i++)a.move(w,.05f);
+  check(a.ride==null&&w.x==24.5f&&w.y<11,"downhill");
+  Furniture.Item swing=fixture(w,24,8,23,Playground.SWING);
+  w.z=23.5f;a.board(w,swing);a.move(w,.5f);check(w.z>24&&w.y>11,"swing arc");a.leave();
+  fixture(w,24,8,17,Playground.GOAL);
+  w.y=10.62f;w.z=24.5f;w.yaw=0;check(a.spawnBall(w),"pass");
+  w.z-=.8f;for(int i=0;i<60;i++)a.tick(w,.04f);
+  check(a.score==1&&!a.ball,"goal once");
+  World copy=World.decode(w.encode());copy.play.tick(copy,.01f);
+  check(copy.play.items.size()==a.items.size()&&copy.play.pairs.size()==4&&copy.play.score==0,"restore fixtures");
+ }
  static void villages()throws Exception{
   check(World.decode(World.expedition(166,true,1).encode()).village==null,"preserve pre-village save");
   for(int i=0;i<Village.DEAL.length;i++){
@@ -61,14 +104,41 @@ public final class WorldTests {
    check(guest.home&&guest.visible&&guest.x==x+.5f&&guest.z==z+.5f,"bed after load");
    copy.set(x,y+3,z,0);copy.village.tick(copy,3000);
    check(guest.x!=x+.5f,"return without shelter");
+   copy.set(v.x,y,v.z,0);World changed=World.decode(copy.encode());
+   changed.village.tick(changed,4000);
+   check(changed.village.floor==y,"offline fallback to doorways");
    OnlineWorld invite=new OnlineWorld(OnlineWorld.villageId(profile),OnlineWorld.randomId());
    int terrain=OnlineWorld.decode(invite.encode()).terrain(2);
    check(terrain==10+profile,"village invitation");
    World tile=OnlineTerrain.region(seed,0,3,terrain);
    World shared=World.onlineSpace(seed,3,terrain);
-   shared.village.locate(tile);
-   check(shared.village.floor>1&&shared.terrainVersion==profile+2,"village on starting tile");
    check(Arrays.equals(tile.blocks,OnlineTerrain.region(seed,0,2,terrain).blocks),"shared market");
+   shared.village.tick(shared,1000);
+   for(Village.Person person:shared.village.people)check(!person.visible,"no residents before sector load");
+   OnlineInventory.install(shared,tile,0,3);
+   shared.weather.solarTime=20;shared.village.tick(shared,1600);
+   Village market=shared.village;
+   int level=market.floor;
+   check(tile.get(market.x,level,market.z)==23&&tile.get(market.x,level-1,market.z)==11,"original elevation");
+   for(Village.Person person:market.people)check(person.visible&&!person.detour,"normal online route");
+   tile.set(market.x,level,market.z,9);tile.set(market.x,level-1,market.z,0);
+   World rejoined=World.onlineSpace(seed,2,terrain);
+   OnlineInventory.install(rejoined,tile,0,2);
+   rejoined.weather.solarTime=20;
+   Village restored=rejoined.village;restored.tick(rejoined,2000);
+   for(Village.Person person:restored.people){
+    check(person.visible&&!person.detour,"residents after market edit and reconnect");
+    rejoined.set((int)person.x,level+1,(int)person.z,3);
+   }
+   byte[] untouched=rejoined.blocks.clone();
+   restored.tick(rejoined,2600);
+   for(Village.Person person:restored.people)
+    check(person.visible&&person.detour&&!rejoined.collides(person.x,person.y+1.62f,person.z),"walkway fallback");
+   check(restored.report(rejoined).contains("Ausweichplatz"),"online diagnostics");
+   rejoined.weather.solarTime=510;restored.tick(rejoined,3200);
+   for(Village.Person person:restored.people)check(person.home&&person.visible,"online night");
+   check(Arrays.equals(untouched,rejoined.blocks),"no terrain repair writes");
+   check(shared.village.floor>1&&shared.terrainVersion==profile+2,"village on starting tile");
   }
  }
  static void adventures()throws Exception{
@@ -142,6 +212,7 @@ public final class WorldTests {
   }
  }
  public static void main(String[]args)throws Exception{
+  playground();
   villages();
   adventures();
   landscapes();
