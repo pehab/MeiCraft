@@ -22,6 +22,7 @@ public final class Story {
  // Private inventory operation, never listed in the workbench.
  static final int TEST_SUPPLIES=999;
  public String craft(int recipe){
+  if(recipe>=Village.FIRST&&recipe<Village.FIRST+Village.DEAL.length)return Village.trade(this,recipe-Village.FIRST);
   if(recipe==TEST_SUPPLIES){
    for(int i=1;i<inventory.length;i++)inventory[i]=Math.max(999,inventory[i]);
    iron=Math.max(999,iron);

@@ -53,7 +53,11 @@ final class HomeControls {
             }
             g.message("Bewegen zum Aufstehen");
         },0xff245d57);
-        if(p.kind==BED)page.tile("room0","Schlafen","Bis zum Morgen schlafen. Online wird es für alle hell.",this::sleep,0xff524971);
+        if(p.kind==BED&&w.village!=null){
+            if(p.on)page.tile("back","Ausziehen lassen","Zurück ins Dorf",()->save(p.style(p.finish,p.turn,false,p.dawn),0,0,"Zurück im Dorf"),0xff885333);
+            else page.tile("village","Einziehen lassen","Wähle einen Bewohner",this::invite,0xff476328);
+        }
+        if(p.kind==BED&&!p.on)page.tile("room0","Schlafen","Bis zum Morgen schlafen. Online wird es für alle hell.",this::sleep,0xff524971);
         if(p.kind==DOOR||p.kind==WINDOW||p.kind==CURTAIN||p.kind==CUPBOARD||p.kind==LAMP){
             String action=p.kind==LAMP?(p.on?"Licht aus":"Licht an"):(p.on?"Schließen":"Öffnen");
             page.tile("room"+p.kind,action,NAMES[p.kind],()->save(p.style(p.finish,p.turn,!p.on,0),0,0,action),0xff245d57);
@@ -62,7 +66,7 @@ final class HomeControls {
             page.tile("room11","Einlagern","Aus deinem Vorrat in die Truhe",()->contents(true),0xff245d57);
             page.tile("pack","Herausnehmen",p.total()+" Blöcke in der Truhe",()->contents(false),0xff245d57);
         }
-        if(p.kind!=TROPHY)page.tile("paint","Farbe und Holz","Aussehen ändern",()->colors(p.kind),0xff524971);
+        if(p.kind!=TROPHY&&!(p.kind==BED&&p.on))page.tile("paint","Farbe und Holz","Aussehen ändern",()->colors(p.kind),0xff524971);
         page.tile("gear","Drehen","Eine Vierteldrehung",()->save(p.style(p.finish,(p.turn+1)%4,p.on,p.dawn),0,0,"Gedreht"),0xff415d78);
         page.tile("bin","Entfernen","Der Boden bleibt erhalten.",()->save(null,0,0,"Einrichtung entfernt"),0xff843b43);
         page.row("Zurück zum Spiel","",null);page.show();
@@ -97,6 +101,16 @@ final class HomeControls {
             },0xff245d57);
         }
         page.row("Zurück","",this::open);page.show();
+    }
+    void invite(){
+        PlayMenu.Page page=menu.new Page("Wer soll hier wohnen?",true);
+        for(int i=0;i<4;i++){
+            int job=i;
+            page.tile("person"+job,Village.NAME[job],Village.JOB[job],()->{
+                save(old.style(job,old.turn,true,0),0,0,Village.NAME[job]+" zieht am Abend ein.");
+            },0xff476328);
+        }
+        page.row("Zurück zum Spiel","",null);page.show();
     }
     void sleep(){
         long now=g.art.now();

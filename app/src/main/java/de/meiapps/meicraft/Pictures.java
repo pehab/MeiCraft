@@ -86,6 +86,28 @@ final class Pictures {
         p.setColor(color);c.drawRect(x,y,x+w,y+h,p);
     }
     void paint(Canvas c,String key){
+        if(key.equals("village")){
+            box(c,CREAM,4,14,24,15);box(c,WOOD,13,18,6,11);
+            for(int j=0;j<5;j++)box(c,RED,1+j*3,13-j*3,30-j*6,3);
+            box(c,SEA,6,17,5,6);box(c,SEA,21,17,5,6);return;
+        }
+        if(key.startsWith("person")){
+            int job=key.charAt(6)-'0',shirt=0xff000000|Village.COLOR[job];
+            box(c,shirt,5,22,22,9);box(c,0xffffc390,7,7,18,15);
+            box(c,INK,10,12,3,4);box(c,INK,19,12,3,4);box(c,WOOD,14,19,5,2);
+            box(c,shirt,6,3,20,6);box(c,job==0?GOLD:shirt,job==0?1:4,8,job==0?30:24,3);
+            if(job==2)box(c,GOLD,14,3,4,5);
+            if(job==3)box(c,WOOD,8,18,16,5);
+            return;
+        }
+        if(key.startsWith("trade")){
+            int[] d=Village.DEAL[key.charAt(5)-'0'];
+            for(int j=0;j<2;j++){
+                c.save();c.translate(j*17,8);c.scale(.49f,.49f);paint(c,"block"+d[2*j]);c.restore();
+            }
+            box(c,GOLD,9,26,13,2);box(c,GOLD,19,24,2,6);return;
+        }
+        if(key.equals("stopSpeech")){box(c,WHITE,6,6,20,20);return;}
         if(key.startsWith("clue")){
             int pattern=Integer.parseInt(key.substring(4));
             for(int j=0;j<3;j++){

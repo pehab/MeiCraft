@@ -757,7 +757,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             float phase=(world.forge.animation*.8f+(i%17)/17f)%1f;
             particle(x+(float)Math.sin(i+phase*5)*.24f,y+phase*.7f,z+(float)Math.cos(i+phase*4)*.24f,.055f,.055f,.055f,24);
         }
-        drawVegetation();drawGarden();drawRooms();drawTreasures();
+        drawVegetation();drawGarden();drawRooms();drawTreasures();drawVillage();
         drawResourceClues();
         drawLavaAtmosphere();
         drawMaterialEffects();
@@ -823,6 +823,26 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                 actorPart(x,y,z,r,-h,.2f+(i+2)*.13f,-h,h*2,.13f,h*2,c);
             }
             actorPart(x,y,z,r,-.12f,.46f,.29f,.09f,.12f,.01f,0xffffef);
+        }
+    }
+    void drawVillage(){
+        if(world.village==null)return;
+        for(int i=0;i<4;i++){
+            Village.Person p=world.village.people[i];
+            float x=p.x,y=p.y,z=p.z,r=p.yaw,s=p.walk;
+            if(!p.visible||Math.abs(x-world.x)>40||Math.abs(z-world.z)>40||
+                !frustum.intersects(x-.5f,y,z-.5f,x+.5f,y+2,z+.5f))continue;
+            int c=Village.COLOR[i];
+            actorPart(x,y,z,r,-.26f,.58f,-.16f,.52f,.62f,.32f,c);
+            actorPart(x,y,z,r,-.22f,1.2f,-.22f,.44f,.44f,.44f,25);
+            for(int d=-1;d<=1;d+=2){
+                actorPart(x,y,z,r,d*.13f-.1f,0,-.14f-d*s,.2f,.58f,.28f,0x423e53);
+                actorPart(x,y,z,r,d*.34f-.075f,.57f,-.13f+d*s,.15f,.59f,.26f,-25);
+            }
+            float brim=i==0?.43f:.27f;
+            actorPart(x,y,z,r,-brim,1.57f,-brim,2*brim,.07f,2*brim,i==0?0xf5c947:c);
+            actorPart(x,y,z,r,-.22f,1.64f,-.22f,.44f,i==2?.21f:.12f,.44f,c);
+            if(i==3)actorPart(x,y,z,r,-.2f,.59f,-.18f,.4f,.43f,.36f,0x633825);
         }
     }
     void drawTreasures(){

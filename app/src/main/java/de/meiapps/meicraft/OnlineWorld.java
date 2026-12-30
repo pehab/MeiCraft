@@ -16,6 +16,11 @@ public final class OnlineWorld {
     // A versioned namespace for new landscape IDs. Invitation secrets stay fully random.
     private static final String LAND="24b10ceacafe";
     private static final String EXPEDITION="2100addecafe";
+    private static final String VILLAGE="2110addecafe";
+    static String villageId(int profile){
+        if(profile<0||profile>3)throw new IllegalArgumentException("Landschaft");
+        return VILLAGE+profile+randomId().substring(VILLAGE.length()+1);
+    }
     static String adventureId(int profile){
         if(profile<0||profile>3)throw new IllegalArgumentException("Landschaft");
         return EXPEDITION+profile+randomId().substring(EXPEDITION.length()+1);
@@ -26,6 +31,10 @@ public final class OnlineWorld {
         return profile==0?id:LAND+profile+id.substring(LAND.length()+1);
     }
     int terrain(int base){
+        if(base==2&&id.startsWith(VILLAGE)){
+            int p=id.charAt(VILLAGE.length())-'0';
+            if(p>=0&&p<=3)return 10+p;
+        }
         if(base==2&&id.startsWith(EXPEDITION)){
             int p=id.charAt(EXPEDITION.length())-'0';
             if(p>=0&&p<=3)return 6+p;
