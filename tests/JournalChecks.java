@@ -327,6 +327,19 @@ final class JournalChecks {
             check(w.garden.plots.get(w.idx(66,44,66)).basket==1,"owner sees guest harvest");
             v(a).commit(a.inventory,new OnlineChange(v(a).sequence+1,0,67,44,66,9,false,OnlineWorld.randomId(),"","parent","user"));
             v(a).readSync();v(a).syncVisible(false);test.onGl(game,()->{});
+            for(int x=68;x<=69;x++){
+                v(a).commit(a.inventory,new OnlineChange(v(a).sequence+1,0,x,44,66,9,false,OnlineWorld.randomId(),"","parent","user"));
+                v(a).readSync();v(a).syncVisible(false);test.onGl(game,()->{});
+            }
+            Furniture.Item slideFixture=w.home.make(w,68,44,66,Furniture.PLAY,Playground.SLIDE,2);
+            ready(a);v(a).furnish(null,slideFixture,0,0,"Rutsche");drain(a,game);
+            Furniture.Item original=w.home.all.get(w.idx(68,44,66));
+            ready(a);v(a).movePlay(original,w.play.destination(w,original,69,44,66));drain(a,game);
+            v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
+            for(World seen:new World[]{w,b.world}){
+                Furniture.Item movedSlide=seen.home.all.get(seen.idx(69,44,66));
+                check(movedSlide!=null&&movedSlide.turn==2&&!seen.home.all.containsKey(seen.idx(68,44,66)),"shared slide moved");
+            }
             Furniture.Item box=w.home.make(w,67,44,66,Furniture.CHEST,1,0);
             ready(a);v(a).furnish(null,box,0,0,"Truhe");drain(a,game);
             int shelfKey=w.idx(67,44,66),stockBefore=a.inventory.inventory[5],guestBefore=b.inventory.inventory[5];
