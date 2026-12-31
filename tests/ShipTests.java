@@ -137,6 +137,37 @@ public final class ShipTests {
         check(scan(limit,10,13,10).parts.size()==4096,"maximum raft");
         limit.set(10,14,10,9);reject(()->scan(limit,10,13,10));
     }
+    static void busRide(int length,int stride,boolean solid)throws Exception{
+        World w=World.emptyOnlineTile(777);w.online=w.story=false;
+        for(int x=14;x<34;x++)for(int z=5;z<80;z++){
+            int y=10+Math.min(4,Math.max(0,(55-z)/stride));
+            for(int j=solid?6:y;j<=y;j++)w.set(x,j,z,j==y?7:3);
+        }
+        for(int x=20;x<=22;x++)for(int z=65-length/2;z<=65+length/2;z++){
+            if(x!=21&&Math.abs(z-65)==length/2)w.set(x,11,z,Materials.COAL);
+            w.set(x,12,z,x==20&&z==65?Materials.EMBER:9);
+        }
+        w.x=21.5f;w.y=14.61f;w.z=65.5f;
+        Hull car=scan(w,21,12,65,true);car.bow=0;
+        w.ships.update(w,car.helm,car.encode());car=w.ships.aboard(w);
+        World guest=World.decode(w.encode());guest.z+=1;
+        // Deliver a new confirmed position to the passenger every 300 ms.
+        for(int i=1;i<=3000;i++){
+            boolean moved=car.drive(w,.02f,1,0,0);
+            if(!moved&&stride==1)return;
+            check(moved&&car.deck(w.x,w.y,w.z),"driver on ramp");
+            if(i%15==0){
+                guest.ships.update(guest,car.helm,car.copy().encode());
+                for(int j=0;j<12;j++)guest.ships.step(guest,.02f,-1);
+                check(guest.ships.aboard(guest)!=null&&Math.abs(guest.z-car.cz()-1)<.01f,"guest on ramp");
+            }
+            if(car.cz()<17){
+                check(stride>1&&Math.abs(car.lift-4)<.01,"bus on upper level");
+                return;
+            }
+        }
+        throw new AssertionError("bus did not reach upper level");
+    }
     static void roads()throws Exception{
         World w=World.emptyOnlineTile(777);w.online=w.story=false;
         for(int x=14;x<34;x++)for(int z=5;z<60;z++){
@@ -235,6 +266,10 @@ public final class ShipTests {
         check(!guest.project(trail,h,11500,11500,32,w.y,24.5f,p),"walk off");
     }
     public static void main(String[] args)throws Exception{
+        for(int length:new int[]{2,4,6,8,10,12})for(int stride:new int[]{1,3,4,5,6}){
+            busRide(length,stride,true);
+            busRide(length,stride,false);
+        }
         roads();transport();cabin();liveRide();
         pirate();
         maneuver();
