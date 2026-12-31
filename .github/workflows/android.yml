@@ -154,10 +154,57 @@ jobs:
       - name: Verify packaged APK checksum
         working-directory: build/release
         run: sha256sum --check *.apk.sha256
+  deploy-rtdb:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'pehab/MeiCraft'
+    needs: [verify-release-package, firestore-rules]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: meicraft-production-rules
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check tested rules against previous main
+        id: rules
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git show "$BEFORE:database.rules.json" > "$RUNNER_TEMP/before.json"
+          if ! cmp -s "$RUNNER_TEMP/before.json" database.rules.json; then
+            git diff --quiet HEAD origin/main -- database.rules.json || {
+              echo "::error::Newer rules on main. Refusing stale deployment."
+              exit 1
+            }
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Obtain temporary Google access token
+        if: steps.rules.outputs.changed == 'true'
+        id: google
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          workload_identity_provider: projects/553032246447/locations/global/workloadIdentityPools/meicraft-actions/providers/github
+          service_account: meicraft-rules@meicraft-be298.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_lifetime: 300s
+          access_token_scopes: https://www.googleapis.com/auth/firebase.database,https://www.googleapis.com/auth/userinfo.email
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Validate, publish and read back Realtime Database rules
+        if: steps.rules.outputs.changed == 'true'
+        env:
+          RTDB_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: python3 scripts/deploy-rtdb.py
+
   # Release commits must include [release]; ordinary PR merge commits do not publish.
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]')
-    needs: [verify-release-package, firestore-rules]
+    needs: [verify-release-package, firestore-rules, deploy-rtdb]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -199,4 +246,5 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: python3 scripts/test-rtdb-deploy.py
       - run: npm run test:rules
