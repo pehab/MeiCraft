@@ -1007,8 +1007,7 @@ public final class SmokeInstrumentation extends Instrumentation {
   android.graphics.Bitmap source=getUiAutomation().takeScreenshot();if(source==null)return null;int edge=Math.max(source.getWidth(),source.getHeight());if(edge<=640)return source;android.graphics.Bitmap scaled=android.graphics.Bitmap.createScaledBitmap(source,Math.max(1,source.getWidth()*640/edge),Math.max(1,source.getHeight()*640/edge),true);source.recycle();return scaled;
  }
  @Override public void onCreate(Bundle args){super.onCreate(args);phase=args==null?"full":args.getString("phase","full");start();}
- @Override public void onStart(){Bundle result=new Bundle();try{
-  Context context=getTargetContext();context.getSharedPreferences("MainActivity",0).edit().putBoolean("introduced",true).commit();
+ void prepareGate(Context context){
   SharedPreferences gate=context.getSharedPreferences("access-tests",0);
   gate.edit().clear().commit();
   String device="1234567890ABCDEF";
@@ -1024,13 +1023,21 @@ public final class SmokeInstrumentation extends Instrumentation {
   check(AccessGate.accept(gate,device,open.replace("1","5"))&&!gate.getBoolean("blocked",true),"reopened");
   context.getSharedPreferences("test-access",0).edit().clear().commit();
   AccessGate.source=()->closed;
-  MainActivity activity=(MainActivity)startActivitySync(new Intent(context,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
+ }
+ void verifyGate(MainActivity activity)throws Exception{
   for(int wait=0;wait<100&&!activity.access.blocked;wait++)Thread.sleep(50);
   check(activity.access.blocked&&activity.paused,"launch paused by gate");
   AccessGate.source=()->open.replace("1","5");
   runOnMainSync(activity.access::resume);
   for(int wait=0;wait<100&&activity.access.blocked;wait++)Thread.sleep(50);
   check(!activity.access.blocked,"unlock without restart");
+ }
+ @Override public void onStart(){Bundle result=new Bundle();try{
+  Context context=getTargetContext();context.getSharedPreferences("MainActivity",0).edit().putBoolean("introduced",true).commit();
+  // The upgrade seed runs against the original 0.2.0 APK.
+  if(!"seed".equals(phase))prepareGate(context);
+  MainActivity activity=(MainActivity)startActivitySync(new Intent(context,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
+  if(!"seed".equals(phase))verifyGate(activity);
   Thread.sleep(1800);
   if(!"seed".equals(phase)){check(activity.homeVisible&&activity.paused,"launch opens the paused main menu");if(activity.world!=null)runOnMainSync(activity::resumeFromHome);}
   GameView game=activity.game;
