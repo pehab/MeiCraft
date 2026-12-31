@@ -15,11 +15,11 @@ final class Ships {
             byte[] data;
             try{data=Base64.getUrlDecoder().decode(entry.getValue().substring(5));}
             catch(IllegalArgumentException ex){throw new IOException("Schiffsdaten",ex);}
-            if(data.length!=41)throw new IOException("Schiffsdaten");
+            if(data.length!=41&&data.length!=53)throw new IOException("Schiffsdaten");
             int a=x(p)+data[1],c=z(p)+data[3];
             for(int id=0;id<side*side;id++){
                 int u=id%side*World.W,t=id/side*World.D;
-                if(u<a+data[4]&&u+World.W>a&&t<c+data[6]&&t+World.D>c&&!ids.contains(id))ids.add(id);
+                if(u<a+(data[4]&127)&&u+World.W>a&&t<c+data[6]&&t+World.D>c&&!ids.contains(id))ids.add(id);
             }
         }
     }
@@ -41,6 +41,7 @@ final class Ships {
     // returns after two network trips, during which a fast raft travels metres.
     static final class Trail {
         final long[] time=new long[32];
+        final float[] lift=new float[32],gx=new float[32],gz=new float[32];
         final float[] x=new float[32],z=new float[32],cs=new float[32],sn=new float[32];
         int helm=-1,head=-1,count;
         void sample(Hull h,long now){
@@ -48,13 +49,14 @@ final class Ships {
             if(helm!=h.helm){count=0;helm=h.helm;}
             if(count>0&&now>=time[head]&&now-time[head]<25)return;
             head=(head+1)%32;count=Math.min(32,count+1);
+            lift[head]=h.lift;gx[head]=h.gx;gz[head]=h.gz;
             time[head]=now;x[head]=h.cx();z[head]=h.cz();cs[head]=h.cos;sn[head]=h.sin;
         }
     }
     final Trail trail=new Trail();
     static final class Rider {
         int helm=-1;
-        float side,along;
+        float side,along,deckY;
         long seen;
         boolean project(Trail trail,Hull h,long stamp,long now,float a,float b,float c,float[] out){
             if(h==null||trail.helm!=h.helm||now-stamp>800||stamp>now+150){helm=-1;return false;}
@@ -68,13 +70,17 @@ final class Ships {
                     float sx=trail.cs[i]*dx-trail.sn[i]*dz,sz=trail.sn[i]*dx+trail.cs[i]*dz;
                     float error=helm==h.helm?(sx-side)*(sx-side)+(sz-along)*(sz-along):n;
                     if(error>=best)continue;
-                    if(!h.deck(h.cx()+h.cos*sx+h.sin*sz,b,h.cz()-h.sin*sx+h.cos*sz))continue;
+                    float height=b-trail.lift[i]-dx*trail.gx[i]-dz*trail.gz[i];
+                    float px=h.cx()+h.cos*sx+h.sin*sz,pz=h.cz()-h.sin*sx+h.cos*sz;
+                    if(!h.deck(px,height+h.offset(px,pz),pz))continue;
+                    deckY=height;
                     found=true;best=error;u=sx;v=sz;
                 }
                 if(!found){helm=-1;return false;}
                 side=u;along=v;seen=stamp;helm=h.helm;
             }
             out[0]=h.cx()+h.cos*side+h.sin*along;out[2]=h.cz()-h.sin*side+h.cos*along;
+            if(h.road)out[1]=deckY+h.offset(out[0],out[2]);
             return true;
         }
     }
@@ -179,7 +185,7 @@ final class Ships {
         long liveTime;
         boolean preview(String uid,long stamp,long now,float a,float b,float c,float heading){
             if(!pilotMatches(uid)||!Float.isFinite(bow)||now>=until||stamp<=liveTime||
-                stamp<until-8100||now-stamp>=450||stamp>now+150||Math.abs(b-y(helm)-2.6f)>1.2f)return false;
+                stamp<until-8100||now-stamp>=450||stamp>now+150||Math.abs(b-y(helm)-2.6f-offset(a,c))>1.2f)return false;
             float r=wrap(heading-bow),cs=(float)Math.cos(r),sn=(float)Math.sin(r);
             float nx=a-x(helm)-.5f-cs*seatX()-sn*seatZ(),nz=c-z(helm)-.5f+sn*seatX()-cs*seatZ();
             if(!(Math.hypot(nx-dx,nz-dz)<=9)||Math.abs(wrap(r-angle))>1.3f)return false;
@@ -218,7 +224,7 @@ final class Ships {
         }
         Hull copy(){
             Hull h=new Hull(helm);h.parts=parts;h.layout=layout;h.road=road;h.anchored=anchored;h.bottom=bottom;h.sails=sails;
-            h.pose(ox,oz,yaw);h.dx=ox;h.dz=oz;h.angle=yaw;h.bow=bow;
+            h.plane(lift,gx,gz);h.confirmPlane();h.pose(ox,oz,yaw);h.dx=ox;h.dz=oz;h.angle=yaw;h.bow=bow;
             h.pilot=pilot;h.until=until;return h;
         }
         boolean wet(World w,int p){
@@ -272,27 +278,108 @@ final class Ships {
                 for(int j=(int)Math.floor(v-1);j<=Math.floor(v+1);j++){
                     float dx=i+.5f-u,dz=j+.5f-v;
                     if(Math.abs(dx)<radius&&Math.abs(dz)<radius&&Math.abs(dx*cs-dz*sn)<radius&&
-                        Math.abs(dx*sn+dz*cs)<radius&&other.parts.contains(key(i,b,j)))return true;
+                        Math.abs(dx*sn+dz*cs)<radius&&other.parts.contains(key(i,b-Math.round(other.offset(a,c)),j)))return true;
                 }
             return false;
         }
+        // Vertical offsets are measured from the original build site. The three
+        // coefficients describe the common deck plane in world coordinates.
+        float lift,gx,gz,targetLift,targetGX,targetGZ;
+        float offset(float a,float c){return lift+gx*(a-cx())+gz*(c-cz());}
+        void plane(float height,float xSlope,float zSlope){
+            lift=height;gx=xSlope;gz=zSlope;
+        }
+        void confirmPlane(){targetLift=lift;targetGX=gx;targetGZ=gz;}
+        static boolean paved(int type){return type==7||type==Materials.POLISHED;}
+        boolean ground(World w,int i,int j,int k){
+            return w.contains(i,j,k)&&w.solid(i,j,k)&&!w.ships.hidden.get(w.idx(i,j,k))&&
+                !parts.contains(key(i,j,k))&&!w.machines.reserved.get(w.idx(i,j,k));
+        }
+        // Look only one step above or below the current axle. The next
+        // higher road also needs a landing, so a wall isn't a ramp.
+        int surfaceAt(World w,int i,int j,int k){
+            if(ground(w,i,j+1,k)){
+                if(!paved(w.get(i,j+1,k))||ground(w,i,j+2,k))return -1;
+                return j+1;
+            }
+            if(ground(w,i,j,k))return j;
+            return ground(w,i,j-1,k)&&paved(w.get(i,j-1,k))?j-1:-1;
+        }
+        int neighbor(World w,int i,int j,int k,int di,int dk){
+            int other=surfaceAt(w,i+di,j,k+dk);
+            if(other<0||other==j||!paved(w.get(i,j,k))||!paved(w.get(i+di,other,k+dk)))return j;
+            return other;
+        }
+        int[] wheels;
+        float[] heights;
+        boolean alignRoad(World w){
+            if(wheels==null){
+                int n=0;
+                for(int p:parts)if(y(p)==bottom())n++;
+                wheels=new int[n];heights=new float[n];
+                for(int p:parts)if(y(p)==bottom())wheels[--n]=p;
+            }
+            // Fit a plane to the wheel contacts. For a single axle use the
+            // minimum tilt along that axle instead of inventing a pitch.
+            double sx=0,sz=0,sy=0,xx=0,zz=0,xz=0,xy=0,zy=0;
+            int n=wheels.length,base=bottom()-1;
+            for(int t=0;t<n;t++){
+                int p=wheels[t];
+                float a=px(p),c=pz(p),dx=a-cx(),dz=c-cz();
+                int i=(int)Math.floor(a),k=(int)Math.floor(c),ref=base+Math.round(offset(a,c));
+                int j=surfaceAt(w,i,ref,k);
+                if(j<0)return blocked("Rad ohne Straße",i,ref,k);
+                float rx=a-i-.5f,rz=c-k-.5f;
+                int di=rx<0?-1:1,dk=rz<0?-1:1;
+                float height=j-base;
+                if(paved(w.get(i,j,k))){
+                    int u=neighbor(w,i,j,k,di,0),v=neighbor(w,i,j,k,0,dk);
+                    int corner=neighbor(w,i,j,k,di,dk);
+                    float fx=Math.abs(rx),fz=Math.abs(rz);
+                    height+=(u-j)*fx*(1-fz)+(v-j)*fz*(1-fx)+(corner-j)*fx*fz;
+                }
+                heights[t]=height;
+                sx+=dx;sz+=dz;sy+=height;xx+=dx*dx;zz+=dz*dz;xz+=dx*dz;xy+=dx*height;zy+=dz*height;
+            }
+            if(n<2)return blocked("Räder fehlen",0,-1,0);
+            xx-=sx*sx/n;zz-=sz*sz/n;xz-=sx*sz/n;xy-=sx*sy/n;zy-=sz*sy/n;
+            double det=xx*zz-xz*xz;
+            boolean line=det<1e-5*(xx+zz)*(xx+zz);
+            float xSlope=(float)(line?xy/(xx+zz):(xy*zz-zy*xz)/det);
+            float zSlope=(float)(line?zy/(xx+zz):(zy*xx-xy*xz)/det);
+            float h=(float)((sy-xSlope*sx-zSlope*sz)/n);
+            if(!Float.isFinite(h)||xSlope*xSlope+zSlope*zSlope>.26f)
+                return blocked("Straße zu steil",0,-1,0);
+            for(int t=0;t<n;t++){
+                int p=wheels[t];
+                float y=h+xSlope*(px(p)-cx())+zSlope*(pz(p)-cz());
+                if(Math.abs(y-heights[t])>.65f)return blocked("Straße zu uneben",(int)px(p),base+Math.round(y),(int)pz(p));
+            }
+            plane(h,xSlope,zSlope);
+            return true;
+        }
         boolean fits(World w){
+            if(road&&!alignRoad(w))return false;
             bankX=bankZ=0;
             if(w.online&&!w.ships.fullMap&&Math.hypot(ox,oz)>56)return blocked("Zu weit vom Bauplatz",0,-1,0);
             boolean water=false;
             float radius=.5f*(Math.abs(cos)+Math.abs(sin))-.0001f;
             for(int p:parts){
-                float a=px(p),c=pz(p);int b=y(p);
-                if(road&&b==bottom()){
-                    int i=(int)Math.floor(a),k=(int)Math.floor(c);
-                    if(!w.solid(i,b-1,k)||w.ships.hidden.get(w.idx(i,b-1,k)))
-                        return blocked("Rad ohne Straße",i,b-1,k);
-                }
+                float a=px(p),c=pz(p),level=y(p)+offset(a,c);
+                int b=Math.round(level);
+                if(level<0||level+1>World.H)return blocked("Höhengrenze",(int)a,b,(int)c);
                 for(int u=(int)Math.floor(a-radius);u<=Math.floor(a+radius);u++)
                     for(int t=(int)Math.floor(c-radius);t<=Math.floor(c+radius);t++){
                         if(!overlaps(u+.5f-a,t+.5f-c,.5f))continue;
                         if(u<=0||t<=0||u>=w.width-1||t>=w.depth-1)return blocked("Weltrand",u,b,t);
                         int k=w.idx(u,b,t),block=w.get(u,b,t);
+                        if(road){
+                            int high=(int)Math.ceil(level-.001f);
+                            if(high>b&&(high>=World.H||ground(w,u,high,t)||w.machines.reserved.get(w.idx(u,high,t))))
+                                return blocked("Durchfahrt zu niedrig",u,high,t);
+                            if(y(p)==bottom()&&paved(block)&&ground(w,u,b,t)&&
+                                !ground(w,u,b+1,t)&&level>=b-.501f)block=0;
+                        }
                         if(w.machines.reserved.get(k))return blocked("Mechanik",u,b,t);
                         // A second vessel may already have left its stored building site.
                         if(block!=0&&block!=10&&!parts.contains(key(u,b,t))&&!w.ships.hidden.get(k)){
@@ -309,11 +396,12 @@ final class Ships {
             return road||water||blocked("Kein Wasserkontakt",0,-1,0);
         }
         boolean deck(float a,float b,float c){
-            float feet=b-1.6f;
+            float feet=b-1.6f-offset(a,c);
             int top=Math.round(feet);
             return Math.abs(feet-top)<.075f&&at(a,top-1,c);
         }
         boolean hit(float a,float b,float c){
+            b-=offset(a,c);
             float i=localX(a,c),k=localZ(a,c);
             for(int u=(int)Math.floor(i-.28f);u<=Math.floor(i+.28f);u++)
                 for(int j=(int)Math.floor(b-1.6f);j<=Math.floor(b+.15f);j++)
@@ -325,18 +413,24 @@ final class Ships {
         boolean move(World w,float a,float b,float r,boolean validate){
             boolean carry=deck(w.x,w.y,w.z);
             float oldX=ox,oldZ=oz,oldYaw=yaw,rx=w.x-cx(),rz=w.z-cz();
+            float oldH=lift,oldGX=gx,oldGZ=gz,oldFloor=offset(w.x,w.z);
             float turn=wrap(r-yaw);
             pose(a,b,r);
-            if(validate&&!fits(w)){pose(oldX,oldZ,oldYaw);return false;}
+            if(validate&&!fits(w)){pose(oldX,oldZ,oldYaw);plane(oldH,oldGX,oldGZ);return false;}
+            if(!validate&&road){
+                float total=(float)Math.hypot(dx-oldX,dz-oldZ);
+                float f=total<.0001f?1:Math.min(1,(float)Math.hypot(a-oldX,b-oldZ)/total);
+                plane(lift+(targetLift-lift)*f,gx+(targetGX-gx)*f,gz+(targetGZ-gz)*f);
+            }
             if(carry){
                 float cs=(float)Math.cos(turn),sn=(float)Math.sin(turn);
                 float nx=cx()+cs*rx+sn*rz,nz=cz()-sn*rx+cs*rz;
                 // deck() already established support within 0.075 blocks. A foot just
                 // below the surface would otherwise collide with its own floor in every direction.
-                float eye=Math.max(w.y,Math.round(w.y-1.6f)+1.601f);
+                float eye=Math.max(w.y-oldFloor,Math.round(w.y-oldFloor-1.6f)+1.601f)+offset(nx,nz);
                 if(!w.collides(nx,eye,nz)){w.x=nx;w.y=eye;w.z=nz;w.yaw=wrap(w.yaw+turn);}
                 else if(validate){
-                    pose(oldX,oldZ,oldYaw);
+                    pose(oldX,oldZ,oldYaw);plane(oldH,oldGX,oldGZ);
                     return blocked("Am Steuer Platz machen",(int)nx,(int)eye,(int)nz);
                 }
             }
@@ -449,10 +543,12 @@ final class Ships {
         }
         String encode(){
             byte[] data=shape();
-            java.nio.ByteBuffer buf=java.nio.ByteBuffer.allocate(28+data.length);
+            boolean tilted=road&&(lift!=0||gx!=0||gz!=0);
+            java.nio.ByteBuffer buf=java.nio.ByteBuffer.allocate(28+data.length+(tilted?12:0));
             buf.put(data,0,7).putFloat(dx).putFloat(dz).putFloat(angle).putFloat(bow);
             buf.putInt(pilot).putLong(until).put(data,7,data.length-7);
             // The low seven bits hold dimensions up to 64. Geometry checksums stay unchanged.
+            if(tilted)buf.putFloat(lift).putFloat(gx).putFloat(gz);
             if(road)buf.put(4,(byte)(data[4]|128));
             if(anchored)buf.put(5,(byte)(data[5]|128));
             return "mech_"+Base64.getUrlEncoder().withoutPadding().encodeToString(buf.array());
@@ -498,6 +594,14 @@ final class Ships {
                 require(Float.isFinite(h.angle)&&!Float.isInfinite(h.bow),"Winkel");
             }
             h.pose(h.dx,h.dz,h.angle);h.pilot=buf.getInt();h.until=buf.getLong();
+            int bytes=version==12?6:(l*m*n+7)/8;
+            if(road&&version>=11&&buf.remaining()==bytes+12){
+                buf.limit(buf.limit()-12);
+                java.nio.ByteBuffer tail=java.nio.ByteBuffer.wrap(buf.array(),buf.limit(),12);
+                h.plane(tail.getFloat(),tail.getFloat(),tail.getFloat());
+                require(Math.abs(h.lift)<World.H&&h.gx*h.gx+h.gz*h.gz<=.26f,"Straßenhöhe");
+                h.confirmPlane();
+            }
             if(version==12){
                 require(buf.remaining()==6,"Schiffsgröße");
                 int count=buf.getShort()&65535;
@@ -536,7 +640,7 @@ final class Ships {
                 next.liveTime=old.liveTime;next.liveX=old.liveX;next.liveZ=old.liveZ;
                 next.liveAngle=old.liveAngle;next.liveBlend=old.liveBlend;
             }
-            next.pose(old.ox,old.oz,old.yaw);next.speed=next.anchored?0:old.speed;next.straightening=old.straightening;
+            next.plane(old.lift,old.gx,old.gz);next.pose(old.ox,old.oz,old.yaw);next.speed=next.anchored?0:old.speed;next.straightening=old.straightening;
             next.blend=.20f;
         }
         if(next==null)all.remove(helm);else all.put(helm,next);
@@ -556,7 +660,7 @@ final class Ships {
     boolean occupied(World w,int i,int j,int k){
         if(all.isEmpty())return false;
         if(w.contains(i,j,k)&&(hidden.get(w.idx(i,j,k))||protectedAir.get(w.idx(i,j,k))))return true;
-        for(Hull h:all.values())if(h.at(i+.5f,j,k+.5f))return true;
+        for(Hull h:all.values())if(h.at(i+.5f,j-Math.round(h.offset(i+.5f,k+.5f)),k+.5f))return true;
         return false;
     }
     boolean collides(float a,float b,float c){

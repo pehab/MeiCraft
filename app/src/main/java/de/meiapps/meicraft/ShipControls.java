@@ -31,7 +31,7 @@ final class ShipControls {
                 Hull next=scan(w,hit[0],hit[1],hit[2],road);
                 game.activity.paused=true;game.clearInput();
                 new Kids.Builder(game.activity).setTitle((road?"Fahrzeug · ":"Schiff · ")+next.parts.size()+" Blöcke")
-                    .setMessage(road?"Kohleblöcke sind Räder. Glutsteine treiben an. Auf ebener Straße bleiben. Stell dich zum goldenen Steuerblock und schau nach vorne. "+motorInfo(w,next):"Alle über Flächen verbundenen Blöcke fahren mit. Für eine andere Auswahl zuerst die Verbindung trennen oder Blöcke ergänzen.\n\nStell dich am goldenen Steuerblock aufs Deck, schau zum Bug und tippe auf »Steuern«. Die erste Blickrichtung legt vorwärts fest. Glutstein mit Wasserkontakt treibt an. Je weniger Blöcke, desto schneller fährt das Schiff mit denselben Motoren.\n\n"+motorInfo(w,next))
+                    .setMessage(road?"Kohleblöcke sind Räder. Glutsteine treiben an. Für Rampen Ziegel oder polierten Basalt stufenweise verlegen. Stell dich zum goldenen Steuerblock und schau nach vorne. "+motorInfo(w,next):"Alle über Flächen verbundenen Blöcke fahren mit. Für eine andere Auswahl zuerst die Verbindung trennen oder Blöcke ergänzen.\n\nStell dich am goldenen Steuerblock aufs Deck, schau zum Bug und tippe auf »Steuern«. Die erste Blickrichtung legt vorwärts fest. Glutstein mit Wasserkontakt treibt an. Je weniger Blöcke, desto schneller fährt das Schiff mit denselben Motoren.\n\n"+motorInfo(w,next))
                     .setPositiveButton("Steuerblock festlegen",(d,i)->{
                         synchronized(w){if(w==game.world)save(w,null,next);}
                     }).setNegativeButton("Weiterbauen",null).setOnDismissListener(d->game.activity.resumePlay()).show();
@@ -81,7 +81,7 @@ final class ShipControls {
             if(w.ships.all.isEmpty()||w.boat.active||w.tracks.ride.active()||game.drives.editing()||game.mechanics.stage!=0)return false;
             Hull h=w.ships.aboard(w);if(h==null)return false;
             if(h.anchored){game.message(h.road?"Unter Transport die Parkbremse lösen":"Unter Transport den Anker lichten");return true;}
-            if(Math.hypot(w.x-h.cx(),w.z-h.cz())>2.25||Math.abs(w.y-2.6f-y(h.helm))>1.1){
+            if(Math.hypot(w.x-h.cx(),w.z-h.cz())>2.25||Math.abs(w.y-2.6f-y(h.helm)-h.offset(w.x,w.z))>1.1){
                 game.message("Zum goldenen Steuerblock gehen");return true;
             }
             if(w.online&&game.activity.online.session==null)return true;
@@ -112,7 +112,7 @@ final class ShipControls {
             float a=(float)(w.x+vx*t),c=(float)(w.z+vz*t);
             int i=(int)Math.floor(a),b=(int)Math.floor(w.y+vy*t),k=(int)Math.floor(c);
             if(!w.contains(i,b,k))return false;
-            for(Hull h:w.ships.all.values())if(h.at(a,b,c)){
+            for(Hull h:w.ships.all.values())if(h.at(a,(int)Math.floor(w.y+vy*t-h.offset(a,c)),c)){
                 game.message("Zum Ändern am Bauplatz auflösen");return true;
             }
             if(w.get(i,b,k)!=0&&!w.machines.hidden.get(w.idx(i,b,k)))return false;
@@ -187,7 +187,7 @@ final class ShipControls {
                 save(w,h,next);
             }
         }else{
-            h.dx=h.ox;h.dz=h.oz;h.angle=h.yaw;
+            h.confirmPlane();h.dx=h.ox;h.dz=h.oz;h.angle=h.yaw;
         }
         return true;
     }

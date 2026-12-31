@@ -137,6 +137,39 @@ public final class ShipTests {
         check(scan(limit,10,13,10).parts.size()==4096,"maximum raft");
         limit.set(10,14,10,9);reject(()->scan(limit,10,13,10));
     }
+    static void roads()throws Exception{
+        World w=World.emptyOnlineTile(777);w.online=w.story=false;
+        for(int x=14;x<34;x++)for(int z=5;z<60;z++){
+            int y=10+Math.min(4,Math.max(0,(40-z)/3));
+            w.set(x,y,z,z%2==0?7:Materials.POLISHED);
+        }
+        for(int x=20;x<=22;x++)for(int z=42;z<=46;z++){
+            if(x!=21&&z%4==2)w.set(x,11,z,Materials.COAL);
+            w.set(x,12,z,x==20&&z==44?Materials.EMBER:9);
+        }
+        w.x=21.5f;w.y=14.61f;w.z=44.5f;
+        Hull car=scan(w,21,12,44,true);car.bow=0;
+        w.ships.update(w,car.helm,car.encode());car=w.ships.aboard(w);
+        for(int i=1;i<=220;i++){
+            check(car.move(w,0,-i*.1f,0,true),"climb "+i+" "+car.blockedMessage());
+            check(car.deck(w.x,w.y,w.z),"rider climbing");
+            if(i==100){
+                check(car.gz<-.2f&&car.lift>0,"tilt");
+                Hull saved=World.decode(w.encode()).ships.all.get(car.helm);
+                check(saved.lift==car.lift&&saved.gz==car.gz&&saved.deck(w.x,w.y,w.z),"slope reload");
+            }
+        }
+        check(Math.abs(w.y-18.61f)<.01f,"bridge");
+        for(int i=219;i>=0;i--)check(car.move(w,0,-i*.1f,0,true),"reverse "+i+" "+car.blockedMessage());
+        check(Math.abs(w.y-14.61f)<.01f,"back at base");
+        for(int x=17;x<26;x++)for(int z=38;z<=42;z++)w.set(x,16,z,7);
+        check(car.move(w,0,-4,0,true)&&car.lift==0,"under bridge");
+        w.set(21,13,38,3);
+        check(!car.move(w,0,-5,0,true)&&car.lift==0,"low ceiling");
+        w.set(21,13,38,0);
+        for(int z=35;z<38;z++)w.set(20,12,z,7);
+        check(!car.move(w,0,-6,0,true),"two high ledge");
+    }
     static void transport()throws Exception{
         World w=World.emptyOnlineTile(777);w.online=w.story=false;
         for(int x=14;x<34;x++)for(int z=10;z<33;z++)w.set(x,10,z,3);
@@ -202,7 +235,7 @@ public final class ShipTests {
         check(!guest.project(trail,h,11500,11500,32,w.y,24.5f,p),"walk off");
     }
     public static void main(String[] args)throws Exception{
-        transport();cabin();liveRide();
+        roads();transport();cabin();liveRide();
         pirate();
         maneuver();
         speedTest(3,0,7.2f);

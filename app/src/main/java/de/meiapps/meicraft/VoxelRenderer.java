@@ -173,7 +173,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         for(Furniture.Item p:world.home.all.values()){
             if(p.kind!=Furniture.LAMP||!p.on||!p.clear(world))continue;
             Ships.Hull h=p.hull(world);
-            float x=p.px(h),y=p.y+1.82f,z=p.pz(h);
+            float x=p.px(h),y=p.py(h)+1.82f,z=p.pz(h);
             float d=(x-world.x)*(x-world.x)+(y-world.y)*(y-world.y)+(z-world.z)*(z-world.z);
             if(d>144)continue;
             for(int i=0;i<8;i++)if(d<distances[i]){
@@ -201,7 +201,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             float[] f=F[face];
             for(int corner:ORDER){
                 int k=corner*3;float a=f[k]-.5f,c=f[k+2]-.5f;
-                creatures.add(x+a*h.cos+c*h.sin,y+f[k+1],z-a*h.sin+c*h.cos,
+                creatures.add(x+a*h.cos+c*h.sin,y+f[k+1]+h.offset(x+a*h.cos+c*h.sin,z-a*h.sin+c*h.cos),z-a*h.sin+c*h.cos,
                     (tile*32+(corner<2?.5f:31.5f))/2048f,(corner==0||corner==3?31.5f:.5f)/32,SHADE[face]);
             }
         }
@@ -240,6 +240,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                 if(h.pilotMatches(player.uid)&&h.liveTime>0&&serverNow<h.until){
                     p[0]=h.cx()+h.cos*h.seatX()+h.sin*h.seatZ();
                     p[2]=h.cz()-h.sin*h.seatX()+h.cos*h.seatZ();
+                    if(h.road)p[1]=Ships.y(h.helm)+2.61f+h.offset(p[0],p[2]);
                     remaining=0;break;
                 }
             float x=p[0],feet=p[1]-1.6f,z=p[2],yaw=p[3],swing=remaining>.0004f?(float)Math.sin(System.nanoTime()*1e-9*7)*.09f:0;int shirt=27+OnlineWorld.colorIndex(player.uid);
@@ -576,7 +577,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         if(weather.rain<=0)return;
         int eye=(int)world.y;
         for(Ships.Hull h:world.ships.all.values())
-            for(int j=eye;j<World.H;j++)if(h.at(world.x,j,world.z))return;
+            for(int j=eye;j<World.H;j++)if(h.at(world.x,j-Math.round(h.offset(world.x,world.z)),world.z))return;
         // Bound both the number of drops and the cost of checking for roofs.
         for(int i=0;i<(lightEffects?24:72)*weather.rain;i++){
             float x=(i*67%109)*.11f,z=(i*43%113)*.106f;
@@ -831,18 +832,18 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                 int p=h.surface[index];
                 int a=Ships.x(p),b=Ships.y(p),c=Ships.z(p),type=world.get(a,b,c);
                 if(type==0)continue;
-                float px=h.px(p),pz=h.pz(p);
-                if(!frustum.intersects(px-1,b-.1f,pz-1,px+1,b+1.1f,pz+1))continue;
+                float px=h.px(p),pz=h.pz(p),py=b+h.offset(px,pz);
+                if(!frustum.intersects(px-1,py-.5f,pz-1,px+1,py+1.5f,pz+1))continue;
                 if(h.road&&b==h.bottom()){
-                    actorPart(px,b,pz,h.yaw,-.45f,.12f,-.45f,.9f,.76f,.9f,0x1b2028);
-                    actorPart(px,b,pz,h.yaw,-.34f,0,-.34f,.68f,1,.68f,0x1b2028);
-                    actorPart(px,b,pz,h.yaw,-.46f,.3f,-.46f,.92f,.4f,.92f,0x989fac);
+                    actorPart(px,py,pz,h.yaw,-.45f,.12f,-.45f,.9f,.76f,.9f,0x1b2028);
+                    actorPart(px,py,pz,h.yaw,-.34f,0,-.34f,.68f,1,.68f,0x1b2028);
+                    actorPart(px,py,pz,h.yaw,-.46f,.3f,-.46f,.92f,.4f,.92f,0x989fac);
                 }else shipBlock(h,px,b,pz,Materials.tile(type),h.faces[index]);
                 if(h.activeMotor(world,p))
-                    actorPart(px,b,pz,h.yaw,-.51f,.1f,-.51f,1.02f,.1f,1.02f,11);
+                    actorPart(px,py,pz,h.yaw,-.51f,.1f,-.51f,1.02f,.1f,1.02f,11);
                 if(p==h.helm){
-                    actorPart(px,b,pz,h.yaw,-.515f,.66f,-.515f,1.03f,.12f,1.03f,h.anchored?0xcb3329:11);
-                    actorPart(px,b,pz,h.yaw,-.28f,1,-.28f,.56f,.03f,.56f,11);
+                    actorPart(px,py,pz,h.yaw,-.515f,.66f,-.515f,1.03f,.12f,1.03f,h.anchored?0xcb3329:11);
+                    actorPart(px,py,pz,h.yaw,-.28f,1,-.28f,.56f,.03f,.56f,11);
                 }
             }
         }
@@ -1028,7 +1029,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
     void drawRooms(){
         for(Furniture.Item p:world.home.all.values()){
             Ships.Hull h=p.hull(world);
-            float x=p.px(h),z=p.pz(h),y=p.y+1,dx=x-world.x,dz=z-world.z;
+            float x=p.px(h),z=p.pz(h),y=p.py(h)+1,dx=x-world.x,dz=z-world.z;
             if(dx*dx+dz*dz>(lightEffects?400:900)||Math.abs(y-world.y)>18||
                !frustum.intersects(x-1,y,z-1,x+1,y+2,z+1)||!p.clear(world))continue;
             float r=p.angle(h);
