@@ -21,14 +21,14 @@ final class TreasureHunt {
     void chart(){
         PlayMenu.Page page=menu.new Page("Schatzkarte · "+Integer.bitCount(g.book.treasures)+" / 6",true);
         if(w.adventure==null){
-            page.tile("new","Neue Welt erforderlich","Die Bauwerke gibt es in neu erstellten Welten ab 2.10.",()->a.kids.say("Bitte erstelle eine neue Welt für die Schatzsuche."),0xff385582);
+            page.tile("new","Neue Welt erforderlich","Die Bauwerke gibt es in neu erstellten Welten ab 2.10.",()->g.message("Bitte erstelle eine neue Welt für die Schatzsuche."),0xff385582);
         }else for(Site s:w.adventure.sites){
             int k=s.kind;
             boolean found=(g.book.treasures&(1<<k))!=0;
             page.tile("site"+k,(found?"★ ":"")+NAMES[k],CLUES[k],()->{
                 g.map.goal=g.map.new Point(NAMES[k],"✕",0xffffca59,s.x+.5f,s.z+.5f);
                 String hint=CLUES[k]+" Stell dich auf das leuchtende Feld und öffne die Schatzkarte.";
-                g.message(hint);a.kids.say(hint);
+                g.message(hint);
             },found?0xff32634d:0xff77532e);
         }
         page.row("Weltkarte","Schau nach den Kreuzen.",g.map::open);
@@ -57,9 +57,9 @@ final class TreasureHunt {
                     if(w.adventure.press(w,button)){
                         g.book.reward(s.kind);g.map.goal=null;
                         String words="Sesam öffne dich! "+PRIZES[s.kind]+" gefunden. Unter Wohnen kannst du deinen Schatz ausstellen.";
-                        g.message(words);a.kids.say(words);return;
+                        g.message(words);return;
                     }
-                    if(w.adventure.step==0)a.kids.say("Versuch es noch einmal.");
+                    if(w.adventure.step==0)g.message("Versuch es noch einmal.");
                 }
                 puzzle(s);
             },0xff245d57);
