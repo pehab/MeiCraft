@@ -314,8 +314,8 @@ final class JournalChecks {
                 v(a).commit(a.inventory,new OnlineChange(v(a).sequence+1,0,x,44,66,9,false,OnlineWorld.randomId(),"","parent","user"));
                 v(a).readSync();v(a).syncVisible(false);test.onGl(game,()->{});
             }
-            Furniture.Item station=w.home.make(w,68,44,66,Furniture.PLAY,Playground.SLIDE,2);
-            ready(a);v(a).furnish(null,station,0,0,"Rutsche");drain(a,game);
+            Furniture.Item slideFixture=w.home.make(w,68,44,66,Furniture.PLAY,Playground.SLIDE,2);
+            ready(a);v(a).furnish(null,slideFixture,0,0,"Rutsche");drain(a,game);
             Furniture.Item original=w.home.all.get(w.idx(68,44,66));
             ready(a);v(a).movePlay(original,w.play.destination(w,original,69,44,66));drain(a,game);
             v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
