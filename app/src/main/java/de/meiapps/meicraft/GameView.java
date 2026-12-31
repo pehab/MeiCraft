@@ -134,7 +134,13 @@ final class GameView {
         }
         boolean beforeRainbow=w.weather.rainbow;
         w.weather.tick(w.seed,time);
-        if(w.horizon.setting<0)w.horizon.setting=map.prefs.getInt("season:"+map.worldKey(w,w.online?online:null),0);
+        if(w.online){
+            OnlineRealtime live=online.realtime;
+            w.horizon.setting=live==null?0:live.season;
+        }else if(w.horizon.setting<0){
+            int legacy=map.prefs.getInt("season:"+map.worldKey(w,null),0);
+            w.horizon.setting=legacy>=0&&legacy<Horizon.MONTHS.length?legacy:0;
+        }
         w.horizon.season=Horizon.seasonAt(w.horizon.setting,time);
         if(w.home.wakeUntil>time&&w.home.wakeUntil-time<=720000){
             if(w.online)w.weather.solarTime=0;
@@ -231,7 +237,7 @@ final class GameView {
             }
             joystick(c,joyX,joyY,knobX,knobY,"BEWEGEN");
             if(!lookOnly||drives.editing()||mechanics.stage>0){button(c,mineX,actionY,"−",rail.pending()?"ZURÜCK":rail.tool>=0?"ENTFERNEN":drives.editing()?"ZURÜCK":art.spraying?"LÖSCHEN":w.story&&w.survival.aimed(w)!=null?"ANGRIFF":hit!=null&&Nature.liquid(w.get(hit[0],hit[1],hit[2]))?"EIMER":"ABBAUEN");button(c,placeX,actionY,"+",rail.pending()?"BAUEN":rail.tool>=Tracks.LOOP8?"VORSCHAU":rail.tool>=0?"VERLEGEN":drives.editing()?"WÄHLEN":art.spraying?"SPRÜHEN":"SETZEN");}else{box(c,mineX-35,actionY-25,placeX-mineX+70,50,0xbb153d42);center(c,"UMSCHAUEN",(mineX+placeX)/2,actionY+5,13,0xffffdb76);}
-            button(c,upX,flyY,"↑",w.flying?"HOCH":"SPRUNG");if(w.flying)button(c,downX,flyY,"↓","RUNTER");
+            button(c,upX,flyY,"↑",w.flying||helm.flying(w)?"HOCH":"SPRUNG");if(w.flying||helm.flying(w))button(c,downX,flyY,"↓","RUNTER");
             Machines.Rig lift=drives.cabin(w);
             if(lift!=null){
                 liftButton(c,lift,mineX,-1);
@@ -353,7 +359,7 @@ final class GameView {
                 if(y>=barY&&y<=barY+58&&x>=barX&&x<barX+448&&barId<0){if(bar.selected!=world.selected)bar.reveal(world.selected);barId=id;bar.down(x-barX);return true;}
                 if(x>=paletteX&&x<=paletteX+49&&y>=barY){clearInput();activity.palette();return true;}
                 if(at(x,y,mineX,actionY,33)){synchronized(world){if(helm.edit(world))return true;}if(world.story&&rail.tool<0&&!drives.editing()&&!art.spraying&&mechanics.stage==0){mineId=id;mineHeld=true;}else edit(false);return true;}if(at(x,y,placeX,actionY,33)){edit(true);return true;}
-                if(at(x,y,upX,flyY,34)||world.flying&&at(x,y,downX,flyY,34)){verticalId=id;vertical=x>(upX+downX)/2?1:-1;return true;}
+                if(at(x,y,upX,flyY,34)||(world.flying||helm.flying(world))&&at(x,y,downX,flyY,34)){verticalId=id;vertical=x>(upX+downX)/2?1:-1;return true;}
                 if(x<240&&y>(designH==540?250:designH/2)&&moveId<0){moveId=id;updateMove(x,y);return true;}
                 if(lookId<0){lookId=id;lookX=x;lookY=y;return true;}
             }

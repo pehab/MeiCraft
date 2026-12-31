@@ -62,7 +62,10 @@ final class OnlineRealtime implements AutoCloseable {
         try{synchronized(tree){tree.apply(type,payload);consume();}status(true);FirebaseRest.DIAGNOSTICS.realtimeEvent();}
         catch(JSONException e){throw new IOException("Ungültige RTDB-Antwort.",e);}
     }
+    volatile int season;
     void consume()throws JSONException{
+        int choice=tree.root.optInt("season",0);
+        season=choice>=0&&choice<Horizon.MONTHS.length?choice:0;
         JSONObject players=tree.root.optJSONObject("players");Set<String> present=new HashSet<>();long now=System.currentTimeMillis()+db.serverOffset;OnlineSession.Player own=null;
         if(players!=null)for(String uid:OnlineV5.keys(players)){
             JSONObject p=players.optJSONObject(uid);if(p==null||!uid.equals(s.firebase.uid)&&poses.size()>=32&&!poses.containsKey(uid))continue;

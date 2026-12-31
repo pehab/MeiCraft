@@ -56,6 +56,11 @@ final class RealtimeChecks {
             s.modern.start(true,"RTDB Test",2);v5.stock(backend.firestore,s);s.loading=false;s.healthy=true;
             OnlineRealtime live=new OnlineRealtime(s);s.realtime=live;live.initialize();check(live.base.equals("worlds/parent/"+s.invitation.id),"RTDB namespace is bound to the authenticated Firestore owner");
             live.event("put","{\"path\":\"/\",\"data\":null}");settle(s,game);int reads=backend.firestore.batchGets.size(),writes=backend.firestore.commits.size();
+            check(live.season==0,"Legacy world starts without seasons");
+            live.event("put",new JSONObject().put("path","/season").put("data",4).toString());
+            check(live.season==4,"Shared winter arrives over the live stream");
+            live.event("put",new JSONObject().put("path","/").put("data",new JSONObject().put("season",5)).toString());
+            check(live.season==5,"Reconnected player receives automatic seasons");
             long now=System.currentTimeMillis();for(int i=0;i<100;i++)live.event("put",new JSONObject().put("path","/players/child").put("data",new JSONObject().put("name","Child").put("sector",0).put("x",40+i*.01).put("y",30).put("z",40).put("yaw",0).put("t",now+i)).toString());
             live.tick();s.modern.heartbeat();settle(s,game);
             if(live.lastFailure!=null)throw new AssertionError("RTDB sender failed in offline transport",live.lastFailure);

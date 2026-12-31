@@ -45,16 +45,26 @@ final class JourneyMenu {
         say("Folge dem Pfeil. "+pin.name);
     }
     void seasons(){
-        PlayMenu.Page page=menu.new Page("Jahreszeiten auf diesem Gerät",true);
+        PlayMenu.Page page=menu.new Page("Jahreszeiten dieser Welt",true);
         for(int i=0;i<6;i++){
             int n=i;
-            if(w.story&&i>0&&i<5)continue;
+            if(!w.online&&w.story&&i>0&&i<5)continue;
             String name=Horizon.MONTHS[n];
             page.tile("season"+i,name,n==5?"Alle dreißig Minuten eine andere Jahreszeit.":name,()->{
-                synchronized(w){
-                    w.horizon.setting=n;
-                    g.map.prefs.edit().putInt("season:"+g.map.worldKey(w,s),n).apply();
+                if(w.online){
+                    if(s==null||!s.owner()){say("Nur der Weltbesitzer kann die Jahreszeit ändern.");return;}
+                    OnlineRealtime live=s.realtime;
+                    if(live==null||!live.connected||s.closed){say("Warte auf die Verbindung zur Welt.");return;}
+                    s.worker.execute(()->{
+                        if(s.closed)return;
+                        try{
+                            live.db.request("PUT",live.base+"/live/season",n);
+                            say("Für alle gespeichert · "+name);
+                        }catch(Exception e){say("Jahreszeit konnte nicht gespeichert werden. Verbindung und Weltregeln prüfen.");}
+                    });
+                    return;
                 }
+                synchronized(w){w.horizon.setting=n;w.revision++;}
                 say("Jahreszeiten. "+name);
             },w.horizon.setting==i?0xff32634d:0xff385582);
         }

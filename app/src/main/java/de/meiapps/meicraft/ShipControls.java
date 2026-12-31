@@ -18,7 +18,12 @@ final class ShipControls {
             "Aktive Glutsteinmotoren: %d · bis %.1f km/h",h.thrust(w),3.6f*h.forwardLimit(w));
     }
     void menu(){menu(false);}
-    void menu(boolean road){
+    void menu(boolean road){menu(road,false);}
+    boolean flying(World w){
+        Hull h=w.ships.all.get(driving);
+        return h!=null&&h.air;
+    }
+    void menu(boolean road,boolean air){
         World w=game.world;
         synchronized(w){
             if(w.boat.active||w.tracks.ride.active()){game.message("Zuerst aussteigen");return;}
@@ -28,10 +33,10 @@ final class ShipControls {
             int[] hit=w.ray(6);
             try{
                 require(hit!=null,"Steuerblock anvisieren");
-                Hull next=scan(w,hit[0],hit[1],hit[2],road);
+                Hull next=scan(w,hit[0],hit[1],hit[2],road,air);
                 game.activity.paused=true;game.clearInput();
-                new Kids.Builder(game.activity).setTitle((road?"Fahrzeug · ":"Schiff · ")+next.parts.size()+" Blöcke")
-                    .setMessage(road?"Kohleblöcke sind Räder. Glutsteine treiben an. Für Rampen Ziegel oder polierten Basalt stufenweise verlegen. Stell dich zum goldenen Steuerblock und schau nach vorne. "+motorInfo(w,next):"Alle über Flächen verbundenen Blöcke fahren mit. Für eine andere Auswahl zuerst die Verbindung trennen oder Blöcke ergänzen.\n\nStell dich am goldenen Steuerblock aufs Deck, schau zum Bug und tippe auf »Steuern«. Die erste Blickrichtung legt vorwärts fest. Glutstein mit Wasserkontakt treibt an. Je weniger Blöcke, desto schneller fährt das Schiff mit denselben Motoren.\n\n"+motorInfo(w,next))
+                new Kids.Builder(game.activity).setTitle((air?"Fluggerät · ":road?"Fahrzeug · ":"Schiff · ")+next.parts.size()+" Blöcke")
+                    .setMessage(air?"Stell dich auf den goldenen Steuerblock. Mit ↑ und ↓ steigst und sinkst du. Loslassen zum Schweben. Ein Glutstein macht den Ballon zum lenkbaren Luftschiff. "+motorInfo(w,next):road?"Kohleblöcke sind Räder. Glutsteine treiben an. Für Rampen Ziegel oder polierten Basalt stufenweise verlegen. Stell dich zum goldenen Steuerblock und schau nach vorne. "+motorInfo(w,next):"Alle über Flächen verbundenen Blöcke fahren mit. Für eine andere Auswahl zuerst die Verbindung trennen oder Blöcke ergänzen.\n\nStell dich am goldenen Steuerblock aufs Deck, schau zum Bug und tippe auf »Steuern«. Die erste Blickrichtung legt vorwärts fest. Glutstein mit Wasserkontakt treibt an. Je weniger Blöcke, desto schneller fährt das Schiff mit denselben Motoren.\n\n"+motorInfo(w,next))
                     .setPositiveButton("Steuerblock festlegen",(d,i)->{
                         synchronized(w){if(w==game.world)save(w,null,next);}
                     }).setNegativeButton("Weiterbauen",null).setOnDismissListener(d->game.activity.resumePlay()).show();
@@ -40,8 +45,8 @@ final class ShipControls {
     }
     void manage(World w,Hull h){
         game.activity.paused=true;game.clearInput();
-        new Kids.Builder(game.activity).setTitle((h.road?"Fahrzeug · ":"Schiff · ")+h.parts.size()+" Blöcke")
-            .setMessage(motorInfo(w,h)+
+        new Kids.Builder(game.activity).setTitle((h.air?"Fluggerät · ":h.road?"Fahrzeug · ":"Schiff · ")+h.parts.size()+" Blöcke")
+            .setMessage((h.air?"↑ Steigen · ↓ Sinken · Loslassen zum Schweben. ":"")+motorInfo(w,h)+
                 "\nBeim ersten Übernehmen zum Bug schauen und »Steuern« antippen. Stick vor oder zurück zum Fahren. Seitlich lenken oder wischen.\n\nBeim Auflösen kehren die Blöcke zum Bauplatz zurück ("+x(h.helm)+" / "+z(h.helm)+").")
             .setPositiveButton(driving<0?"Steuern":"Steuer abgeben",(d,i)->use())
             .setNeutralButton("Umbau",(d,i)->game.activity.handler.post(()->remove(w,h)))
@@ -77,7 +82,7 @@ final class ShipControls {
                 game.clearInput();game.resetMotion();releasing=true;
                 release(w);return true;
             }
-            if(busy){game.message("Schiff wird gespeichert");return true;}
+            if(busy){game.message("Fahrzeug wird gespeichert");return true;}
             if(w.ships.all.isEmpty()||w.boat.active||w.tracks.ride.active()||game.drives.editing()||game.mechanics.stage!=0)return false;
             Hull h=w.ships.aboard(w);if(h==null)return false;
             if(h.anchored){game.message(h.road?"Unter Transport die Parkbremse lösen":"Unter Transport den Anker lichten");return true;}
@@ -120,11 +125,11 @@ final class ShipControls {
         return false;
     }
     void save(World w,Hull old,Hull next){
-        if(busy){game.message("Schiff wird gespeichert");return;}
+        if(busy){game.message("Fahrzeug wird gespeichert");return;}
         try{
             int id=(old==null?next:old).helm;
             require(w.ships.all.get(id)==old,"Schiff inzwischen geändert");
-            if(old==null)require(scan(w,x(id),y(id),z(id),next.road).parts.equals(next.parts),"Rumpf inzwischen geändert");
+            if(old==null)require(scan(w,x(id),y(id),z(id),next.road,next.air).parts.equals(next.parts),"Rumpf inzwischen geändert");
             if(next==null){
                 for(int p:old.parts)require(!w.overlapsPlayer(x(p),y(p),z(p)),"Bitte den Bauplatz freimachen");
             }
@@ -138,12 +143,12 @@ final class ShipControls {
                         busy=false;
                         if(error!=null){failed(old,error);return;}
                         if(releasing)release(w);
-                        if(old==null||next==null)game.message(next==null?"Schiff wieder am Bauplatz":"Schiff gespeichert");
+                        if(old==null||next==null)game.message(next==null?"Wieder am Bauplatz":"Fahrzeug gespeichert");
                     }
                 });
             }else{
                 w.ships.update(w,id,next==null?"":next.encode());w.revision++;
-                game.message(next==null?"Schiff wieder am Bauplatz":"Schiff gespeichert");
+                game.message(next==null?"Wieder am Bauplatz":"Fahrzeug gespeichert");
             }
         }catch(Exception e){failed(old,e);}
     }
@@ -174,15 +179,16 @@ final class ShipControls {
             }
         }
         boolean ok=h.drive(w,dt,Math.abs(fw)<.08f?0:fw,Math.abs(st)<.08f?0:st,swipe);
+        if(ok&&h.air)ok=h.climb(w,dt,game.vertical);
         if(!ok&&w.online&&now>=logAfter){
             logAfter=now+1000;
             String action=Math.abs(fw)<.08f?"Stand":fw>0?"Vorwärts":"Rückwärts";
             if(Math.abs(st)>.12f||swipe!=0)action+=swipe-st*dt*1.65f>0?" links":" rechts";
             FirebaseRest.DIAGNOSTICS.shipStop(h.stopDetail(w,action));
         }
-        line=ok?Math.round(Math.abs(h.speed)*3.6f)+" km/h · Motoren "+h.thrust(w) + (h.tailwind(w)>.1f?" · Rückenwind":"")+" · ⚙ Loslassen":h.blockedMessage();
+        line=ok?(h.air?"Höhe "+Math.round(y(h.helm)+h.lift)+" · ":"")+Math.round(Math.abs(h.speed)*3.6f)+" km/h · Motoren "+h.thrust(w) + (h.tailwind(w)>.1f?" · Rückenwind":"")+" · ⚙ Loslassen":h.blockedMessage();
         if(w.online){
-            if(!busy&&!s.pending&&now>=retry&&(h.dx!=h.ox||h.dz!=h.oz||h.angle!=h.yaw||h.until-now<3000)){
+            if(!busy&&!s.pending&&now>=retry&&(h.air&&h.lift!=h.targetLift||h.dx!=h.ox||h.dz!=h.oz||h.angle!=h.yaw||h.until-now<3000)){
                 Hull next=h.copy();next.until=now+8000;retry=now+300;
                 save(w,h,next);
             }
