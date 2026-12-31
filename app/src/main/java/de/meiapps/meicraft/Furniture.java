@@ -33,6 +33,7 @@ final class Furniture {
             for(Ships.Hull h:w.ships.all.values())if(h.parts.contains(key))return h;
             return null;
         }
+        float py(Ships.Hull h){return y+(h==null?0:h.offset(px(h),pz(h)));}
         float px(Ships.Hull h){return h==null?x+.5f:h.px(Ships.key(x,y,z));}
         float pz(Ships.Hull h){return h==null?z+.5f:h.pz(Ships.key(x,y,z));}
         float angle(Ships.Hull h){return turn*1.57079633f+(h==null?0:h.yaw);}
@@ -94,8 +95,8 @@ final class Furniture {
         }
         if(next.barrier()){
             Ships.Hull h=p.hull(w);
-            require(Math.abs(w.x-p.px(h))>.8f||Math.abs(w.z-p.pz(h))>.8f||w.y-1.6f>=p.y+1+p.height()||
-                w.y+.15f<=p.y+1,"Geh erst einen Schritt zur Seite.");
+            require(Math.abs(w.x-p.px(h))>.8f||Math.abs(w.z-p.pz(h))>.8f||w.y-1.6f>=p.py(h)+1+p.height()||
+                w.y+.15f<=p.py(h)+1,"Geh erst einen Schritt zur Seite.");
         }
     }
     boolean reserved(World w,int x,int y,int z){
@@ -110,8 +111,8 @@ final class Furniture {
         if(barriers.isEmpty())return false;
         for(int key:barriers){
             Item p=all.get(key);
-            if(y-1.6f>=p.y+1+p.height()||y+.15f<=p.y+1)continue;
             Ships.Hull h=p.hull(w);
+            if(y-1.6f>=p.py(h)+1+p.height()||y+.15f<=p.py(h)+1)continue;
             float a=h==null?x:h.localX(x,z),b=h==null?z:h.localZ(x,z);
             if(Math.abs(a-p.x-.5f)<((p.turn&1)==0?.78f:.36f)&&Math.abs(b-p.z-.5f)<((p.turn&1)==0?.36f:.78f))return true;
         }
@@ -123,8 +124,8 @@ final class Furniture {
         if(!moving&&p!=null&&p.seat()&&p.clear(w)){
             Ships.Hull h=p.hull(w);
             float x=p.px(h),z=p.pz(h);
-            if(!w.collides(x,p.y+2.61f,z)&&Math.abs(w.x-x)<7&&Math.abs(w.z-z)<7){
-                w.x=x;w.z=z;w.y=p.y+2.61f;return true;
+            if(!w.collides(x,p.py(h)+2.61f,z)&&Math.abs(w.x-x)<7&&Math.abs(w.z-z)<7){
+                w.x=x;w.z=z;w.y=p.py(h)+2.61f;return true;
             }
         }
         seat=-1;return false;
@@ -137,7 +138,7 @@ final class Furniture {
             int b=(int)Math.floor(w.y+i*.05*dy);
             for(Ships.Hull h:w.ships.all.values()){
                 int x=(int)Math.floor(h.localX(a,c)),z=(int)Math.floor(h.localZ(a,c));
-                int[] hit=trace(w,x,b,z,h);if(hit!=null)return hit;
+                int[] hit=trace(w,x,(int)Math.floor(w.y+i*.05*dy-h.offset(a,c)),z,h);if(hit!=null)return hit;
             }
             int[] hit=trace(w,(int)Math.floor(a),b,(int)Math.floor(c),null);if(hit!=null)return hit;
         }

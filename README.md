@@ -2,13 +2,13 @@
 
 Eigenständiges Klötzchenspiel für Android ab 8.0, mit nativer 3D-Welt, eigener Grafik und lokal gespeicherten Welten. Offline ohne Anmeldung, Werbung oder Käufe. Optional gemeinsam online bauen: Firebase speichert dafür eine anonyme Geräte-ID, Weltänderungen und Mitspielerpositionen.
 
-**[APK herunterladen](https://github.com/pehab/MeiCraft/releases/latest)** · Version 3.1.0
+**[APK herunterladen](https://github.com/pehab/MeiCraft/releases/latest)** · Version 3.2.0
 
-[3.1.0 · Loopings und Steilkurven](docs/RELEASE-3.1.0.md) · [Roadmap bis zum Mond](docs/ROADMAP-4.0.md) · [Testsperre](docs/SPIELZUGANG.md)
+[3.2.0 · Straßen und Brücken](docs/RELEASE-3.2.0.md) · [3.1.0 · Loopings und Steilkurven](docs/RELEASE-3.1.0.md) · [Roadmap bis zum Mond](docs/ROADMAP-4.0.md) · [Testsperre](docs/SPIELZUGANG.md)
 
 [3.0.0 · Unsere Welt](docs/RELEASE-3.0.0.md)
 
-**Online bitte vor dem gemeinsamen Spielen alle Geräte aktualisieren.** Versionen vor 3.1 kennen die neuen Achterbahnelemente noch nicht.
+**Online bitte vor dem gemeinsamen Spielen alle Geräte aktualisieren.** Versionen vor 3.2 kennen die Höhenlage von Fahrzeugen auf Rampen noch nicht.
 
 [2.12.2 · Vorlesen und Tierbabys](docs/RELEASE-2.12.2.md) · [2.12.1 · Spielgeräte bearbeiten](docs/RELEASE-2.12.1.md)
 

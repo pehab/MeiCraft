@@ -34,8 +34,13 @@ final class AccessGate {
     }
 
     private static String download() throws IOException {
-        URL url=new URL("https://raw.githubusercontent.com/pehab/MeiCraft/main/docs/spielzugang.json?minute="+System.currentTimeMillis()/60000);
+        return download(false);
+    }
+    private static String download(boolean direct) throws IOException {
+        URL url=new URL(direct?"https://api.github.com/repos/pehab/MeiCraft/contents/docs/spielzugang.json?ref=main":
+            "https://raw.githubusercontent.com/pehab/MeiCraft/main/docs/spielzugang.json?minute="+System.currentTimeMillis()/60000);
         HttpURLConnection c=(HttpURLConnection)url.openConnection();
+        if(direct)c.setRequestProperty("Accept","application/vnd.github.raw+json");
         c.setUseCaches(false);
         c.setInstanceFollowRedirects(false);
         c.setConnectTimeout(2500);
@@ -106,7 +111,8 @@ final class AccessGate {
         worker.shutdownNow();
         if(screen!=null)screen.dismiss();
     }
-    private void refresh(){
+    private void refresh(){refresh(false);}
+    private void refresh(boolean manual){
         if(!foreground)return;
         a.handler.removeCallbacks(poll);
         a.handler.postDelayed(poll,60000);
@@ -114,12 +120,16 @@ final class AccessGate {
         checking=true;
         render();
         worker.execute(()->{
+            String fresh=null;
+            if(manual)try{fresh=download(true);}catch(IOException ignored){/* regular endpoint below */}
+            String direct=fresh;
             String result=null;
             try{result=source.call();}catch(Exception offline){/* retain cached policy */}
             String data=result;
             a.handler.post(()->{
                 if(worker.isShutdown()||a.isFinishing())return;
                 reachable=accept(prefs,id,data);
+                if(direct!=null)reachable=accept(prefs,id,direct)||reachable;
                 checking=false;
                 first=false;
                 boolean before=blocked;
@@ -157,13 +167,13 @@ final class AccessGate {
                 .setCancelable(false).setNeutralButton("Kennung kopieren",null)
                 .setNegativeButton("Schließen",(d,n)->a.finish()).setPositiveButton("Erneut prüfen",null).show();
             screen.getButton(-3).setOnClickListener(v->copy());
-            screen.getButton(-1).setOnClickListener(v->refresh());
+            screen.getButton(-1).setOnClickListener(v->refresh(true));
         }
         screen.getButton(-1).setEnabled(!checking);
         if(blocked){
             screen.setTitle("🔒 meiCraft macht Pause");
             screen.setMessage("Wir testen gerade. Deine Welten bleiben erhalten.\n\nTestkennung dieses Geräts\n"+id+
-                (checking?"\n\nPrüfe Freigabe …":reachable?"\n\nWir prüfen jede Minute, ob du wieder spielen kannst.":"\n\nFreigabe nicht erreichbar. Die Pause bleibt aktiv."));
+                "\nStand "+prefs.getLong("revision",0)+(checking?"\n\nPrüfe Freigabe …":reachable?"\n\nWir prüfen jede Minute, ob du wieder spielen kannst.":"\n\nFreigabe nicht erreichbar. Die Pause bleibt aktiv."));
         }
     }
 }

@@ -43,6 +43,7 @@ final class TransportControls {
         a.paused=true;g.clearInput();
         new Kids.Builder(a).setTitle("Transport").setMessage(
             "Auto oder Bus: Setze auf einer ebenen Straße mindestens zwei Kohleblöcke als Räder. Baue darüber einen verbundenen Boden mit Glutstein. Nur die Räder berühren die Straße. Ziele auf den Boden und wähle Fahrzeug festlegen. Stell dich zum goldenen Steuerblock und schau nach vorn.\n\n"+
+            "Straße: Baue mit Ziegeln oder poliertem Basalt. Lege mindestens drei Reihen auf gleicher Höhe, dann eine Reihe einen Block höher oder tiefer. So kannst du Brücken bauen. Lass oben Platz für das ganze Fahrzeug.\n\n"+
             "Schiff: Baue ein Segel aus Schnee mindestens zwei Blöcke über dem tiefsten Block. Rückenwind macht dich schneller. Gib das Steuer ab und öffne Transport zum Ankern.\n\n"+
             "Bahn: Verbinde zwei Endstationen mit Gleisen. Lass drei Blöcke darüber frei. Öffne am Ende den Bahnhof und setze eine Lok ein. Der Zug pendelt automatisch. Er hält acht Sekunden. Tippe am Bahnsteig auf Einsteigen.")
             .setPositiveButton("Zurück",null).setOnDismissListener(d->a.resumePlay()).show();
