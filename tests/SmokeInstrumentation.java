@@ -783,6 +783,7 @@ public final class SmokeInstrumentation extends Instrumentation {
    });
    runOnMainSync(controller::menu);clickText("Mein Zoo");clickText("Tier einsetzen");clickText("Zurück");clickText("Zurück zum Spiel");
    check(!activity.paused,"zoo collection returns to play");
+   runOnMainSync(controller::menu);clickText("Spiel und Spaß");clickText("Bearbeiten");clickText("Erstes Spielgerät bauen");clickText("Zurück");clickText("Zurück zum Spiel");
    runOnMainSync(controller::menu);clickText("Bauwerkzeuge");clickText("Zurück zum Spiel");
    check(!activity.paused,"tools return to the same world");
    runOnMainSync(controller::menu);clickText("Hilfe und Einstellungen");clickText("Online-Welt löschen");clickText("Abbrechen");check(activity.online==controller&&game.world==wide&&!activity.busy,"canceling owner deletion leaves online world and inventory intact");

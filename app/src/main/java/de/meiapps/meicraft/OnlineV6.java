@@ -335,23 +335,43 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
     }
     void furnish(Furniture.Item old,Furniture.Item proposed,int block,int amount,String result){
         mechanisms.submit(()->{
-            Furniture.Item p=old==null?proposed:old;
-            int id=OnlineWorld.sectorAt(p.x,p.z,s.side),x=p.x%World.W,z=p.z%World.D;
-            OnlineSession.Region r=s.regions.get(id);
-            if(r==null||!r.generated)throw new IllegalArgumentException("Einrichtung lädt noch");
-            String key=x+"_"+p.y+"_"+z;
-            String before=r.tags.getOrDefault(key,"");
+");
             Story candidate=OnlineInventory.copy(s.inventory);
-            Furniture.Item next=amount==0?proposed:old.transfer(candidate,block,amount);
-            synchronized(s.world){
-                s.world.home.validate(s.world,old,next);
-                if(old==null?!before.isEmpty()&&!before.equals("user"):!before.equals(old.encode()))
-                    throw new IllegalArgumentException("Dieser Platz wurde inzwischen verändert.");
-            }
-            OnlineChange c=new OnlineChange(sequence+1,id,x,p.y,z,p.base,false,OnlineWorld.randomId(),
-                OnlineChange.nonce(r.versions.getOrDefault(key,"")),f.uid,next==null?"user":next.encode());
+            Furniture.Item next=amount==0?proposed:old.transfer(candidate,block,amoun            OnlineChange c=furnitureChange(old,next,sequence+1);
             commit(candidate,c,"Einrichtung");mechanisms.refresh();
         },error->{if(error==null)s.activity.game.message(result);});
+    }
+    OnlineChange furnitureChange(Furniture.Item old,Furniture.Item next,long seq)throws Exception{
+        Furniture.Item p=old==null?next:old;
+        int id=OnlineWorld.sectorAt(p.x,p.z,s.side),x=p.x%World.W,z=p.z%World.D;
+        OnlineSession.Region r=s.regions.get(id);
+        if(r==null||!r.generated)throw new IllegalArgumentException("Einrichtung lädt noch");
+        String key=x+"_"+p.y+"_"+z;
+        String before=r.tags.getOrDefault(key,"");
+        synchronized(s.world){
+            s.world.home.validate(s.world,old,next);
+            if(old==null?!before.isEmpty()&&!before.equals("user"):!before.equals(old.encode()))
+                throw new IllegalArgumentException("Dieser Platz wurde inzwischen verändert.");
+        }
+        return new OnlineChange(seq,id,x,p.y,z,p.base,false,OnlineWorld.randomId(),
+            OnlineChange.nonce(r.versions.getOrDefault(key,"")),f.uid,next==null?"user":next.encode());
+    }
+    void movePlay(Furniture.Item old,Furniture.Item next){
+        mechanisms.submit(()->{
+            synchronized(s.world){
+                Furniture.require(old.kind==Furniture.PLAY&&s.world.play.destination(s.world,old,next.x,next.y,next.z).encode().equals(next.encode()),"Bitte neu auswählen.");
+            }
+            // Normal furniture writes cover one cell. Capture both versions before writing.
+            OnlineChange add=furnitureChange(null,next,sequence+1);
+            OnlineChange remove=furnitureChange(old,null,sequence+2);
+            commit(s.inventory,add,"Spielgerät versetzen");
+            mechanisms.refresh();
+            OnlineSession.Region region=s.regions.get(add.region);
+            if(sequence!=add.sequence||region==null||!add.token.equals(region.versions.get(add.key())))
+                throw new IOException("Ziel hat sich geändert. Bitte beide Plätze prüfen.");
+            commit(s.inventory,remove,"Spielgerät versetzen");
+            mechanisms.refresh();
+        },error->s.activity.game.message(error==null?"Spielgerät versetzt":"Versetzen nicht bestätigt. Bitte beide Plätze prüfen."));
     }
     void garden(Garden.Plot old,Garden.Plot next,String result){
         mechanisms.submit(()->{

@@ -57,6 +57,19 @@ public final class WorldTests {
   fixture(w,24,8,22,Playground.SLIDE);w.x=12.5f;w.z=22.5f;w.y=15.62f;
   a.board(w,top);for(int i=0;i<80;i++)a.move(w,.05f);
   check(a.ride==null&&w.x==24.5f&&w.y<11,"downhill");
+  Furniture.Item bottom=a.pairs.get(top);
+  for(int x:new int[]{10,13}){
+   try{a.destination(w,bottom,x,8,x==10?10:22);throw new AssertionError("invalid destination");}
+   catch(IllegalArgumentException expected){check(Playground.valid(w,bottom),"original preserved");}
+  }
+  Furniture.Item moved=a.destination(w,bottom,28,8,22);
+  a.relocate(w,bottom,moved);a.link(w);
+  check(a.pairs.get(top)==moved&&!Playground.valid(w,bottom)&&w.get(24,8,22)==9,"move lower station");
+  w.set(14,14,22,9);
+  Furniture.Item upper=a.destination(w,top,14,14,22);
+  a.relocate(w,top,upper);a.link(w);
+  check(a.pairs.get(moved)==upper&&upper.turn==top.turn,"move upper station");
+  try{a.destination(w,top,30,8,22);throw new AssertionError("stale station");}catch(IllegalArgumentException expected){}
   Furniture.Item swing=fixture(w,24,8,23,Playground.SWING);
   w.z=23.5f;a.board(w,swing);a.move(w,.5f);check(w.z>24&&w.y>11,"swing arc");a.leave();
   fixture(w,24,8,17,Playground.GOAL);

@@ -18,9 +18,17 @@ final class PlaygroundMenu {
     }
     void open(){
         PlayMenu.Page page=menu.new Page("Spiel und Spaß",true);
+        Item pending;
+        synchronized(w){pending=play.moving;}
+        if(pending!=null){
+            page.tile("fun"+icon(pending),"Hierhin versetzen","Schau auf den neuen Boden.",()->move(pending),0xff216351);
+            page.tile("cancel","Versetzen abbrechen","Alles bleibt am alten Platz.",()->{
+                synchronized(w){play.moving=null;}
+            },0xff843b43);
+        }
         page.tile("hammer","Spielgerät bauen","Schau auf den Boden und wähle ein Gerät.",this::build,0xff81532e);
         page.tile("play",play.ride!=null?"Aussteigen":"Los geht’s","An der Station starten oder schaukeln",this::use,0xff216351);
-        page.tile("gear","Bearbeiten","Schau auf das Gerät zum Drehen, Färben oder Entfernen.",()->new HomeControls(menu).open(),0xff385582);
+        page.tile("gear","Bearbeiten","Wähle ein Spielgerät oder einen Punkt deiner Bahn.",this::select,0xff385582);
         page.tile("fun9","Fußball · "+play.score,"Ball vor dir ablegen. Zum Schießen auf den Ball zulaufen.",()->{
             synchronized(w){if(free())say(play.spawnBall(w)?"Lauf auf den Ball zu!":"Hier fehlt Platz.");}
         },0xff366338);
@@ -88,14 +96,87 @@ final class PlaygroundMenu {
             else{say(play.board(w,best));if(play.ride!=null){g.resetMotion();g.clearInput();}}
         }
     }
+    int icon(Item p){return p.finish==LIFT&&p.on?8:p.finish;}
+    String point(Item p){
+        Item other=play.pairs.get(p);
+        if(other==null)return "Station";
+        if(p.finish==SLIDE)return p.y>other.y?"Start oben":"Ende unten";
+        return p.y==other.y?"Station":p.y>other.y?"Oben":"Unten";
+    }
+    String label(Item p){
+        return name(p)+(line(p.finish)?" · "+point(p)+" · "+GROUP[p.turn]:"")+" · "+p.x+"/"+p.y+"/"+p.z;
+    }
+    double distanceSquared(Item p){
+        double x=p.x+.5-w.x,y=p.y+2.6-w.y,z=p.z+.5-w.z;
+        return x*x+y*y+z*z;
+    }
+    void select(){
+        synchronized(w){
+            int[] hit=w.home.target(w);
+            Item p=hit==null?null:w.home.all.get(w.idx(hit[0],hit[1],hit[2]));
+            if(p!=null&&p.kind==Furniture.PLAY){choose(p);return;}
+        }
+        list(0);
+    }
+    void list(int offset){
+        PlayMenu.Page page=menu.new Page("Spielgerät auswählen",true);
+        synchronized(w){
+            play.link(w);
+            java.util.ArrayList<Item> choices=new java.util.ArrayList<>(play.items);
+            choices.sort(java.util.Comparator.comparingDouble(this::distanceSquared));
+            if(choices.isEmpty())page.tile("hammer","Erstes Spielgerät bauen","Schau auf den Boden.",this::build,0xff81532e);
+            for(int i=offset;i<Math.min(offset+12,choices.size());i++){
+                Item p=choices.get(i);
+                page.tile("fun"+icon(p),label(p),"Diesen Punkt bearbeiten",()->choose(p),0xff28655d);
+            }
+            if(offset>0)page.row("Zurück","Vorige Geräte",()->list(offset-12));
+            if(offset+12<choices.size())page.row("Weitere Geräte","",()->list(offset+12));
+        }
+        page.row("Zurück zum Spiel","",null);page.show();
+    }
+    void choose(Item p){
+        HomeControls h=new HomeControls(menu);
+        h.x=p.x;h.y=p.y;h.z=p.z;h.key=w.idx(p.x,p.y,p.z);h.old=p;
+        edit(h);
+    }
+    void move(Item p){
+        try{
+            synchronized(w){
+                if(play.moving!=p||!free())return;
+                if(!valid(w,p)){play.moving=null;say("Bitte das Spielgerät neu auswählen.");return;}
+                int[] hit=w.home.target(w);
+                if(hit==null){say("Schau auf den neuen Boden.");return;}
+                Item next=play.destination(w,p,hit[0],hit[1],hit[2]);
+                if(w.online){
+                    OnlineSession session=menu.a.online==null?null:menu.a.online.session;
+                    Furniture.require(session!=null&&session.world==w&&session.healthy&&!session.streaming&&session.modern instanceof OnlineV6,"Verbindung abwarten");
+                    ((OnlineV6)session.modern).movePlay(p,next);
+                }else play.relocate(w,p,next);
+                play.moving=null;
+            }
+            if(!w.online){menu.a.save();say("Spielgerät versetzt");}
+        }catch(IllegalArgumentException ex){say(ex.getMessage());}
+    }
     void edit(HomeControls h){
-        Item p=h.old;
+        Item p=h.old,other;
         boolean rotate=p.finish==GOAL||p.finish==SWING;
-        PlayMenu.Page page=menu.new Page(name(p),true);
+        PlayMenu.Page page;
+        synchronized(w){
+            if(w.home.all.get(h.key)!=p){say("Bitte neu auswählen.");return;}
+            play.link(w);other=play.pairs.get(p);
+            page=menu.new Page(label(p),true);
+            String what=line(p.finish)?point(p):name(p);
+            page.tile("hammer",what+" versetzen","Schau danach auf den neuen Boden und wähle unter Spiel und Spaß Hierhin versetzen.",()->{
+                synchronized(w){if(!free())return;play.moving=p;}
+                say("Schau auf den neuen Boden. Dann Spiel und Spaß, Hierhin versetzen.");
+            },0xff216351);
+            if(other!=null)page.tile("fun"+icon(other),point(other)+" bearbeiten",label(other),()->choose(other),0xff28655d);
+        }
         if(p.finish!=JUMP)page.tile("gear",rotate?"Drehen":"Farbe · "+GROUP[p.turn],rotate?"Um eine Vierteldrehung":"Zur nächsten Gruppe wechseln",()->{
             int turn=(p.turn+1)%4;h.save(p.style(p.finish,turn,p.on,0),0,0,rotate?"Gedreht":GROUP[turn]);
         },0xff385582);
-        page.tile("bin","Entfernen","Der Boden bleibt erhalten.",()->h.save(null,0,0,"Spielgerät entfernt"),0xff843b43);
+        page.tile("gear","Andere Spielgeräte","Alle Geräte in der Nähe anzeigen",()->list(0),0xff385582);
+        page.tile("bin",line(p.finish)?"Station entfernen":"Entfernen","Der Boden bleibt erhalten.",()->h.save(null,0,0,"Spielgerät entfernt"),0xff843b43);
         page.row("Zurück zum Spiel","",null);page.show();
     }
 }
