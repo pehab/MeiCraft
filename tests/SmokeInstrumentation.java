@@ -1027,7 +1027,7 @@ public final class SmokeInstrumentation extends Instrumentation {
  void verifyGate(MainActivity activity)throws Exception{
   for(int wait=0;wait<100&&!activity.access.blocked;wait++)Thread.sleep(50);
   check(activity.access.blocked&&activity.paused,"launch paused by gate");
-  AccessGate.source=()->open.replace("1","5");
+  AccessGate.source=()->"{\"revision\":5,\"locked\":false,\"testers\":[]}";
   runOnMainSync(activity.access::resume);
   for(int wait=0;wait<100&&activity.access.blocked;wait++)Thread.sleep(50);
   check(!activity.access.blocked,"unlock without restart");
