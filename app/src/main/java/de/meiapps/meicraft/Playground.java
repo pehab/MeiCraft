@@ -14,6 +14,34 @@ final class Playground {
     final Set<Item> passed=new HashSet<>();
     boolean dirty;
     Item ride,to,start,respawn;
+    Item moving;
+    Item destination(World w,Item p,int x,int y,int z){
+        require(valid(w,p),"Bitte das Spielgerät neu auswählen.");
+        Item next=w.home.make(w,x,y,z,PLAY,p.finish,p.turn).style(p.finish,p.turn,p.on,0);
+        w.home.validate(w,null,next);
+        if(!line(p.finish))return next;
+        link(w);
+        Playground preview=new Playground();
+        preview.items.addAll(items);
+        preview.changed(p,next);
+        preview.link(w);
+        Item partner=pairs.get(p);
+        if(partner!=null){
+            require(preview.pairs.get(next)==partner,"Die Stationen müssen verbunden bleiben. Maximal 48 Blöcke, nicht zu steil.");
+            if(p.finish==SLIDE)require((p.y>partner.y)==(next.y>partner.y),"Der Start muss über dem Ende bleiben.");
+        }
+        for(Item other:pairs.keySet()){
+            if(other!=p&&other!=partner)
+                require(preview.pairs.get(other)==pairs.get(other),"Hier würde sich eine andere Bahn ändern.");
+        }
+        return next;
+    }
+    void relocate(World w,Item p,Item next){
+        require(!w.online,"Online über das Weltjournal versetzen.");
+        w.home.install(w,w.idx(p.x,p.y,p.z),null);
+        w.home.install(w,w.idx(next.x,next.y,next.z),next);
+        w.revision++;
+    }
     float elapsed,limit,countdown,hide,burst=-1,fx,fy,fz;
     int total,score;
     float bx,by,bz,vx,vy,vz,cool;
