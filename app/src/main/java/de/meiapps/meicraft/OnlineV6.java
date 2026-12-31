@@ -335,9 +335,9 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
     }
     void furnish(Furniture.Item old,Furniture.Item proposed,int block,int amount,String result){
         mechanisms.submit(()->{
-");
             Story candidate=OnlineInventory.copy(s.inventory);
-            Furniture.Item next=amount==0?proposed:old.transfer(candidate,block,amoun            OnlineChange c=furnitureChange(old,next,sequence+1);
+            Furniture.Item next=amount==0?proposed:old.transfer(candidate,block,amount);
+            OnlineChange c=furnitureChange(old,next,sequence+1);
             commit(candidate,c,"Einrichtung");mechanisms.refresh();
         },error->{if(error==null)s.activity.game.message(result);});
     }
