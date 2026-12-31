@@ -4,7 +4,7 @@ Eigenständiges Klötzchenspiel für Android ab 8.0, mit nativer 3D-Welt, eigene
 
 **[APK herunterladen](https://github.com/pehab/MeiCraft/releases/latest)** · Version 3.1.0
 
-[3.1.0 · Loopings und Steilkurven](docs/RELEASE-3.1.0.md) · [Roadmap bis zum Mond](docs/ROADMAP-4.0.md)
+[3.1.0 · Loopings und Steilkurven](docs/RELEASE-3.1.0.md) · [Roadmap bis zum Mond](docs/ROADMAP-4.0.md) · [Testsperre](docs/SPIELZUGANG.md)
 
 [3.0.0 · Unsere Welt](docs/RELEASE-3.0.0.md)
 

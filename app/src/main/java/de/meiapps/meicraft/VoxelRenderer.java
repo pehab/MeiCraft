@@ -102,7 +102,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         synchronized(world){
             metrics.economical=view.economy;
             lightEffects=view.economy||metrics.reduced;
-            if(!view.activity.paused)view.tick(dt);
+            if(!view.activity.paused&&!view.activity.access.blocked)view.tick(dt);
             if(world.machines.meshDirty){for(Mesh m:meshes)m.dirty=true;world.machines.meshDirty=false;}
             long changed=world.online?0:world.nature.takeDirtyChunks();for(int i=0;i<meshes.length&&i<64;i++)if((changed&(1L<<i))!=0)meshes[i].dirty=true;
             float daylight=world.weather.light(world);float skyR=.025f+.505f*daylight*daylight,skyG=.035f+.725f*daylight*daylight,skyB=.09f+.77f*daylight*daylight;

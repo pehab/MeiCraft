@@ -1009,7 +1009,28 @@ public final class SmokeInstrumentation extends Instrumentation {
  @Override public void onCreate(Bundle args){super.onCreate(args);phase=args==null?"full":args.getString("phase","full");start();}
  @Override public void onStart(){Bundle result=new Bundle();try{
   Context context=getTargetContext();context.getSharedPreferences("MainActivity",0).edit().putBoolean("introduced",true).commit();
+  SharedPreferences gate=context.getSharedPreferences("access-tests",0);
+  gate.edit().clear().commit();
+  String device="1234567890ABCDEF";
+  String closed="{\"revision\":2,\"locked\":true,\"testers\":[]}";
+  String open="{\"revision\":1,\"locked\":false,\"testers\":[]}";
+  check(!AccessGate.accept(gate,device,null)&&!gate.getBoolean("blocked",false),"first offline launch");
+  check(AccessGate.accept(gate,device,closed)&&gate.getBoolean("blocked",false),"central pause");
+  for(String invalid:new String[]{null,open,closed.replace("true","false"),"{}",closed.replace("true","null"),open.replace("1","3").replace("[]","[1]")})
+   check(!AccessGate.accept(gate,device,invalid)&&gate.getBoolean("blocked",false),"keep cached pause");
+  String allowed=closed.replace("2","3").replace("[]","[\""+device+"\"]");
+  check(AccessGate.accept(gate,device,allowed)&&!gate.getBoolean("blocked",true),"tester allowed");
+  check(AccessGate.accept(gate,device,closed.replace("2","4"))&&gate.getBoolean("blocked",false),"tester revoked");
+  check(AccessGate.accept(gate,device,open.replace("1","5"))&&!gate.getBoolean("blocked",true),"reopened");
+  context.getSharedPreferences("test-access",0).edit().clear().commit();
+  AccessGate.source=()->closed;
   MainActivity activity=(MainActivity)startActivitySync(new Intent(context,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
+  for(int wait=0;wait<100&&!activity.access.blocked;wait++)Thread.sleep(50);
+  check(activity.access.blocked&&activity.paused,"launch paused by gate");
+  AccessGate.source=()->open.replace("1","5");
+  runOnMainSync(activity.access::resume);
+  for(int wait=0;wait<100&&activity.access.blocked;wait++)Thread.sleep(50);
+  check(!activity.access.blocked,"unlock without restart");
   Thread.sleep(1800);
   if(!"seed".equals(phase)){check(activity.homeVisible&&activity.paused,"launch opens the paused main menu");if(activity.world!=null)runOnMainSync(activity::resumeFromHome);}
   GameView game=activity.game;

@@ -2,6 +2,10 @@
 
 **Für Onlinewelten bitte alle Geräte vor dem Bau neuer Schienen auf 3.1 aktualisieren.** Ältere Versionen kennen die neuen Elemente nicht. Die Firebase-Regeln aus 3.0 bleiben unverändert.
 
+## 🔒 Testpause
+
+Zum Release ist der Zugang zunächst für alle gesperrt. Schick für die Freigabe die Testkennung vom Sperrbildschirm an den Familien-Admin. Nach der Freigabe auf **Erneut prüfen** tippen. Dieselbe Kennung findest du im Hauptmenü unter **Testzugang**. [Anleitung zur Sperre](https://github.com/pehab/MeiCraft/blob/main/docs/SPIELZUGANG.md)
+
 ## Deine erste Runde
 
 1. Öffne **Bauwerkzeuge → Schienen und Achterbahn**. Baue eine Station, zehn Antriebe hintereinander und eine gerade Schiene auf gleicher Höhe.
