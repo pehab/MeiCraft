@@ -5,6 +5,10 @@ import java.util.*;
 
 /** One planting per supporting voxel. Only planting, harvest and removal are journal events. */
 final class Garden {
+    static String timeLeft(long ms){
+        long minutes=(ms+59999)/60000;
+        return minutes<60?minutes+" Min.":minutes/60+" Std. "+minutes%60+" Min.";
+    }
     static final int TREE=4,FLOWER=7,BUSH=8,LILY=9,HIVE=10,WOOD=11;
     static final String[] NAMES={"Weizen","Karotten","Kürbis","Erdbeeren","Apfelbaum","Birnbaum","Kirschbaum","Blumen","Strauch","Seerose","Bienenstock","Apfelholz","Birnenholz","Kirschholz"};
     static final String[] GOODS={"Weizen","Karotten","Kürbisse","Erdbeeren","Äpfel","Birnen","Kirschen","","","","Honig","","",""};
@@ -13,7 +17,12 @@ final class Garden {
     static final class Plot {
         final int x,y,z,kind,soil,basket;
         final long start;
+        final boolean legacy;
         Plot(int x,int y,int z,int kind,int soil,long start,int basket){
+            this(x,y,z,kind,soil,start,basket,false);
+        }
+        Plot(int x,int y,int z,int kind,int soil,long start,int basket,boolean legacy){
+            this.legacy=legacy;
             this.x=x;this.y=y;this.z=z;this.kind=kind;this.soil=soil;this.start=start;this.basket=basket;
         }
         boolean tree(){return kind>=TREE&&kind<FLOWER;}
@@ -30,20 +39,25 @@ final class Garden {
                 if(w.get(x+i,y,z+j)==10||w.get(x+i,y-1,z+j)==10)return true;
             return false;
         }
+        // A 2.x planting finishes on its original schedule. Harvest starts a new cycle.
+        long dryDuration(){return (tree()?2:1)*(legacy?90000L:7200000L);}
+        long remaining(World w,long now){
+            return Math.max(0,dryDuration()/(wet(w)?2:1)-Math.max(0,now-start));
+        }
         int stage(World w,long now){
             if(kind>=FLOWER&&kind!=HIVE)return 3;
             long age=Math.max(0,now-start);
             if(kind==HIVE)return w.garden.flowers(w,this)?(int)Math.min(3,age/30000):0;
-            int seconds=tree()?60:30;
-            if(age>=seconds*3000L)return 3;
-            return (int)Math.min(3,age/(seconds*(wet(w)?500L:1000L)));
+            long dry=dryDuration();
+            if(age>=dry)return 3;
+            return (int)Math.min(3,age*3/(wet(w)?dry/2:dry));
         }
         Plot harvest(World w,long now){
             if(GOODS[kind].isEmpty()||!valid(w)||stage(w,now)<3)throw new IllegalArgumentException("Noch nicht reif");
             return new Plot(x,y,z,kind,soil,now,Math.min(9999,basket+1));
         }
         String encode(){
-            return PREFIX+kind+"_"+soil+"_"+start+"_"+basket;
+            return PREFIX+kind+"_"+soil+"_"+start+"_"+basket+(kind<FLOWER&&!legacy?"_3":"");
         }
     }
     final Map<Integer,Plot> plots=new LinkedHashMap<>();
@@ -58,7 +72,8 @@ final class Garden {
         if(k==HIVE)return "Stelle den Stock höchstens fünf Blöcke von Blumen entfernt auf.";
         if(k==LILY)return "Schau auf die Wasseroberfläche.";
         if(k>=FLOWER)return "Pflanze auf Gras oder Erde.";
-        return "Pflanze auf Gras oder Erde. Wasser in zwei Blöcken Abstand macht die Ernte schneller.";
+        return "Pflanze auf Gras oder Erde. Mit Wasser in bis zu zwei Blöcken Abstand dauert es "+
+            (k<TREE?"eine Stunde, ohne Wasser zwei.":"zwei Stunden, ohne Wasser vier.");
     }
     boolean flowers(World w,Plot p){
         for(Plot q:plots.values())if(q.kind==FLOWER&&Math.abs(q.x-p.x)<=5&&Math.abs(q.z-p.z)<=5&&Math.abs(q.y-p.y)<=2&&q.valid(w))return true;
@@ -78,7 +93,7 @@ final class Garden {
         try{
             String[] v=tag.substring(PREFIX.length()).split("_");
             int k=Integer.parseInt(v[0]);
-            Plot p=new Plot(x,y,z,k,soil,Long.parseLong(v[2]),Integer.parseInt(v[3]));
+            Plot p=new Plot(x,y,z,k,soil,Long.parseLong(v[2]),Integer.parseInt(v[3]),v.length==4);
             if(!w.contains(x,y,z)||y<1||!accepts(k,soil)||p.start<0||p.start>9999999999999L||p.basket<0||p.basket>9999||!tag.equals(p.encode()))throw new IOException("Gartendaten");
             plots.put(key,p);
         }catch(RuntimeException e){throw new IOException("Gartendaten",e);}

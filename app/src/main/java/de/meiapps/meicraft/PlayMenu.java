@@ -129,12 +129,15 @@ final class PlayMenu {
         int[] hit;
         Garden.Plot plant;
         int soil,stage;
+        long remaining=0;
         synchronized(world){
             hit=world.ray(6);
             if(hit==null){gardenHelp();return;}
             soil=world.get(hit[0],hit[1],hit[2]);
             plant=world.garden.plots.get(world.idx(hit[0],hit[1],hit[2]));
-            stage=plant==null?0:plant.stage(world,System.currentTimeMillis());
+            long now=System.currentTimeMillis();
+            stage=plant==null?0:plant.stage(world,now);
+            if(plant!=null&&plant.kind<Garden.FLOWER)remaining=plant.remaining(world,now);
         }
         Page page=new Page(plant==null?"Mein Garten":Garden.NAMES[plant.kind],plant==null);
         if(plant==null){
@@ -147,6 +150,7 @@ final class PlayMenu {
             int k=plant.kind;
             if(!Garden.GOODS[k].isEmpty()){
                 String stock="Korb am Beet · "+plant.basket+" "+Garden.GOODS[k];
+                if(remaining>0)stock="Reif in "+Garden.timeLeft(remaining)+" · "+stock;
                 page.tile("garden"+k,stage==3?"Ernten":"Wächst · "+stage+" / 3",stock,()->editGarden(hit,plant,k),0xff32634d);
                 if(k==Garden.HIVE&&stage==0)page.row("Blumen für Bienen",Garden.tip(k),()->a.kids.say(Garden.tip(k)));
             }
@@ -162,7 +166,7 @@ final class PlayMenu {
     }
     void gardenHelp(){
         a.paused=true;
-        new Kids.Builder(a).setTitle("Mein Garten").setMessage("Schau auf Gras oder Erde und öffne den Garten. Wasser in der Nähe macht die Ernte schneller. Für Seerosen schau auf Wasser, für Holzfarben auf Holz. Blumen locken Bienen zum Stock. Zum Ernten schau auf den Boden der Pflanze und öffne den Garten. Lass reifes Futter am Wasser für zwei Schafe, Hasen oder Enten stehen. Wähle im Zoo ein Tier und dann das Herz.")
+        new Kids.Builder(a).setTitle("Mein Garten").setMessage("Schau auf Gras oder Erde und öffne den Garten. Gemüse und Beeren brauchen mit Wasser eine Stunde, ohne Wasser zwei. Obstbäume brauchen mit Wasser zwei Stunden, ohne Wasser vier. Für Seerosen schau auf Wasser, für Holzfarben auf Holz. Blumen locken Bienen zum Stock. Zum Ernten schau auf den Boden der Pflanze und öffne den Garten. Für Schafe, Hasen und Enten lass reifes Futter am Wasser stehen. Andere Tiere brauchen andere Plätze. Öffne Mein Zoo, tippe auf Wie bekomme ich Tierbabys und wähle dein Tier.")
             .setPositiveButton("Zurück",null).setOnDismissListener(d->a.resumePlay()).show();
     }
     void editGarden(int[] hit,Garden.Plot old,int k){

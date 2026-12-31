@@ -793,7 +793,7 @@ public final class SmokeInstrumentation extends Instrumentation {
     for(int i=0;i<Furniture.NAMES.length;i++)check(activity.kids.art.icon("room"+i,42).getIntrinsicWidth()>0,"room picture");
     for(int i=0;i<=Habitats.CHAMELEON;i++)check(activity.kids.art.icon("animal"+i,42).getIntrinsicWidth()>0,"animal picture");
    });
-   runOnMainSync(controller::menu);clickText("Mein Zoo");clickText("Wie bekomme ich Tierbabys?");clickText("Zurück");clickText("Tier einsetzen");clickText("Zurück");clickText("Zurück zum Spiel");
+   runOnMainSync(controller::menu);clickText("Mein Zoo");clickText("Wie bekomme ich Tierbabys?");clickText("Hund");clickText("Zurück");clickText("Zurück");clickText("Tier einsetzen");clickText("Zurück");clickText("Zurück zum Spiel");
    check(!activity.paused,"zoo collection returns to play");
    runOnMainSync(controller::menu);clickText("Spiel und Spaß");clickText("Bearbeiten");clickText("Erstes Spielgerät bauen");clickText("Zurück");clickText("Zurück zum Spiel");
    runOnMainSync(controller::menu);clickText("Bauwerkzeuge");clickText("Zurück zum Spiel");

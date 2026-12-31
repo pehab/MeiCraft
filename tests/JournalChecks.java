@@ -310,14 +310,14 @@ final class JournalChecks {
             ready(a);v(a).pet(adopted,adopted.change(w.pets.local,"Minka",Pets.WAIT));drain(a,game);
             v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
             check(b.world.pets.all.get(petId).mode==Pets.WAIT,"guest sees command");
-            Pets.Pet resident=new Pets.Pet(Zoo.FIRST+1,Habitats.CHAMELEON,w.pets.local,"Kiwi",Pets.ZOO,45,17,50);
+            Pets.Pet resident=new Pets.Pet(Zoo.FIRST+1,Habitats.CHAMELEON,w.pets.local,"Kiwi",Pets.ZOO,45,17,50).ageFrom(System.currentTimeMillis());
             ready(a);v(a).pet(null,resident);drain(a,game);
             v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
-            check(b.world.pets.all.get(resident.id).name.equals("Kiwi")&&b.world.pets.all.get(petId).mode==Pets.WAIT,"guest sees zoo alongside pets");
+            check(b.world.pets.all.get(resident.id).born==resident.born&&b.world.pets.all.get(resident.id).name.equals("Kiwi")&&b.world.pets.all.get(petId).mode==Pets.WAIT,"guest sees zoo alongside pets");
             // The garden shares the real journal, including edits from another session.
             v(a).commit(a.inventory,new OnlineChange(v(a).sequence+1,0,66,44,66,2,false,OnlineWorld.randomId(),"","parent","user"));
             v(a).readSync();v(a).syncVisible(false);test.onGl(game,()->{});
-            Garden.Plot crop=w.garden.plant(w,66,44,66,0,System.currentTimeMillis()-100000);
+            Garden.Plot crop=w.garden.plant(w,66,44,66,0,System.currentTimeMillis()-7300000);
             ready(a);v(a).garden(null,crop,"Saat");drain(a,game);
             v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
             Garden.Plot ripe=b.world.garden.plots.get(b.world.idx(66,44,66));

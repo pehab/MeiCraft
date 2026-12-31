@@ -158,6 +158,66 @@ public final class WildlifeTests {
             throw new AssertionError("chest stock conservation");
         if(Discovery.END>63||Discovery.furnishing(full)!=Discovery.END-1)throw new AssertionError("home catalog");
     }
+    static void rejected(World w,Pets.Pet first,long now){
+        try{Zoo.offspring(w,first,now);throw new AssertionError("unexpected baby "+first.kind);}
+        catch(IllegalArgumentException expected){}
+    }
+    static void nurseries()throws Exception{
+        long now=1798600000000L;
+        int[] floor={1,1,1,1,9,10,6,1,4,1,1,0,4,12,5};
+        int[] nearby={0,0,0,9,5,4,5,10,10,0,0,0,0,5,6};
+        for(int k=0;k<=Habitats.CHAMELEON;k++){
+            World w=World.emptyOnlineTile(777);w.online=w.story=false;
+            int ground=k==Habitats.FISH?10:k==Habitats.CHAMELEON?5:3;
+            w.set(20,14,20,ground);w.set(23,14,20,ground);
+            Pets.Pet first=Zoo.place(w,-1L,k,new int[]{20,14,20},null);
+            w.pets.install(w,first);
+            rejected(w,first,now);
+            if(k==Habitats.UNICORN){
+                if(Zoo.breedable(k))throw new AssertionError("unique unicorn");
+                continue;
+            }
+            Pets.Pet second=Zoo.place(w,-1L,k,new int[]{23,14,20},null);
+            w.pets.install(w,second);
+            w.set(21,14,20,floor[k]);
+            rejected(w,first,now);
+            if(nearby[k]!=0)w.set(19,14,22,nearby[k]);
+            else{
+                int plant=k==Habitats.CAMEL?Garden.BUSH:k==Habitats.FIREFLY?Garden.FLOWER:k==Habitats.RAIN_FROG?Garden.LILY:0;
+                w.set(19,14,22,plant==Garden.LILY?10:1);
+                w.set(19,14,23,10);
+                w.garden.plots.put(w.idx(19,14,22),w.garden.plant(w,19,14,22,plant,now-3600000));
+            }
+            w.set(21,14,20,0);rejected(w,first,now);
+            w.set(21,14,20,floor[k]);
+            w.pets.install(w,new Pets.Pet(second.id,k,2,"Gast",Pets.ZOO,23,14,20));
+            rejected(w,first,now);
+            w.pets.install(w,second);
+            Pets.Pet baby=Zoo.offspring(w,first,now);
+            if(baby.kind!=k||baby.x!=21||baby.owner!=first.owner)throw new AssertionError("wrong baby "+k);
+            w.pets.install(w,baby);
+            rejected(w,baby,now+600000);
+            Pets.Pet saved=World.decode(w.encode()).pets.all.get(baby.id);
+            if(saved.born!=now||saved.size(now+129599999)>=1||saved.size(now+129600000)!=1)throw new AssertionError("growth "+k);
+        }
+    }
+    static void oldGrowth()throws Exception{
+        World w=World.emptyOnlineTile(777);w.online=w.story=false;
+        long now=1798600000000L;
+        w.set(20,14,20,1);w.set(19,14,20,10);
+        String tag=Garden.PREFIX+"0_1_"+now+"_2";
+        w.garden.metadata(w,20,14,20,1,tag);
+        Pets.Pet sheep=new Pets.Pet(Zoo.FIRST+1,Wildlife.SHEEP,1,"Wölkchen",Pets.ZOO,22,14,20).ageFrom(now);
+        sheep.legacyAge=true;w.pets.install(w,sheep);
+        World copy=World.decode(w.encode());
+        Garden.Plot old=copy.garden.plots.get(copy.idx(20,14,20));
+        if(!tag.equals(old.encode())||old.stage(copy,now+45000)!=3)throw new AssertionError("2.x crop");
+        Garden.Plot next=old.harvest(copy,now+45000);
+        if(next.remaining(copy,now+45000)!=3600000||next.basket!=3)throw new AssertionError("new harvest cycle");
+        Pets.Pet saved=copy.pets.all.get(sheep.id);
+        if(!saved.encode().equals(sheep.encode())||saved.change(1,"Wolle",Pets.ZOO).remaining(now+600000)!=0)
+            throw new AssertionError("2.x lamb");
+    }
     static void garden()throws Exception{
         World w=World.emptyOnlineTile(777);w.online=w.story=false;
         for(int x=10;x<24;x++)for(int z=40;z<=44;z++)w.set(x,14,z,1);
@@ -165,27 +225,31 @@ public final class WildlifeTests {
         Garden.Plot wheat=w.garden.plant(w,12,14,42,0,now);
         int key=w.idx(12,14,42);
         w.garden.plots.put(key,wheat);
-        if(wheat.stage(w,now+45000)>=3)throw new AssertionError("dry crop");
+        if(wheat.stage(w,now+7199999)>=3||wheat.stage(w,now+7200000)!=3)throw new AssertionError("dry crop");
         w.set(11,14,42,10);
-        if(wheat.stage(w,now+45000)!=3)throw new AssertionError("wet crop");
+        if(wheat.stage(w,now+3599999)==3||wheat.stage(w,now+3600000)!=3)throw new AssertionError("wet crop");
+        Garden.Plot tree=w.garden.plant(w,22,14,42,Garden.TREE,now);
+        if(tree.stage(w,now+14399999)==3||tree.stage(w,now+14400000)!=3)throw new AssertionError("dry tree");
+        w.set(23,14,42,10);
+        if(tree.stage(w,now+7199999)==3||tree.stage(w,now+7200000)!=3)throw new AssertionError("wet tree");
         Garden.Plot hive=w.garden.plant(w,18,14,42,Garden.HIVE,now);
         if(hive.stage(w,now+90000)!=0)throw new AssertionError("no pollination");
         w.garden.plots.put(w.idx(19,14,42),w.garden.plant(w,19,14,42,Garden.FLOWER,now));
         if(hive.stage(w,now+90000)!=3)throw new AssertionError("honey");
         Pets.Pet sheep=Zoo.place(w,1,0,new int[]{14,14,42},null);
         w.pets.install(w,sheep);
-        try{Zoo.offspring(w,sheep,now+46000);throw new AssertionError("no partner");}
+        try{Zoo.offspring(w,sheep,now+3601000);throw new AssertionError("no partner");}
         catch(IllegalArgumentException expected){}
         w.pets.install(w,Zoo.place(w,1,0,new int[]{16,14,42},null));
-        Pets.Pet child=Zoo.offspring(w,sheep,now+46000);
+        Pets.Pet child=Zoo.offspring(w,sheep,now+3601000);
         w.pets.install(w,child);
-        try{Zoo.offspring(w,sheep,now+47000);throw new AssertionError("second baby");}
+        try{Zoo.offspring(w,sheep,now+3602000);throw new AssertionError("second baby");}
         catch(IllegalArgumentException expected){}
-        Garden.Plot picked=wheat.harvest(w,now+48000);
+        Garden.Plot picked=wheat.harvest(w,now+3603000);
         w.garden.plots.put(key,picked);
         World copy=World.decode(w.encode());
         Pets.Pet saved=copy.pets.all.get(child.id);
-        if(saved.size(now+50000)>=1||saved.size(now+646000)!=1||copy.garden.plots.get(key).basket!=1)
+        if(saved.size(now+3605000)>=1||saved.size(now+133201000)!=1||copy.garden.plots.get(key).basket!=1)
             throw new AssertionError("age and harvest persistence");
         OnlineChange c=new OnlineChange(1,0,12,14,42,1,false,OnlineWorld.randomId(),"","parent",picked.encode());
         World peer=World.onlineSpace(777,3);
@@ -195,7 +259,7 @@ public final class WildlifeTests {
         if(copy.garden.plots.containsKey(key))throw new AssertionError("removed soil");
     }
     public static void main(String[] args)throws Exception{
-        rooms();garden();
+        rooms();garden();nurseries();oldGrowth();
         zoo();
         pets();
         encounters();

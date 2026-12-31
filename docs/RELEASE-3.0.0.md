@@ -20,6 +20,31 @@ Die Darstellung ist zunächst aus. Auf jedem Gerät für jede Welt einzeln einsc
 
 Bei lokalen Speicherungen legt das Spiel bis zu drei Sicherungen des vorherigen lesbaren Standes im Abstand von mindestens fünf Minuten auf demselben Gerät an. Öffne **Welten verwalten → Welt auswählen → Sicherungen**. Ein Datum auswählen, um eine eigenständige Kopie zu öffnen. Löschen der Ursprungswelt entfernt auch ihre Sicherungen. Bereits wiederhergestellte Kopien bleiben. Für Onlinewelten gelten weiter das gemeinsame Journal und die serverseitigen Sicherungen.
 
+## Tierbabys und Garten
+
+Unter **Mein Zoo → Wie bekomme ich Tierbabys?** zeigt jedes Tier sein eigenes Gehege. Setze zwei eigene erwachsene Zootiere derselben Art ein. Gezähmte Haustiere zählen nicht. Wähle im Zoo ein Elternteil und tippe auf **Nachwuchs**. Der zweite Elternteil und die benötigten Blöcke oder Pflanzen dürfen je Richtung bis zu fünf Blöcke entfernt und höchstens eine Stufe höher oder tiefer sein.
+
+| Tier | Freier Platz direkt daneben, auf gleicher Höhe | In der Nähe |
+|---|---|---|
+| Schaf, Hase, Ente | Passender Boden | Reifes, bewässertes Beet mit Weizen, Karotten, Kürbis oder Erdbeeren |
+| Hund | Gras | Bretter |
+| Katze | Bretter | Holz |
+| Fisch | Wasser | Sand |
+| Vogel | Laub mit drei Blöcken Luft | Holz |
+| Frosch | Gras | Wasser |
+| Schildkröte | Sand | Wasser |
+| Glühwürmchen | Gras | Gepflanzte Blumen |
+| Regenfrosch | Gras | Seerose im Wasser |
+| Kamel | Sand | Gepflanzter Strauch |
+| Schneefuchs | Schnee | Holz |
+| Chamäleon | Holzstamm mit freier Seite | Laub |
+
+Das Einhorn bleibt einmalig. Jungtiere brauchen 36 Stunden, bis sie groß sind. Solange ein Jungtier derselben Art in der Nähe ist, wartet die Familie mit dem nächsten Baby.
+
+Feldfrüchte brauchen mit Wasser eine Stunde, ohne Wasser zwei. Obstbäume brauchen zwei oder vier Stunden. Wasser darf bis zu zwei Blöcke entfernt auf Höhe des Beets oder eine Ebene darunter sein. Die Zeit läuft auch bei geschlossener App weiter. Im Zoo und am Beet siehst du die verbleibende Zeit. Bereits begonnene Wachstumsphasen aus 2.x laufen zu den bisherigen Zeiten zu Ende.
+
+**Online vor der ersten Nutzung alle Geräte auf 3.0 aktualisieren.** Ältere Apps können die neuen Wachstumsdaten nicht lesen.
+
 ## Vor der Freigabe
 
 - Firestore- und Realtime-Database-Regeln gemeinsam prüfen und vor der Nutzung der neuen Weltgröße bereitstellen. Die Regeln in diesem Entwurf sind noch nicht produktiv. Für große Welten alle Geräte aktualisieren.
