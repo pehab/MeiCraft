@@ -219,7 +219,21 @@ public final class SmokeInstrumentation extends Instrumentation {
    onGl(game,()->{
     for(int i=0;i<100&&w.tracks.ride.active();i++)game.tick(.05f);
     check(!w.tracks.ride.active()&&Math.abs(w.x-32.5f)<.01f,"stop at destination");
+    w.set(45,24,20,3);w.yaw=-(float)Math.PI/2;w.x=41;w.y=27;w.z=20;
+    game.rail.tool=Tracks.LOOP12;
+    game.rail.edit(w,new int[]{45,24,20},true);
+    check(game.rail.pending()&&game.rail.allowed&&w.tracks.get(w,45,24,20)==null,"loop preview before build");
    });
+   onGlAfterFrame(game,()->checkGl("loop preview"));
+   onGl(game,()->{
+    game.rail.edit(w,null,false);
+    check(!game.rail.pending()&&w.tracks.get(w,45,24,20)==null,"cancel loop");
+    game.rail.edit(w,new int[]{45,24,20},true);game.rail.edit(w,null,true);
+    Tracks.Node loop=w.tracks.get(w,45,24,20);
+    check(loop!=null&&loop.kind==Tracks.LOOP12&&loop.choice==0,"build loop along X");
+    game.rail.tool=-1;
+   });
+   onGlAfterFrame(game,()->checkGl("loop rails"));
   }finally{
    onGl(game,()->{activity.world=original;game.replace(original);game.lookOnly=look;});
    runOnMainSync(()->activity.paused=paused);
@@ -993,9 +1007,37 @@ public final class SmokeInstrumentation extends Instrumentation {
   android.graphics.Bitmap source=getUiAutomation().takeScreenshot();if(source==null)return null;int edge=Math.max(source.getWidth(),source.getHeight());if(edge<=640)return source;android.graphics.Bitmap scaled=android.graphics.Bitmap.createScaledBitmap(source,Math.max(1,source.getWidth()*640/edge),Math.max(1,source.getHeight()*640/edge),true);source.recycle();return scaled;
  }
  @Override public void onCreate(Bundle args){super.onCreate(args);phase=args==null?"full":args.getString("phase","full");start();}
+ void prepareGate(Context context){
+  SharedPreferences gate=context.getSharedPreferences("access-tests",0);
+  gate.edit().clear().commit();
+  String device="1234567890ABCDEF";
+  String closed="{\"revision\":2,\"locked\":true,\"testers\":[]}";
+  String open="{\"revision\":1,\"locked\":false,\"testers\":[]}";
+  check(!AccessGate.accept(gate,device,null)&&!gate.getBoolean("blocked",false),"first offline launch");
+  check(AccessGate.accept(gate,device,closed)&&gate.getBoolean("blocked",false),"central pause");
+  for(String invalid:new String[]{null,open,closed.replace("true","false"),"{}",closed.replace("true","null"),open.replace("1","3").replace("[]","[1]")})
+   check(!AccessGate.accept(gate,device,invalid)&&gate.getBoolean("blocked",false),"keep cached pause");
+  String allowed=closed.replace("2","3").replace("[]","[\""+device+"\"]");
+  check(AccessGate.accept(gate,device,allowed)&&!gate.getBoolean("blocked",true),"tester allowed");
+  check(AccessGate.accept(gate,device,closed.replace("2","4"))&&gate.getBoolean("blocked",false),"tester revoked");
+  check(AccessGate.accept(gate,device,open.replace("1","5"))&&!gate.getBoolean("blocked",true),"reopened");
+  context.getSharedPreferences("test-access",0).edit().clear().commit();
+  AccessGate.source=()->closed;
+ }
+ void verifyGate(MainActivity activity)throws Exception{
+  for(int wait=0;wait<100&&!activity.access.blocked;wait++)Thread.sleep(50);
+  check(activity.access.blocked&&activity.paused,"launch paused by gate");
+  AccessGate.source=()->"{\"revision\":5,\"locked\":false,\"testers\":[]}";
+  runOnMainSync(activity.access::resume);
+  for(int wait=0;wait<100&&activity.access.blocked;wait++)Thread.sleep(50);
+  check(!activity.access.blocked,"unlock without restart");
+ }
  @Override public void onStart(){Bundle result=new Bundle();try{
   Context context=getTargetContext();context.getSharedPreferences("MainActivity",0).edit().putBoolean("introduced",true).commit();
+  // The upgrade seed runs against the original 0.2.0 APK.
+  if(!"seed".equals(phase))prepareGate(context);
   MainActivity activity=(MainActivity)startActivitySync(new Intent(context,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
+  if(!"seed".equals(phase))verifyGate(activity);
   Thread.sleep(1800);
   if(!"seed".equals(phase)){check(activity.homeVisible&&activity.paused,"launch opens the paused main menu");if(activity.world!=null)runOnMainSync(activity::resumeFromHome);}
   GameView game=activity.game;

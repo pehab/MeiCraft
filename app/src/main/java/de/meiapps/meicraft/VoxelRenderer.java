@@ -102,7 +102,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         synchronized(world){
             metrics.economical=view.economy;
             lightEffects=view.economy||metrics.reduced;
-            if(!view.activity.paused)view.tick(dt);
+            if(!view.activity.paused&&!view.activity.access.blocked)view.tick(dt);
             if(world.machines.meshDirty){for(Mesh m:meshes)m.dirty=true;world.machines.meshDirty=false;}
             long changed=world.online?0:world.nature.takeDirtyChunks();for(int i=0;i<meshes.length&&i<64;i++)if((changed&(1L<<i))!=0)meshes[i].dirty=true;
             float daylight=world.weather.light(world);float skyR=.025f+.505f*daylight*daylight,skyG=.035f+.725f*daylight*daylight,skyB=.09f+.77f*daylight*daylight;
@@ -117,7 +117,12 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             GLES20.glClearColor(skyR,skyG,skyB,1);GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
             float dx=-(float)Math.sin(world.yaw)*(float)Math.cos(world.pitch),dy=(float)Math.sin(world.pitch),dz=-(float)Math.cos(world.yaw)*(float)Math.cos(world.pitch);
             float eyeHeight=world.y-(world.home.seat<0?0:.38f);
-            Matrix.setLookAtM(look,0,world.x,eyeHeight,world.z,world.x+dx,eyeHeight+dy,world.z+dz,0,1,0);Matrix.multiplyMM(matrix,0,projection,0,look,0);frustum.update(matrix);
+            Tracks.Ride ride=world.tracks.ride;
+            if(ride.oriented()){
+                float[] v=ride.view;
+                Matrix.setLookAtM(look,0,world.x,eyeHeight,world.z,world.x+v[0],eyeHeight+v[1],world.z+v[2],v[3],v[4],v[5]);
+            }else Matrix.setLookAtM(look,0,world.x,eyeHeight,world.z,world.x+dx,eyeHeight+dy,world.z+dz,0,1,0);
+            Matrix.multiplyMM(matrix,0,projection,0,look,0);frustum.update(matrix);
             GLES20.glUseProgram(program);GLES20.glUniformMatrix4fv(mvp,1,false,matrix,0);GLES20.glUniform3f(camera,world.x,world.y,world.z);GLES20.glUniform3f(glassEye,world.x,world.y,world.z);GLES20.glUniform3f(fog,skyR,skyG,skyB);GLES20.glUniform1f(ambient,daylight);GLES20.glUniform1f(glassPass,0f);GLES20.glUniform1f(seasonUniform,world.horizon.season);GLES20.glUniform1f(liquidTime,(now*1e-9f)%10000f);lampTimer-=dt;if(lampTimer<=0){findLamps();lampTimer=.5f;}GLES20.glUniform4fv(lamps,8,lampData,0);
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0);GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,texture);GLES20.glUniform1i(sampler,0);
             GLES20.glEnableVertexAttribArray(pos);GLES20.glEnableVertexAttribArray(uv);GLES20.glEnableVertexAttribArray(light);
@@ -663,12 +668,57 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         float wag=(float)Math.sin(world.wildlife.checked*.001+a.stride+12*a.joy)*(.025f+.16f*a.joy);
         for(int i=0;i<4;i++)animalPart(growth,x,y,z,r,-.055f+wag*i*.33f,.49f+i*(cat?.12f:.065f),.37f+i*(cat?.04f:.09f),.11f,.15f,.14f,i==3?12:coat);
     }
+    final Tracks.Frame railA=new Tracks.Frame(),railB=new Tracks.Frame();
+    void shapedRail(Tracks.Node n,boolean ghost,boolean far){
+        int steps=n.kind==Tracks.BANK?8:n.kind==Tracks.DROP?24:8*n.radius();
+        if(far)steps/=2;
+        Tracks.Frame a=railA,b=railB;
+        a.at(n,0,1);
+        int color=ghost?(view.rail.allowed?1:7):17;
+        for(int i=1;i<=steps;i++){
+            b.at(n,(float)i/steps,1);
+            if(far)beam(a.x,a.y,a.z,b.x,b.y,b.z,.19f,color);
+            else{
+                for(int side=-1;side<=1;side+=2){
+                    float r=side*.27f;
+                    beam(a.x+r*a.rx,a.y+r*a.ry,a.z+r*a.rz,b.x+r*b.rx,b.y+r*b.ry,b.z+r*b.rz,.09f,color);
+                }
+                if(i%2==0)beam(a.x-.42f*a.rx,a.y-.42f*a.ry,a.z-.42f*a.rz,
+                    a.x+.42f*a.rx,a.y+.42f*a.ry,a.z+.42f*a.rz,.105f,ghost?color:5);
+            }
+            Tracks.Frame swap=a;a=b;b=swap;
+        }
+        if(n.special()){
+            float x=n.outX()+n.fx()+.5f,y=n.outY()+1.14f,z=n.outZ()+n.fz()+.5f;
+            if(ghost||n.b==null)beam(a.x,a.y,a.z,x,y,z,.22f,11);
+        }
+    }
+    void coasterCar(Tracks.Frame p){
+        // Crossbars and side guards use the same local axes as the rider.
+        for(int end=-1;end<=1;end+=2){
+            float x=p.x+end*.43f*p.fx+.24f*p.ux,y=p.y+end*.43f*p.fy+.24f*p.uy,z=p.z+end*.43f*p.fz+.24f*p.uz;
+            beam(x-.43f*p.rx,y-.43f*p.ry,z-.43f*p.rz,x+.43f*p.rx,y+.43f*p.ry,z+.43f*p.rz,.18f,34);
+            for(int side=-1;side<=1;side+=2){
+                float a=x+side*.4f*p.rx,b=y+side*.4f*p.ry,c=z+side*.4f*p.rz;
+                beam(a,b,c,a+.67f*p.ux,b+.67f*p.uy,c+.67f*p.uz,.1f,7);
+            }
+        }
+        for(int side=-1;side<=1;side+=2){
+            float x=p.x+side*.4f*p.rx+.91f*p.ux,y=p.y+side*.4f*p.ry+.91f*p.uy,z=p.z+side*.4f*p.rz+.91f*p.uz;
+            beam(x-.47f*p.fx,y-.47f*p.fy,z-.47f*p.fz,x+.47f*p.fx,y+.47f*p.fy,z+.47f*p.fz,.11f,11);
+        }
+    }
     void drawTracks(){
         Tracks tracks=world.tracks;
         tracks.link(world);
         for(Tracks.Node n:tracks.nodes.values()){
             float x=n.x-world.x,y=n.y-world.y,z=n.z-world.z,d=x*x+y*y+z*z;
+            if(n.special()){
+                if(d<2401)shapedRail(n,false,d>900);
+                continue;
+            }
             if(d>1024||!frustum.intersects(n.x-2,n.y-2,n.z-2,n.x+3,n.y+3,n.z+3))continue;
+            if(n.kind==Tracks.BANK){shapedRail(n,false,false);continue;}
             int accent=Tracks.TILES[n.kind];
             if(d>(lightEffects?196:400)){
                 beam(n.x(0),n.y(0),n.z(0),n.x(1),n.y(1),n.z(1),.18f,accent);
@@ -722,7 +772,8 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                 }
             }
         }
-        if(tracks.ride.active()&&tracks.ride.train<0)cart(world.x,world.y-Tracks.EYE,world.z,tracks.ride.heading);
+        if(tracks.ride.oriented())coasterCar(tracks.ride.frame);
+        else if(tracks.ride.active()&&tracks.ride.train<0)cart(world.x,world.y-Tracks.EYE,world.z,tracks.ride.heading);
     }
     void drawMachines(){
         for(Machines.Rig r:world.machines.rigs.values()){
@@ -799,10 +850,20 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         drawWeather();drawWildlife();
         if(world.boat.active)ship(world.x,world.y-Boat.EYE,world.z,world.yaw,world.boat.speed,world.boat.power);
         drawPlayers();
+        int opaque=creatures.size/6;
+        Tracks.Node preview=view.rail.preview;
+        if(preview!=null&&view.rail.tool==preview.kind)shapedRail(preview,true,false);
         if(creatures.size==0)return;
         if(creatures.size>creatureBuffer.capacity())creatureBuffer=ByteBuffer.allocateDirect(Math.max(creatures.size,creatureBuffer.capacity()*2)*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         creatureBuffer.clear();creatureBuffer.put(creatures.values,0,creatures.size);creatureBuffer.position(0);GLES20.glVertexAttribPointer(pos,3,GLES20.GL_FLOAT,false,24,creatureBuffer);
-        creatureBuffer.position(3);GLES20.glVertexAttribPointer(uv,2,GLES20.GL_FLOAT,false,24,creatureBuffer);creatureBuffer.position(5);GLES20.glVertexAttribPointer(light,1,GLES20.GL_FLOAT,false,24,creatureBuffer);GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,creatures.size/6);
+        creatureBuffer.position(3);GLES20.glVertexAttribPointer(uv,2,GLES20.GL_FLOAT,false,24,creatureBuffer);creatureBuffer.position(5);GLES20.glVertexAttribPointer(light,1,GLES20.GL_FLOAT,false,24,creatureBuffer);GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,opaque);
+        if(creatures.size/6>opaque){
+            GLES20.glEnable(GLES20.GL_BLEND);GLES20.glDepthMask(false);
+            GLES20.glBlendColor(0,0,0,.52f);
+            GLES20.glBlendFunc(GLES20.GL_CONSTANT_ALPHA,GLES20.GL_ONE_MINUS_CONSTANT_ALPHA);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES,opaque,creatures.size/6-opaque);
+            GLES20.glDepthMask(true);GLES20.glDisable(GLES20.GL_BLEND);
+        }
     }
     /** Deterministic, local-only foliage: no block IDs, save changes or network traffic. */
     void displayPrize(float x,float y,float z,float r,int k){

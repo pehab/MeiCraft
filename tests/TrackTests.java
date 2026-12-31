@@ -43,7 +43,64 @@ public final class TrackTests {
         w.tracks.railway.move(w,35000);check(!w.tracks.ride.active(),"broken route releases rider");
         check(w.tracks.get(w,10,12,15).train.amount==10,"broken route retains goods");
     }
+    static void coaster(int kind,int dir,boolean power)throws Exception{
+        World w=empty();
+        Node n=new Node(45,18,45,kind,dir);
+        w.set(n.x,n.y,n.z,3);
+        Node start=null,end=null;
+        for(int i=1;i<=12;i++){
+            Node approach=add(w,n.x-i*n.fx(),n.y,n.z-i*n.fz(),i==12?STATION:power?POWER:RAIL);
+            if(i==12)start=approach;
+            Node after=add(w,n.outX()+i*n.fx(),n.outY(),n.outZ()+i*n.fz(),i==12?STATION:RAIL);
+            if(i==12)end=after;
+        }
+        w.tracks.validatePiece(w,n);
+        w.tracks.update(w,n.x,n.y,n.z,n.encode());w.tracks.link(w);
+        n=w.tracks.get(w,n.x,n.y,n.z);
+        check(n.a!=null&&n.b!=null,"ports connected");
+        for(Node port:new Node[]{n.a,n.b}){
+            float t=port==n.a?0:1,u=port.a==n?0:1;
+            check(Math.abs(n.x(t)-port.x(u))<.001&&Math.abs(n.y(t)-port.y(u))<.001&&Math.abs(n.z(t)-port.z(u))<.001,"continuous exit");
+        }
+        World copy=World.decode(w.encode());
+        check(copy.tracks.get(copy,n.x,n.y,n.z).encode().equals(n.encode()),"reload loop");
+        Tracks.Ride ride=w.tracks.ride;
+        ride.start(w,start,-1);
+        boolean entered=false,top=false,vertical=false;
+        for(int i=0;i<1000&&ride.active();i++){
+            ride.tick(w,.016f);
+            if(ride.node!=n)continue;
+            if(!entered){ride.look(w,.6f,.2f);entered=true;}
+            float[] v=ride.view;
+            check(Math.abs(v[0]*v[3]+v[1]*v[4]+v[2]*v[5])<.001,"camera stays orthogonal");
+            top|=v[4]<-.9f;vertical|=Math.abs(ride.frame.fy)>.98f;
+        }
+        check(entered&&ride.notice.equals("Station erreicht"),"ride "+kind+" "+dir+" "+ride.notice+" "+w.x+"/"+w.z);
+        Node dest=power||kind==DROP?end:start;
+        check(Math.abs(w.x-dest.x-.5f)<.01f&&Math.abs(w.z-dest.z-.5f)<.01f,"destination "+kind);
+        if(kind==DROP)check(vertical,"vertical drop");
+        else check(power==top,"loop inversion or rollback");
+        int x=(int)n.x(.5f),y=(int)n.y(.5f),z=(int)n.z(.5f);
+        w.set(x,y,z,3);
+        try{w.tracks.validatePiece(w,n);throw new AssertionError("obstruction missed");}
+        catch(IllegalArgumentException expected){}
+    }
+    static void park()throws Exception{
+        for(int dir=0;dir<4;dir++){
+            for(int kind=LOOP8;kind<=LOOP16;kind++)coaster(kind,dir,true);
+            coaster(DROP,dir,false);
+        }
+        coaster(LOOP8,0,false);
+        World w=empty();Node start=add(w,10,10,10,STATION);
+        for(int i=1;i<=7;i++)add(w,10+i,9+i,10,LIFT);
+        add(w,18,16,10,BANK);add(w,18,16,11,STATION);
+        w.tracks.link(w);
+        Frame f=new Frame();f.at(w.tracks.get(w,18,16,10),.5f,1);
+        check(f.uy<.7f&&f.uz>0,"bank leans inward");
+        run(w,start);check(w.z>11,"lift climbs");
+    }
     public static void main(String[] args)throws Exception{
+        park();
         transport();
         World shared=empty();
         Mechanics.Block button=new Mechanics.Block(44,44,60,14);

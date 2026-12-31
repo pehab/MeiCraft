@@ -266,7 +266,7 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
             synchronized(s.world){
                 if(s.world.get(b.x,b.y,b.z)!=type||region.types.getOrDefault(key,type)!=type)
                     throw new IllegalArgumentException("Unterbau verändert");
-                if(next!=null)s.world.tracks.validate(s.world,b.x,b.y,b.z);
+                if(next!=null)s.world.tracks.validatePiece(s.world,next);
             }
             Story candidate=OnlineInventory.copy(s.inventory);
             if(amount!=0){

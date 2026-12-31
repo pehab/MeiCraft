@@ -57,6 +57,7 @@ final class MainMenuView extends ScrollView {
             Button utility=button(label,action,false);utilities.addView(utility,new LinearLayout.LayoutParams(0,dp(48),1));
         }
         tools.addView(utilities);
+        tools.addView(button("Testzugang · Gerätekennung",activity.access::info,false),new LinearLayout.LayoutParams(-1,dp(48)));
         TextView footer=text("OFFLINE ODER GEMEINSAM ONLINE  ·  OHNE WERBUNG",9,MUTED);footer.setGravity(Gravity.CENTER);footer.setPadding(0,dp(4),0,0);tools.addView(footer);
         arrange(false);
     }

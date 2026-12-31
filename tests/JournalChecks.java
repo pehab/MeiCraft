@@ -259,6 +259,11 @@ final class JournalChecks {
             ready(a);v(a).rail(station,null,14);drain(a,game);
             v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
             check(b.world.tracks.nodes.isEmpty()&&b.world.get(44,44,60)==14,"rail removed without mining support");
+            Tracks.Node chain=new Tracks.Node(44,44,60,Tracks.LIFT,0);
+            ready(a);v(a).rail(null,chain,14);drain(a,game);
+            v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
+            check(b.world.tracks.get(b.world,44,44,60).kind==Tracks.LIFT,"chain lift reaches guest");
+            ready(a);v(a).rail(chain,null,14);drain(a,game);
             Story peer=OnlineInventory.copy(b.inventory);
             ready(a);a.progressAction(Story.TEST_SUPPLIES);drain(a,game);
             v(b).readSync();check(OnlineInventory.same(peer,b.inventory),"test supplies stay personal");

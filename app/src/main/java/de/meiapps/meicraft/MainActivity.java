@@ -14,7 +14,7 @@ public final class MainActivity extends Activity {
  AtomicFile file; WorldLibrary library; SavedWorld active;
  volatile int slot; volatile boolean paused, busy,homeVisible;
  MainMenuView home;
- Kids kids;
+ Kids kids; AccessGate access;
  final ExecutorService disk=Executors.newSingleThreadExecutor();
  final Handler handler=new Handler(Looper.getMainLooper());
  final Runnable autosave=new Runnable(){public void run(){save();handler.postDelayed(this,30000);}};
@@ -33,7 +33,7 @@ public final class MainActivity extends Activity {
   catch(Exception e){recovered[0]=source.getBaseFile().exists();if(recovered[0])try{java.nio.file.Files.copy(source.getBaseFile().toPath(),new File(getFilesDir(),source.getBaseFile().getName()+"-damaged-"+System.currentTimeMillis()).toPath());}catch(IOException ignored){}return World.fresh(20261025L+mode,mode==1);}
  }
  @Override public void onCreate(Bundle state){
-  super.onCreate(state);kids=new Kids(this); library=new WorldLibrary(getFilesDir());
+  super.onCreate(state);access=new AccessGate(this);kids=new Kids(this); library=new WorldLibrary(getFilesDir());
   int oldMode=getSharedPreferences("worlds",0).getInt("active",0)==1?1:0;
   String id=getSharedPreferences("worlds",0).getString("activeWorld",SavedWorld.legacy(oldMode).id);
   boolean missing=false;
@@ -47,7 +47,7 @@ public final class MainActivity extends Activity {
  }
  void immersive(){if(Build.VERSION.SDK_INT>=30){WindowInsetsController c=getWindow().getInsetsController();if(c!=null){c.hide(WindowInsets.Type.systemBars());c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);}}else immersiveLegacy();}
  @SuppressWarnings("deprecation") private void immersiveLegacy(){getWindow().getDecorView().setSystemUiVisibility(5894);}
- void resumePlay(){paused=busy||homeVisible;}
+ void resumePlay(){paused=busy||homeVisible||access.blocked;}
  void showHome(){if(online!=null&&online.active()){online.leave();return;}if(busy)return;game.gl.setRenderMode(android.opengl.GLSurfaceView.RENDERMODE_WHEN_DIRTY);paused=true;homeVisible=true;game.clearInput();if(home!=null)game.root.removeView(home);home=new MainMenuView(this);game.root.addView(home,new android.widget.FrameLayout.LayoutParams(-1,-1));}
  void hideHome(){game.gl.setRenderMode(android.opengl.GLSurfaceView.RENDERMODE_CONTINUOUSLY);homeVisible=false;if(home!=null){game.root.removeView(home);home=null;}}
  void resumeFromHome(){if(busy||world==null)return;hideHome();resumePlay();}
@@ -145,6 +145,7 @@ public final class MainActivity extends Activity {
  }
  void onlineMenu(){if(online==null)online=new OnlineController(this);online.lobby();}
  void menu(){
+  if(access.blocked)return;
   if(online!=null&&online.active()){online.menu();return;}
   if(homeVisible){moveTaskToBack(true);return;}if(paused||busy)return;if(world==null){showHome();return;}paused=true;game.clearInput();
   new PlayMenu(game).main(null);
@@ -247,9 +248,9 @@ public final class MainActivity extends Activity {
   else resumePlay();
  }
  void toast(String text){kids.hint(text);Toast.makeText(this,text,Toast.LENGTH_SHORT).show();}
- @Override protected void onResume(){super.onResume();kids.foreground=true;if(updates!=null)updates.onResume();if(online!=null&&online.session!=null)online.session.foreground=true;if(online!=null&&online.session!=null&&online.session.modern instanceof OnlineV6){OnlineV6 engine=(OnlineV6)online.session.modern;OnlineResources resources=engine.resources;if(resources!=null)resources.start();if(engine.nature!=null)engine.nature.join();}if(game!=null)game.gl.onResume();handler.removeCallbacks(autosave);handler.postDelayed(autosave,30000);immersive();}
- @Override protected void onPause(){kids.foreground=false;kids.stop();if(updates!=null)updates.onPause();if(online!=null&&online.session!=null){online.session.foreground=false;online.session.healthy=false;if(online.session.modern instanceof OnlineV6)((OnlineV6)online.session.modern).pause();}if(game!=null){game.clearInput();game.gl.onPause();}save();handler.removeCallbacks(autosave);super.onPause();}
- @Override protected void onDestroy(){kids.close();if(updates!=null)updates.onDestroy();if(online!=null&&online.session!=null)online.session.close();handler.removeCallbacks(autosave);disk.shutdown();super.onDestroy();}
+ @Override protected void onResume(){super.onResume();kids.foreground=true;access.resume();if(updates!=null&&!access.blocked)updates.onResume();if(online!=null&&online.session!=null)online.session.foreground=true;if(online!=null&&online.session!=null&&online.session.modern instanceof OnlineV6){OnlineV6 engine=(OnlineV6)online.session.modern;OnlineResources resources=engine.resources;if(resources!=null)resources.start();if(engine.nature!=null)engine.nature.join();}if(game!=null)game.gl.onResume();handler.removeCallbacks(autosave);handler.postDelayed(autosave,30000);immersive();}
+ @Override protected void onPause(){access.pause();kids.foreground=false;kids.stop();if(updates!=null)updates.onPause();if(online!=null&&online.session!=null){online.session.foreground=false;online.session.healthy=false;if(online.session.modern instanceof OnlineV6)((OnlineV6)online.session.modern).pause();}if(game!=null){game.clearInput();game.gl.onPause();}save();handler.removeCallbacks(autosave);super.onPause();}
+ @Override protected void onDestroy(){access.close();kids.close();if(updates!=null)updates.onDestroy();if(online!=null&&online.session!=null)online.session.close();handler.removeCallbacks(autosave);disk.shutdown();super.onDestroy();}
  @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(!focused&&game!=null)game.clearInput();}
  @Override public boolean onKeyUp(int code,KeyEvent event){if(Build.VERSION.SDK_INT<33&&code==KeyEvent.KEYCODE_BACK){menu();return true;}return super.onKeyUp(code,event);}
 }
