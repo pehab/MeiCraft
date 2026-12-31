@@ -199,7 +199,7 @@ final class PlayMenu {
         p.row("Schalter und Türen","Blöcke bewegen und Druckplatten verbinden",g.mechanics::open);
         p.row("Aufzüge und Drehmotoren","Fahrstuhl, Riesenrad oder Karussell bauen",g.drives::menu);
         p.tile("truck","Transport","Fahrzeuge, Bahn und Anker",()->new TransportControls(g).open(),0xff275780);
-        p.row("Schienen und Achterbahn","Gleise, Weichen und Stationen setzen",g.rail::menu);
+        p.row("Schienen und Achterbahn","Loopings, Steilkurven, Lifte und Stationen",g.rail::menu);
         p.row("Schiff · Steuerblock","Einen Block am Schiff anvisieren oder an Bord gehen",g.helm::menu);
         p.row("Sprühdose · Name und Farbe","Beschriften und bemalen",g.art::open);
         p.row("Zurück zum Spiel","",null,0xffffdb76);p.show();

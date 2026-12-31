@@ -219,7 +219,21 @@ public final class SmokeInstrumentation extends Instrumentation {
    onGl(game,()->{
     for(int i=0;i<100&&w.tracks.ride.active();i++)game.tick(.05f);
     check(!w.tracks.ride.active()&&Math.abs(w.x-32.5f)<.01f,"stop at destination");
+    w.set(45,24,20,3);w.yaw=-(float)Math.PI/2;w.x=41;w.y=27;w.z=20;
+    game.rail.tool=Tracks.LOOP12;
+    game.rail.edit(w,new int[]{45,24,20},true);
+    check(game.rail.pending()&&game.rail.allowed&&w.tracks.get(w,45,24,20)==null,"loop preview before build");
    });
+   onGlAfterFrame(game,()->checkGl("loop preview"));
+   onGl(game,()->{
+    game.rail.edit(w,null,false);
+    check(!game.rail.pending()&&w.tracks.get(w,45,24,20)==null,"cancel loop");
+    game.rail.edit(w,new int[]{45,24,20},true);game.rail.edit(w,null,true);
+    Tracks.Node loop=w.tracks.get(w,45,24,20);
+    check(loop!=null&&loop.kind==Tracks.LOOP12&&loop.choice==0,"build loop along X");
+    game.rail.tool=-1;
+   });
+   onGlAfterFrame(game,()->checkGl("loop rails"));
   }finally{
    onGl(game,()->{activity.world=original;game.replace(original);game.lookOnly=look;});
    runOnMainSync(()->activity.paused=paused);

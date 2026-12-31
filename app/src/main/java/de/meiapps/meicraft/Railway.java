@@ -55,7 +55,7 @@ final class Railway {
             Set<Node> seen=new HashSet<>();
             float span=(train.cars()-1)*GAP;
             while(n!=null){
-                check(seen.add(n)&&path.size()<1024&&n.kind!=JUMP,"Pendelstrecke ohne Schleife oder Schanze bauen.");
+                check(seen.add(n)&&path.size()<1024&&n.kind<JUMP,"Für Züge eine Strecke ohne Achterbahnelemente bauen.");
                 check(prev==null||prev==n.a||prev==n.b,"Weiche in Fahrtrichtung stellen.");
                 path.add(n);
                 if(n.kind==STATION){stops.add(n);marks.add(path.size()-1f);}
