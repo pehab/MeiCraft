@@ -27,7 +27,7 @@ final class Mechanics {
             this.button=button;this.blocks=Collections.unmodifiableList(new ArrayList<>(blocks));this.buttons=Collections.unmodifiableList(new ArrayList<>(buttons));this.direction=direction;this.distance=distance;this.moved=moved;this.pressure=pressure;
             Set<String> unique=new HashSet<>();
             for(Block trigger:buttons){valid(trigger);if(!unique.add(trigger.key()))throw new IllegalArgumentException("Schalter doppelt");if(trigger.x/World.W!=button.x/World.W||trigger.z/World.D!=button.z/World.D||Math.abs(trigger.x-button.x)>16||Math.abs(trigger.y-button.y)>16||Math.abs(trigger.z-button.z)>16)throw new IllegalArgumentException("Weitere Schalter: gleicher Weltbereich, höchstens 16 Blöcke entfernt");}
-            for(Block b:blocks){valid(b);if(!unique.add(b.key()))throw new IllegalArgumentException("Block doppelt oder Schalter in der Gruppe");int[] d=DIRECTIONS[direction];int xx=b.x+d[0]*distance,yy=b.y+d[1]*distance,zz=b.z+d[2]*distance;if(xx<0||xx>=288||yy<1||yy>=World.H||zz<0||zz>=288)throw new IllegalArgumentException("Bewegung außerhalb der Welt");for(int n=0;n<=distance;n++)for(Block trigger:buttons)if(b.x+d[0]*n==trigger.x&&b.y+d[1]*n==trigger.y&&b.z+d[2]*n==trigger.z)throw new IllegalArgumentException("Ein Schalter steht im Weg");}
+            for(Block b:blocks){valid(b);if(!unique.add(b.key()))throw new IllegalArgumentException("Block doppelt oder Schalter in der Gruppe");int[] d=DIRECTIONS[direction];int xx=b.x+d[0]*distance,yy=b.y+d[1]*distance,zz=b.z+d[2]*distance;if(xx<0||xx>=384||yy<1||yy>=World.H||zz<0||zz>=384)throw new IllegalArgumentException("Bewegung außerhalb der Welt");for(int n=0;n<=distance;n++)for(Block trigger:buttons)if(b.x+d[0]*n==trigger.x&&b.y+d[1]*n==trigger.y&&b.z+d[2]*n==trigger.z)throw new IllegalArgumentException("Ein Schalter steht im Weg");}
         }
         Link state(boolean value){return new Link(button,blocks,direction,distance,value,name,pressure,buttons,closeDelay);}
         Link toggle(){return state(!moved);}
@@ -53,7 +53,7 @@ final class Mechanics {
         for(Block button:link.buttons)if(!space.inside(button.x,button.y,button.z)||space.get(button.x,button.y,button.z)!=button.type)throw new IllegalArgumentException("Ein Schalter wurde verändert oder ist nicht geladen");
         int[] d=DIRECTIONS[link.direction];for(Block b:link.blocks){if(space.get(b.x,b.y,b.z)!=b.type)throw new IllegalArgumentException("Ein ausgewählter Block wurde verändert");for(int n=0;n<=link.distance;n++)if(!space.inside(b.x+d[0]*n,b.y+d[1]*n,b.z+d[2]*n))throw new IllegalArgumentException("Bewegung außerhalb der Welt");}
     }
-    static void valid(Block b){if(b.x<0||b.x>=288||b.y<1||b.y>=World.H||b.z<0||b.z>=288||b.type<1||b.type>=World.NAMES.length||Nature.liquid(b.type)||b.type==6)throw new IllegalArgumentException("Nur feste Blöcke ohne Laub bewegen");}
+    static void valid(Block b){if(b.x<0||b.x>=384||b.y<1||b.y>=World.H||b.z<0||b.z>=384||b.type<1||b.type>=World.NAMES.length||Nature.liquid(b.type)||b.type==6)throw new IllegalArgumentException("Nur feste Blöcke ohne Laub bewegen");}
     static void writeBlock(DataOutputStream out,Block b)throws IOException{out.writeShort(b.x);out.writeByte(b.y);out.writeShort(b.z);out.writeByte(b.type);}
     static Block readBlock(DataInputStream in)throws IOException{return new Block(in.readUnsignedShort(),in.readUnsignedByte(),in.readUnsignedShort(),in.readUnsignedByte());}
     static Link decode(String text)throws IOException{

@@ -49,7 +49,7 @@ final class OnlineNature {
         if(raw instanceof JSONArray){JSONArray array=(JSONArray)raw;if(array.length()>limit)throw new IOException("Baumindex außerhalb der Welt");for(int i=0;i<array.length();i++)if(!array.isNull(i))regions.put(Integer.toString(i),array.get(i));}
         else if(raw instanceof JSONObject)regions=(JSONObject)raw;
         else throw new IOException("Ungültiger Baumindex: Objekt oder Bereichsliste erwartet");
-        for(String key:OnlineV5.keys(regions))if(!key.matches("[0-8]")||Integer.parseInt(key)>=limit||!(regions.get(key) instanceof JSONObject))throw new IOException("Ungültiger Bereich im Baumindex");
+        for(String key:OnlineV5.keys(regions))if(!key.matches("(?:[0-9]|1[0-5])")||Integer.parseInt(key)>=limit||!(regions.get(key) instanceof JSONObject))throw new IOException("Ungültiger Bereich im Baumindex");
         return regions;
     }
     void repairIndex()throws Exception{

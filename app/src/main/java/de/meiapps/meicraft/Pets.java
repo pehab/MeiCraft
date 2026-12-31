@@ -5,6 +5,7 @@ import java.util.*;
 
 /** One animal per natural habitat. Only explicit commands are persisted. */
 final class Pets {
+    static final long GROWTH=36L*60*60*1000;
     static final int FOLLOW=0,WAIT=1,ROAM=2,ZOO=3;
     static final String[] MODES={"Folgen","Warten","Freilaufen","Im Zoo"};
     final Map<Integer,Pet> all=new LinkedHashMap<>();
@@ -25,7 +26,7 @@ final class Pets {
             return;
         }
         Pet p=decode(w,value);
-        if(p.id!=(p.mode==ZOO?Zoo.FIRST+cell/Zoo.CELLS:x/4+24*(z/4)))throw new IOException("Ungültiger Tierplatz");
+        if(p.id!=(p.mode==ZOO?Zoo.FIRST+cell/Zoo.CELLS:id(x/cellSize(w)*12,z/cellSize(w)*12)))throw new IOException("Ungültiger Tierplatz");
         p.slot=cell;homes.set(cell);install(w,p);
     }
     static long owner(String uid){
@@ -33,7 +34,14 @@ final class Pets {
         for(int i=0;i<uid.length();i++)h=(h^uid.charAt(i))*1099511628211L;
         return h==0?1:h;
     }
-    static int id(int x,int z){return x/12+24*(z/12);}
+    static int cellSize(World w){return w.width>288?3:4;}
+    // Existing 24 by 24 habitats and slots 576..639 for the zoo keep their identities.
+    static int id(int x,int z){
+        int i=x/12,j=z/12;
+        return i<24&&j<24?i+24*j:1024+i+32*j;
+    }
+    static int column(int id){return id>=1024?(id-1024)%32:id%24;}
+    static int row(int id){return id>=1024?(id-1024)/32:id/24;}
     static String clean(String s){
         String n=s.trim();
         if(n.isEmpty()||n.length()>16||n.codePoints().anyMatch(c->Character.isISOControl(c)||Character.getType(c)==Character.FORMAT||Character.getType(c)==Character.SURROGATE))
@@ -48,8 +56,18 @@ final class Pets {
         int slot=-1;
         float px,py,pz,heading,step;
         long last,seen,born;
+        boolean legacyAge;
         Pet ageFrom(long time){born=time;return this;}
-        float size(long now){return born==0?1f:.45f+.55f*Math.min(1f,Math.max(0,now-born)/600000f);}
+        Pet copyAge(Pet old){
+            if(old!=null){born=old.born;legacyAge=old.legacyAge;}
+            return this;
+        }
+        long duration(){return legacyAge?600000L:GROWTH;}
+        long remaining(long now){return born==0?0:Math.max(0,duration()-Math.max(0,now-born));}
+        float size(long now){
+            long left=remaining(now);
+            return left==0?1f:Math.min(.999999f,1f-.55f*left/duration());
+        }
         int rangeRevision,lo,hi,dx,dz;
         boolean visible;
         float leaderX,leaderY,leaderZ;
@@ -57,21 +75,21 @@ final class Pets {
             this.id=id;this.kind=kind;this.owner=owner;this.name=clean(name);this.mode=mode;
             this.x=x;this.y=y;this.z=z;px=x+.5f;py=y+1;pz=z+.5f;
             model=mode==ZOO?new Wildlife.Animal(kind,x,y,z,0,0,0,id):
-                new Wildlife.Animal(kind,id%24*12,0,id/24*12,0,0,0,id);
+                new Wildlife.Animal(kind,column(id)*12,0,row(id)*12,0,0,0,id);
             model.pet=this;
         }
         Pet change(long who,String next,int command){
             if(who!=owner)throw new IllegalArgumentException("Das Tier gehört jemand anderem");
             if((command==ZOO)!=(mode==ZOO))throw new IllegalArgumentException("Unpassender Tierbefehl");
             boolean keep=command==mode;
-            return new Pet(id,kind,owner,next,command,keep?x:(int)px,keep?y:Math.round(py)-1,keep?z:(int)pz).ageFrom(born);
+            return new Pet(id,kind,owner,next,command,keep?x:(int)px,keep?y:Math.round(py)-1,keep?z:(int)pz).copyAge(this);
         }
         String encode(){
             try{
                 ByteArrayOutputStream bytes=new ByteArrayOutputStream();
                 DataOutputStream d=new DataOutputStream(bytes);
                 d.writeByte(21);d.writeShort(id);d.writeByte(kind);d.writeLong(owner);d.writeByte(mode);
-                d.writeShort(x);d.writeByte(y);d.writeShort(z);d.writeUTF(name);if(born!=0)d.writeLong(born);
+                d.writeShort(x);d.writeByte(y);d.writeShort(z);d.writeUTF(name);if(born!=0){d.writeLong(born);if(!legacyAge)d.writeByte(3);}
                 return "mech_"+Base64.getUrlEncoder().withoutPadding().encodeToString(bytes.toByteArray());
             }catch(IOException impossible){throw new AssertionError(impossible);}
         }
@@ -136,12 +154,14 @@ final class Pets {
             int id=d.readUnsignedShort(),kind=d.readUnsignedByte();long owner=d.readLong();int mode=d.readUnsignedByte();
             int x=d.readUnsignedShort(),y=d.readUnsignedByte(),z=d.readUnsignedShort();
             Pet p=new Pet(id,kind,owner,d.readUTF(),mode,x,y,z);
-            if(d.available()==8){
+            if(d.available()==8||d.available()==9){
                 p.born=d.readLong();
-                if(p.born<=0||p.born>9999999999999L||mode!=ZOO||kind>Wildlife.DUCK)throw new IOException("Tieralter");
+                p.legacyAge=d.available()==0;
+                if(p.legacyAge?kind>Wildlife.DUCK:d.readUnsignedByte()!=3)throw new IOException("Tieralter");
+                if(p.born<=0||p.born>9999999999999L||mode!=ZOO||!Zoo.breedable(kind))throw new IOException("Tieralter");
             }
             boolean valid=mode==ZOO?Zoo.validId(id,kind):
-                kind<=Wildlife.CAT&&mode<=ROAM&&w.contains(id%24*12,1,id/24*12);
+                kind<=Wildlife.CAT&&mode<=ROAM&&w.contains(column(id)*12,1,row(id)*12)&&id==id(column(id)*12,row(id)*12);
             if(!valid||owner==0||!w.contains(x,y,z)||y<1||!p.encode().equals(value))throw new IOException("Haustierdaten");
             return p;
         }catch(IllegalArgumentException ex){throw new IOException("Haustierdaten",ex);}

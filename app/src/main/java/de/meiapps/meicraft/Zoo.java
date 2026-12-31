@@ -37,33 +37,83 @@ final class Zoo {
         for(Pets.Pet p:w.pets.all.values())if(p!=old&&p.mode==Pets.ZOO&&p.x==x&&p.y==y&&p.z==z)
             throw new IllegalArgumentException("Hier wohnt schon ein Tier. Wähle den nächsten Block.");
         return new Pets.Pet(old==null?free(w,kind):old.id,kind,w.pets.local,
-            old==null?Discovery.title(Habitats.entry(kind)):old.name,Pets.ZOO,x,y,z).ageFrom(old==null?0:old.born);
+            old==null?Discovery.title(Habitats.entry(kind)):old.name,Pets.ZOO,x,y,z).copyAge(old);
     }
+    // The same recipe provides both the placement checks and the illustrated guide.
+    static final class Nursery {
+        final String name;
+        final int floor,block,plant;
+        Nursery(String name,int floor,int block){this(name,floor,block,-1);}
+        Nursery(String name,int floor,int block,int plant){
+            this.name=name;this.floor=floor;this.block=block;this.plant=plant;
+        }
+        boolean farm(){return floor==0;}
+        String icon(){return farm()?"garden0":plant>=0?"garden"+plant:"block"+block;}
+        String need(){
+            if(farm())return "Pflanze Weizen, Karotten, Kürbis oder Erdbeeren neben Wasser. Warte eine Stunde und ernte nicht.";
+            if(plant==Garden.LILY)return "Pflanze über Mein Garten eine Seerose auf Wasser.";
+            if(plant==Garden.BUSH)return "Pflanze über Mein Garten einen Strauch auf Gras oder Erde.";
+            if(plant==Garden.FLOWER)return "Pflanze über Mein Garten Blumen auf Gras oder Erde.";
+            return "Das Tier braucht in der Nähe mindestens einen Block "+World.NAMES[block]+".";
+        }
+        String space(){
+            String on=farm()?"Boden":World.NAMES[floor];
+            String extra=floor==5?"Eine Seite des Stamms muss frei sein.":floor==10?"Das Kleine schwimmt im Wasser.":
+                "Lass darüber "+(floor==6?"drei":"zwei")+" Blöcke Luft.";
+            return "Direkt neben dem gewählten Tier muss ein Platz frei sein ("+on+"). "+extra;
+        }
+        boolean ready(World w,Pets.Pet p,long now){
+            if(block!=0){
+                for(int x=p.x-5;x<=p.x+5;x++)for(int z=p.z-5;z<=p.z+5;z++)for(int y=p.y-1;y<=p.y+1;y++)
+                    if(w.contains(x,y,z)&&w.get(x,y,z)==block)return true;
+            }else for(Garden.Plot q:w.garden.plots.values()){
+                if(Math.abs(q.x-p.x)>5||Math.abs(q.z-p.z)>5||Math.abs(q.y-p.y)>1||!q.valid(w))continue;
+                if(farm()?q.kind<4&&q.wet(w)&&q.stage(w,now)==3:q.kind==plant)return true;
+            }
+            return false;
+        }
+    }
+    static final Nursery[] NURSERY=new Nursery[Habitats.CHAMELEON+1];
+    static {
+        NURSERY[Wildlife.SHEEP]=new Nursery("Wölkchen",0,0);
+        NURSERY[Wildlife.HARE]=new Nursery("Hoppel",0,0);
+        NURSERY[Wildlife.DUCK]=new Nursery("Piep",0,0);
+        NURSERY[Wildlife.DOG]=new Nursery("Wuffel",1,9);
+        NURSERY[Wildlife.CAT]=new Nursery("Schnurri",9,5);
+        NURSERY[Habitats.FISH]=new Nursery("Blubb",10,4);
+        NURSERY[Habitats.BIRD]=new Nursery("Federchen",6,5);
+        NURSERY[Habitats.FROG]=new Nursery("Quaki",1,10);
+        NURSERY[Habitats.TURTLE]=new Nursery("Krümel",4,10);
+        NURSERY[Habitats.FIREFLY]=new Nursery("Fünkchen",1,0,Garden.FLOWER);
+        NURSERY[Habitats.RAIN_FROG]=new Nursery("Tropfen",1,0,Garden.LILY);
+        NURSERY[Habitats.CAMEL]=new Nursery("Düne",4,0,Garden.BUSH);
+        NURSERY[Habitats.FOX]=new Nursery("Flocke",12,5);
+        NURSERY[Habitats.CHAMELEON]=new Nursery("Klecks",5,6);
+    }
+    static boolean breedable(int kind){return kind>=0&&kind<NURSERY.length&&NURSERY[kind]!=null;}
     static Pets.Pet offspring(World w,Pets.Pet p,long now){
-        if(p.mode!=Pets.ZOO||p.kind>Wildlife.DUCK||p.owner!=w.pets.local||w.pets.all.get(p.id)!=p||
-            p.size(now)<1||!suitable(w,p.kind,p.x,p.y,p.z))throw new IllegalArgumentException("Wähle ein erwachsenes Tier im Gehege.");
-        boolean pair=false,food=false;
+        if(p.mode!=Pets.ZOO||!breedable(p.kind)||p.owner!=w.pets.local||w.pets.all.get(p.id)!=p||
+            p.remaining(now)>0||!suitable(w,p.kind,p.x,p.y,p.z))throw new IllegalArgumentException("Wähle ein erwachsenes Tier im Gehege.");
+        Nursery nursery=NURSERY[p.kind];
+        boolean pair=false;
         for(Pets.Pet q:w.pets.all.values()){
             if(q==p||q.kind!=p.kind||q.mode!=Pets.ZOO||q.owner!=p.owner||
                 Math.abs(q.x-p.x)>5||Math.abs(q.z-p.z)>5||Math.abs(q.y-p.y)>1)continue;
-            if(q.size(now)<1)throw new IllegalArgumentException("Lass zuerst das Kleine groß werden.");
+            if(q.remaining(now)>0)throw new IllegalArgumentException("Lass zuerst das Kleine groß werden. Noch "+Garden.timeLeft(q.remaining(now))+".");
             if(suitable(w,q.kind,q.x,q.y,q.z))pair=true;
         }
         if(!pair)throw new IllegalArgumentException("Ein zweites eigenes Tier derselben Art muss in der Nähe sein.");
-        for(Garden.Plot q:w.garden.plots.values()){
-            if(q.kind<4&&Math.abs(q.x-p.x)<=5&&Math.abs(q.z-p.z)<=5&&Math.abs(q.y-p.y)<=1&&
-                q.valid(w)&&q.wet(w)&&q.stage(w,now)==3){food=true;break;}
-        }
-        if(!food)throw new IllegalArgumentException("Pflanze Futter neben Wasser und lass es im Gehege reifen.");
+        if(!nursery.ready(w,p,now))throw new IllegalArgumentException(nursery.need());
         for(int i=0;i<4;i++){
             int x=p.x+DX[i],z=p.z+DZ[i];
-            if(!suitable(w,p.kind,x,p.y,z)||w.garden.plots.containsKey(w.idx(x,p.y,z)))continue;
+            if(!w.contains(x,p.y,z))continue;
+            if((nursery.floor!=0&&w.get(x,p.y,z)!=nursery.floor)||!suitable(w,p.kind,x,p.y,z)||w.garden.plots.containsKey(w.idx(x,p.y,z)))continue;
             boolean taken=false;
             for(Pets.Pet q:w.pets.all.values())if(q.mode==Pets.ZOO&&q.x==x&&q.y==p.y&&q.z==z)taken=true;
             if(!taken)return new Pets.Pet(free(w,p.kind),p.kind,p.owner,
-                new String[]{"Wölkchen","Hoppel","Piep"}[p.kind],Pets.ZOO,x,p.y,z).ageFrom(now);
+                nursery.name,Pets.ZOO,x,p.y,z).ageFrom(now);
         }
-        throw new IllegalArgumentException("Das Kleine braucht Platz direkt daneben.");
+        throw new IllegalArgumentException(nursery.space());
     }
     static boolean suitable(World w,int kind,int x,int y,int z){
         if(y<1||!w.contains(x,y,z)||w.machines.hidden.get(w.idx(x,y,z))||w.ships.hidden.get(w.idx(x,y,z)))return false;

@@ -354,7 +354,7 @@ const v5Path=`${root}/sync/v5`;
 const inv5=()=> '1.'+'A'.repeat(16)+'.'+'B'.repeat(146);
 const participant5=()=>({inventory:inv5(),rev:0,seq:0,log:{},last:{},position:{}});
 function state5(ready=true){return {schema:5,owner:'parent',seed:123,side:2,name:'Familienwelt',invite,open:ready,phase:ready?'ready':'importing',access:{parent:true},players:{parent:participant5()},regions:{},migration:{sector:0,cursor:'',count:0,hash:'0'.repeat(64)}};}
-async function create5(){const user=db('parent'),batch=writeBatch(user);batch.set(doc(user,root),{owner:'parent',name:'Familienwelt',seed:123,side:2,protocol:5,invite,closed:false});batch.set(doc(user,`${root}/members/parent`),memberData());batch.set(doc(user,v5Path),state5());await batch.commit();}
+async function create5(side=2){const user=db('parent'),batch=writeBatch(user);batch.set(doc(user,root),{owner:'parent',name:'Familienwelt',seed:123,side,protocol:5,invite,closed:false});batch.set(doc(user,`${root}/members/parent`),memberData());batch.set(doc(user,v5Path),{...state5(),side});await batch.commit();}
 async function join5(uid='child'){await join(uid);const user=db(uid);await getDoc(doc(user,v5Path));return updateDoc(doc(user,v5Path),{[`access.${uid}`]:true,[`players.${uid}`]:participant5()});}
 function change5(uid,{seq=1,rev=1,x=1,y=3,z=2,type=7,renewable=false,before='',nonce='c'.repeat(32),sector=0,inventory=inv5()}={}){
  const user=db(uid),batch=writeBatch(user),key=`${x}_${y}_${z}`,chunk=`${Math.floor(x/16)}_${Math.floor(y/16)}_${Math.floor(z/16)}`;
@@ -460,4 +460,11 @@ test('new terrain versions are explicit and immutable; legacy worlds remain unve
  await assertFails(updateDoc(doc(db('parent'),root),{terrain:1}));
  await env.clearFirestore();await assertFails(create(1,3));
  await assertSucceeds(create());await assertFails(updateDoc(doc(db('parent'),root),{terrain:2}));
+});
+
+test('large world accepts sector 15 and refuses out-of-range edits',async()=>{
+ await assertFails(create5(5));
+ await assertSucceeds(create5(4));
+ await assertFails(change5('parent',{sector:16}).commit());
+ await assertSucceeds(change5('parent',{sector:15}).commit());
 });

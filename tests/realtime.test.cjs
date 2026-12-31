@@ -76,3 +76,15 @@ test('production REST auth query and conditional initialization match the SDK ru
  response=await request('child','PUT','/live/players/child',{...pose(),t:{'.sv':'timestamp'}});assert.equal(response.status,200,await response.text());
  response=await request('child','PUT','/live/players/parent',{...pose(),t:{'.sv':'timestamp'}});assert.equal(response.status,401);
 });
+
+test('large world bounds and immutable size',async()=>{
+ const initial=root();
+ initial.meta.side=5;
+ await assertFails(set(node('parent'),initial));
+ initial.meta.side=4;
+ await assertSucceeds(set(node('parent'),initial));
+ await assertFails(set(node('parent','meta/side'),3));
+ await join();
+ await assertSucceeds(set(node('child','live/players/child'),{...pose(),sector:15}));
+ await assertFails(set(node('child','live/players/child'),{...pose(),sector:16}));
+});

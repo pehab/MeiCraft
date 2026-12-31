@@ -32,34 +32,52 @@ final class PetControls {
         for(int i=0;i<=Habitats.CHAMELEON;i++)if(Zoo.known(g.book.bits,i))known++;
         PlayMenu.Page page=menu.new Page("Mein Zoo · "+g.book.profile(g.book.slot));
         page.row("Tier einsetzen",known+" von "+(Habitats.CHAMELEON+1)+" Arten gesammelt · Schau vorher ins Gehege.",this::collection,0xffffdb76);
-        page.tile("heart","Wie bekomme ich Tierbabys?","Schafe, Hasen und Enten",()->babyHelp(this::zoo,""),0xff88455e);
+        page.tile("heart","Wie bekomme ich Tierbabys?","Wähle eine Tierart für die Anleitung",this::babyGuide,0xff88455e);
         ArrayList<Pets.Pet> copy;
         synchronized(w){copy=new ArrayList<>(w.pets.all.values());}
         for(Pets.Pet p:copy)if(p.mode==Pets.ZOO){
             String where=" · X "+p.x+" / Z "+p.z;
+            long left=p.remaining(System.currentTimeMillis());
+            if(left>0)where=" · Groß in "+Garden.timeLeft(left)+where;
             boolean ok;
             synchronized(w){ok=Zoo.suitable(w,p.kind,p.x,p.y,p.z);}
             page.tile("animal"+p.kind,p.name,p.model.name()+where+(ok?"":" · Platz prüfen"),()->manage(p,false),0xff19494e);
         }
         page.row("Zurück zum Spiel","",null);page.show();
     }
-    void babyHelp(Runnable back,String problem){
-        PlayMenu.Page page=menu.new Page("Wie bekomme ich Tierbabys?");
+    void babyGuide(){
+        PlayMenu.Page page=menu.new Page("Wie bekomme ich Tierbabys?",true);
+        for(int i=0;i<=Habitats.CHAMELEON;i++){
+            int kind=i;
+            page.tile("animal"+kind,Discovery.title(Habitats.entry(kind)),"Was braucht dieses Tier?",
+                ()->babyHelp(kind,this::babyGuide,""),0xff215b7a);
+        }
+        page.row("Zurück","",this::zoo);page.show();
+    }
+    void babyHelp(int kind,Runnable back,String problem){
+        String animal=Discovery.title(Habitats.entry(kind));
+        PlayMenu.Page page=menu.new Page(animal+" · Nachwuchs");
         if(!problem.isEmpty()){
             page.tile("heart","Das fehlt noch",problem,()->a.kids.say(problem),0xff88455e);
             a.kids.hint(problem);
         }
-        String[] icons={"animal0","garden0","block10","heart"};
-        String[] steps={"Zwei eigene Tiere","Futter pflanzen","Wasser und Platz","Ein Baby bekommen"};
-        String[] tips={
-            "Setze über Mein Zoo zwei eigene erwachsene Schafe nebeneinander. Zwei Hasen oder zwei Enten gehen auch.",
-            "Schau auf Gras oder Erde nahe beim Schaf. Pflanze in Mein Garten Weizen, Karotten, Kürbis oder Erdbeeren.",
-            "Setze Wasser direkt neben das Beet. Warte 45 Sekunden und ernte nicht. Lass direkt neben dem Schaf einen freien Platz.",
-            "Wähle in Mein Zoo ein Schaf und tippe auf Nachwuchs. Nach zehn Minuten ist das Kleine groß."
-        };
-        for(int i=0;i<steps.length;i++){
-            String title=(i+1)+". "+steps[i],tip=tips[i];
-            page.tile(icons[i],title,tip,()->a.kids.say(title+". "+tip),0xff215b7a);
+        if(!Zoo.breedable(kind)){
+            String unique="Das Einhorn bleibt einmalig und bekommt keine Babys.";
+            page.tile("animal"+kind,"Einzigartig",unique,()->a.kids.say(unique),0xff514970);
+        }else{
+            Zoo.Nursery rule=Zoo.NURSERY[kind];
+            String[] icons={"animal"+kind,rule.icon(),rule.farm()?"block1":"block"+rule.floor,"heart"};
+            String[] steps={"Zwei eigene Tiere","Das braucht das Gehege","Platz für das Baby","Nachwuchs"};
+            String[] tips={
+                "Setze über Mein Zoo zwei eigene erwachsene Tiere dieser Art ein. Gezähmte Haustiere zählen nicht.",
+                rule.need()+" Partner und Umgebung dürfen höchstens fünf Blöcke entfernt und eine Stufe höher oder tiefer sein.",
+                rule.space()+" Wähle dieselbe Höhe und lass den Platz frei von Pflanzen und anderen Tieren.",
+                "Wähle in Mein Zoo ein Elternteil und tippe auf Nachwuchs. Nach 36 Stunden, auch wenn das Spiel geschlossen ist, ist das Kleine groß. Erst dann geht es wieder."
+            };
+            for(int i=0;i<steps.length;i++){
+                String title=(i+1)+". "+steps[i],tip=tips[i];
+                page.tile(icons[i],title,tip,()->a.kids.say(title+". "+tip),0xff215b7a);
+            }
         }
         page.row("Zurück","",back);
         page.row("Zurück zum Spiel","",null);page.show();
@@ -103,20 +121,23 @@ final class PetControls {
         if(mine&&p.mode==Pets.ZOO){
             int[] hit;
             synchronized(w){hit=w.ray(6);}
-            if(p.kind<=Wildlife.DUCK){
-                page.tile("heart","Nachwuchs","Zwei erwachsene Tiere, reifes Futter und Wasser. Jungtiere wachsen zehn Minuten.",()->{
+            if(Zoo.breedable(p.kind)){
+                long left=p.remaining(System.currentTimeMillis());
+                if(left>0)page.tile("heart","Jungtier","Groß in "+Garden.timeLeft(left),()->a.kids.say("Groß in "+Garden.timeLeft(left)),0xff88455e);
+                else page.tile("heart","Nachwuchs",Zoo.NURSERY[p.kind].need(),()->{
                     try{
                         Pets.Pet baby;
                         synchronized(w){baby=Zoo.offspring(w,p,System.currentTimeMillis());}
                         save(null,baby);
-                    }catch(IllegalArgumentException ex){babyHelp(()->manage(p,false),ex.getMessage());}
+                    }catch(IllegalArgumentException ex){babyHelp(p.kind,()->manage(p,false),ex.getMessage());}
                 },0xff88455e);
-                page.tile("book","Wie bekomme ich Tierbabys?","Schritt für Schritt",()->babyHelp(()->manage(p,false),""),0xff215b7a);
             }
+            page.tile("book","Wie bekomme ich Tierbabys?",p.model.name(),()->babyHelp(p.kind,()->manage(p,false),""),0xff215b7a);
             page.row("Hierher umsetzen",Zoo.tip(p.kind),()->place(p.kind,hit,p));
             page.row("Umbenennen","Neuen Namen aussuchen",()->name(p.model,p));
             page.row("Aus dem Zoo nehmen","Die Art bleibt in deiner Sammlung.",()->release(p));
         }else if(mine){
+            page.tile("heart","Tierbabys im Zoo","Für Nachwuchs brauchst du zwei Tiere aus Mein Zoo.",()->babyHelp(p.kind,()->manage(p,false),""),0xff88455e);
             String[] hints={"Komm mit mir!","Bleib an dieser Stelle","Erkunde die Umgebung"};
             for(int i=0;i<3;i++){
                 final int cmd=i;

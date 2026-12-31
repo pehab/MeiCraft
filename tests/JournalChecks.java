@@ -34,7 +34,7 @@ final class JournalChecks {
                 reads++;if(path.contains("/storage/chunks/"))chunkReads.add(path);if(path.endsWith("/live"))liveReads++;String query=URLDecoder.decode(url.getQuery(),"UTF-8");if(query.contains("orderBy=\"rev\"")){
                     JSONObject filtered=new JSONObject();double start=query.contains("startAt=")?Double.parseDouble(query.split("startAt=")[1].split("&")[0]):0,end=Double.parseDouble(query.split("endAt=")[1].split("&")[0]);
                     if(old instanceof JSONObject)for(String key:OnlineV5.keys((JSONObject)old)){JSONObject e=((JSONObject)old).getJSONObject(key);long rev=e.getLong("rev");if(rev>=start&&rev<=end)filtered.put(key,e);}return filtered.length()==0?"null":filtered.toString();
-                }if(path.endsWith("/growth/saplings")&&old instanceof JSONObject){JSONObject regions=(JSONObject)old;int max=-1;boolean numeric=true;for(String region:OnlineV5.keys(regions)){if(!region.matches("[0-8]")){numeric=false;break;}max=Math.max(max,Integer.parseInt(region));}if(numeric&&max>=0&&max<regions.length()*2){JSONArray array=new JSONArray();for(int i=0;i<=max;i++)array.put(regions.opt(Integer.toString(i)));return array.toString();}}
+                }if(path.endsWith("/growth/saplings")&&old instanceof JSONObject){JSONObject regions=(JSONObject)old;int max=-1;boolean numeric=true;for(String region:OnlineV5.keys(regions)){if(!region.matches("(?:[0-9]|1[0-5])")){numeric=false;break;}max=Math.max(max,Integer.parseInt(region));}if(numeric&&max>=0&&max<regions.length()*2){JSONArray array=new JSONArray();for(int i=0;i<=max;i++)array.put(regions.opt(Integer.toString(i)));return array.toString();}}
                 return old.toString();
             }
             JSONObject next=new JSONObject(root.toString());Object value=body.isEmpty()?JSONObject.NULL:new JSONTokener(body).nextValue();if(failReady&&path.endsWith("/storage/control")&&value instanceof JSONObject&&((JSONObject)value).optString("phase").equals("ready")){failReady=false;throw new IOException("fixture migration interrupted before activation");}long now=System.currentTimeMillis()+clockOffset;
@@ -114,8 +114,25 @@ final class JournalChecks {
             check(backend.firestore.commits.size()>fsCommits&&backend.firestore.writes<40,"Many builds are coalesced into a small number of checkpoint writes");
         }finally{finish(a);finish(b);}
         OnlineSession warm=session(activity,backend,invite,"parent");try{v(warm).start(false,"",2);ready(warm);check(warm.world.get(45,44,10)==2&&warm.inventory.inventory[2]==78,"Restart restores durable peer builds and the private inventory after a host change");}finally{finish(warm);}
-        portalJoin(activity);mechanics(activity,game);deleteRecovery(activity,backend,invite);largeUpload(activity);resumeMigration(activity,game);nature(activity,game);materials(activity,game);resources(activity,game);
+        largeWorld(activity);portalJoin(activity);mechanics(activity,game);deleteRecovery(activity,backend,invite);largeUpload(activity);resumeMigration(activity,game);nature(activity,game);materials(activity,game);resources(activity,game);
         System.out.println("JOURNAL CHECKS: migration, zero-write builds, lost replies, ring gaps, coherent checkpoints, host takeover and warm restart verified");
+    }
+    void largeWorld(MainActivity activity)throws Exception{
+        Backend backend=new Backend();
+        OnlineWorld invite=new OnlineWorld(OnlineWorld.villageId(0),OnlineWorld.randomId());
+        OnlineSession host=session(activity,backend,invite,"parent"),guest=session(activity,backend,invite,"child");
+        try{
+            OnlineV6 engine=v(host);
+            engine.start(true,"Große Reise",4);
+            check(host.world.width==384&&!host.readyRegions.contains(15),"large spawn streams on demand");
+            engine.commit(host.inventory,new OnlineChange(engine.sequence+1,15,91,44,91,7,false,OnlineWorld.randomId(),"","parent","user"));
+            engine.readSync();
+            OnlineV6 other=v(guest);
+            other.start(false,"",2);
+            check(guest.side==4&&guest.world.terrainVersion==Horizon.MOSAIC,"guest uses shared landscape");
+            guest.px=379.5f;guest.pz=379.5f;other.syncVisible(true);
+            check(guest.readyRegions.contains(15)&&guest.world.get(379,44,379)==7,"guest reads sector 15 after travel");
+        }finally{finish(host);finish(guest);}
     }
     void portalJoin(MainActivity activity)throws Exception{
         Backend backend=new Backend();
@@ -293,14 +310,14 @@ final class JournalChecks {
             ready(a);v(a).pet(adopted,adopted.change(w.pets.local,"Minka",Pets.WAIT));drain(a,game);
             v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
             check(b.world.pets.all.get(petId).mode==Pets.WAIT,"guest sees command");
-            Pets.Pet resident=new Pets.Pet(Zoo.FIRST+1,Habitats.CHAMELEON,w.pets.local,"Kiwi",Pets.ZOO,45,17,50);
+            Pets.Pet resident=new Pets.Pet(Zoo.FIRST+1,Habitats.CHAMELEON,w.pets.local,"Kiwi",Pets.ZOO,45,17,50).ageFrom(System.currentTimeMillis());
             ready(a);v(a).pet(null,resident);drain(a,game);
             v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
-            check(b.world.pets.all.get(resident.id).name.equals("Kiwi")&&b.world.pets.all.get(petId).mode==Pets.WAIT,"guest sees zoo alongside pets");
+            check(b.world.pets.all.get(resident.id).born==resident.born&&b.world.pets.all.get(resident.id).name.equals("Kiwi")&&b.world.pets.all.get(petId).mode==Pets.WAIT,"guest sees zoo alongside pets");
             // The garden shares the real journal, including edits from another session.
             v(a).commit(a.inventory,new OnlineChange(v(a).sequence+1,0,66,44,66,2,false,OnlineWorld.randomId(),"","parent","user"));
             v(a).readSync();v(a).syncVisible(false);test.onGl(game,()->{});
-            Garden.Plot crop=w.garden.plant(w,66,44,66,0,System.currentTimeMillis()-100000);
+            Garden.Plot crop=w.garden.plant(w,66,44,66,0,System.currentTimeMillis()-7300000);
             ready(a);v(a).garden(null,crop,"Saat");drain(a,game);
             v(b).readSync();v(b).syncVisible(false);test.onGl(game,()->{});
             Garden.Plot ripe=b.world.garden.plots.get(b.world.idx(66,44,66));

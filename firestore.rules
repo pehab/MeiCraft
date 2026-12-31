@@ -33,7 +33,7 @@ service cloud.firestore {
         && request.resource.data.owner == request.auth.uid
         && name(request.resource.data.name,48)
         && request.resource.data.seed is int && request.resource.data.seed >= 0 && request.resource.data.seed < 1000000000
-        && request.resource.data.side is int && request.resource.data.side in [2,3]
+        && request.resource.data.side is int && request.resource.data.side in [2,3,4]
         && request.resource.data.protocol is int && request.resource.data.protocol in [1,2,3,4,5]
         && token(request.resource.data.invite) && request.resource.data.closed == false
         && getAfter(memberPath(world,request.auth.uid)).data.banned == false
@@ -231,7 +231,8 @@ service cloud.firestore {
           && request.resource.data.g == get(uploadPath(request.resource.data.upload)).data.g
           && request.resource.data.epoch == get(uploadPath(request.resource.data.upload)).data.epoch
           && (request.resource.data.kind == 'chunk' && request.resource.data.keys().hasOnly(['upload','epoch','g','kind','chunk','cells'])
-            && request.resource.data.chunk.matches('^[0-8]_[0-5]_[0-2]_[0-5]$') && id == request.resource.data.upload + '_c_' + request.resource.data.chunk
+            && request.resource.data.chunk.matches('^([0-9]|1[0-5])_[0-5]_[0-2]_[0-5]$') && int(request.resource.data.chunk.split('_')[0]) < get(worldPath(world)).data.side * get(worldPath(world)).data.side
+            && id == request.resource.data.upload + '_c_' + request.resource.data.chunk
             && request.resource.data.cells is map && request.resource.data.cells.size() <= 4096
             || request.resource.data.kind == 'inventory' && request.resource.data.keys().hasOnly(['upload','epoch','g','kind','uid','rev','seq','cipher','log'])
             && request.resource.data.uid is string && id == request.resource.data.upload + '_u_' + request.resource.data.uid
@@ -263,10 +264,10 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['epoch','g','upload','chunks','inventories','counters','regions','actors','garbage','oldUploads','at'])
           && token(request.resource.data.epoch) && token(request.resource.data.upload) && request.resource.data.g is int && request.resource.data.g >= 0
           && (resource == null || request.resource.data.epoch == resource.data.epoch && request.resource.data.g > resource.data.g)
-          && request.resource.data.chunks is map && request.resource.data.chunks.size() <= 972
+          && request.resource.data.chunks is map && request.resource.data.chunks.size() <= (get(worldPath(world)).data.side == 4 ? 1728 : 972)
           && request.resource.data.inventories is map && request.resource.data.inventories.size() <= 256
-          && request.resource.data.counters is map && request.resource.data.counters.size() <= 972
-          && request.resource.data.regions is map && request.resource.data.regions.size() <= 9
+          && request.resource.data.counters is map && request.resource.data.counters.size() <= (get(worldPath(world)).data.side == 4 ? 1728 : 972)
+          && request.resource.data.regions is map && request.resource.data.regions.size() <= (get(worldPath(world)).data.side == 4 ? 16 : 9)
           && request.resource.data.actors is map && request.resource.data.actors.size() <= 256
           && request.resource.data.garbage is list && request.resource.data.garbage.size() <= 1300 && request.resource.data.oldUploads is list && request.resource.data.oldUploads.size() <= 2
           && getAfter(uploadPath(request.resource.data.upload)).data.state == 'committed'
@@ -316,7 +317,7 @@ service cloud.firestore {
           let key = 's' + parts[0];
           let data = request.resource.data.regions[key];
           return (request.resource.data.players == resource.data.players || ownPresence()) && parts.size() == 2
-            && parts[0].matches('^[0-8]$') && int(parts[0]) < get(worldPath(world)).data.side * get(worldPath(world)).data.side
+            && parts[0].matches('^([0-9]|1[0-5])$') && int(parts[0]) < get(worldPath(world)).data.side * get(worldPath(world)).data.side
             && inventory.updatedAt == request.time
             && getAfter(/databases/$(database)/documents/onlineWorlds/$(world)/sectors/$(parts[0])/blocks/$(parts[1])).data.updatedAt == request.time
             && request.resource.data.regions.diff(resource.data.regions).affectedKeys().hasOnly([key])
@@ -342,7 +343,7 @@ service cloud.firestore {
       match /sectors/{sector}/blocks/{block} {
         allow read: if member(world) || deleting(world);
         allow create, update: if member(world) && get(worldPath(world)).data.protocol in [1,2,3,4]
-          && sector.matches('^[0-8]$') && int(sector) < get(worldPath(world)).data.side * get(worldPath(world)).data.side
+          && sector.matches('^([0-9]|1[0-5])$') && int(sector) < get(worldPath(world)).data.side * get(worldPath(world)).data.side
           && request.resource.data.keys().hasAll(['x','y','z','type','by','updatedAt'])
           && request.resource.data.keys().hasOnly(['x','y','z','type','by','updatedAt','renewable'])
           && request.resource.data.x is int && request.resource.data.x >= 0 && request.resource.data.x < 96

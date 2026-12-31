@@ -20,6 +20,15 @@ final class WorldMap {
     WorldMap(GameView game){
         g=game;ui=g.book;a=g.activity;prefs=a.getSharedPreferences("map-pins",0);
     }
+    String worldKey(World w,OnlineSession s){
+        return s==null?"local-"+(a.active==null?w.seed:a.active.id)+"-"+w.seed:"online-"+s.invitation.id;
+    }
+    String scope(World w,OnlineSession s){return ui.slot+":"+worldKey(w,s);}
+    Atlas.Pin home(World w,OnlineSession s){
+        String data=prefs.getString("home:"+scope(w,s),null);
+        if(data==null)return null;
+        try{return Atlas.Pin.decode(data,w.width);}catch(java.io.IOException bad){return null;}
+    }
     final class Point {
         final String name,symbol;
         final int color,profile=ui.slot;
@@ -82,7 +91,7 @@ final class WorldMap {
     final class Sheet {
         final World w=g.world;
         final OnlineSession s=w.online&&a.online!=null?a.online.session:null;
-        final String key=ui.slot+":"+(s==null?"local-"+(a.active==null?w.seed:a.active.id)+"-"+w.seed:"online-"+s.invitation.id);
+        final String key=scope(w,s);
         final Set<String> personal=new HashSet<>(prefs.getStringSet(key,java.util.Collections.emptySet()));
         final Dialog dialog=new Dialog(a,android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
         final ArrayList<Point> points=new ArrayList<>();
@@ -93,6 +102,8 @@ final class WorldMap {
         }
         void refresh(){
             points.clear();
+            Atlas.Pin base=home(w,s);
+            if(base!=null)points.add(new Point(base.name,"⌂",Atlas.COLORS[2],base.x+.5f,base.z+.5f));
             synchronized(w){
                 if(w.adventure!=null)for(Adventure.Site place:w.adventure.sites){
                     boolean done=(ui.treasures&(1<<place.kind))!=0;

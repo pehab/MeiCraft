@@ -134,6 +134,8 @@ final class GameView {
         }
         boolean beforeRainbow=w.weather.rainbow;
         w.weather.tick(w.seed,time);
+        if(w.horizon.setting<0)w.horizon.setting=map.prefs.getInt("season:"+map.worldKey(w,w.online?online:null),0);
+        w.horizon.season=Horizon.seasonAt(w.horizon.setting,time);
         if(w.home.wakeUntil>time&&w.home.wakeUntil-time<=720000){
             if(w.online)w.weather.solarTime=0;
             else if(!w.story)w.weather.dusk=0;

@@ -15,7 +15,44 @@ final class WorldLibrary {
     private AtomicFile metadata(String id) { return new AtomicFile(new File(directory, id + ".meta")); }
     private AtomicFile tombstone(String id) { return new AtomicFile(new File(directory,id+".deleted")); }
     private boolean deleted(String id) {File marker=tombstone(id).getBaseFile();return marker.exists()||new File(marker+".bak").exists();}
-    private void erase(SavedWorld world){file(world).delete();metadata(world.id).delete();}
+    private AtomicFile backup(SavedWorld w,int i){
+        return new AtomicFile(new File(directory,w.id+".save"+i));
+    }
+    private void erase(SavedWorld world){
+        file(world).delete();metadata(world.id).delete();
+        for(int i=0;i<3;i++)backup(world,i).delete();
+    }
+    List<Integer> backups(SavedWorld w){
+        List<Integer> result=new ArrayList<>();
+        if(!deleted(w.id))for(int i=0;i<3;i++)if(date(w,i)>0)result.add(i);
+        result.sort((i,j)->Long.compare(date(w,j),date(w,i)));return result;
+    }
+    long date(SavedWorld w,int i){
+        File file=backup(w,i).getBaseFile();
+        return Math.max(file.lastModified(),new File(file+".bak").lastModified());
+    }
+    // Called on the serial disk executor. A broken source never displaces a good snapshot.
+    void checkpoint(SavedWorld w,long now)throws IOException{
+        if(w==null||deleted(w.id))return;
+        AtomicFile source=file(w);
+        if(!source.getBaseFile().exists()&&!new File(source.getBaseFile()+".bak").exists())return;
+        List<Integer> existing=backups(w);
+        if(!existing.isEmpty()){
+            long age=now-date(w,existing.get(0));
+            if(age>=0&&age<300000)return;
+        }
+        byte[] bytes=source.readFully();
+        if(World.decode(bytes).story!=(w.mode==1))throw new IOException("Falscher Sicherungsmodus");
+        int slot=existing.size()==3?existing.get(2):0;
+        if(existing.size()<3)while(existing.contains(slot))slot++;
+        write(backup(w,slot),bytes);
+    }
+    SavedWorld restore(SavedWorld w,int i,long expected)throws IOException{
+        if(i<0||i>2||expected<=0||deleted(w.id)||date(w,i)!=expected)throw new IOException("Sicherung hat sich geändert");
+        byte[] bytes=backup(w,i).readFully();
+        if(World.decode(bytes).story!=(w.mode==1))throw new IOException("Falscher Sicherungsmodus");
+        return copy("Kopie "+w.name.substring(0,Math.min(w.name.length(),42)),bytes);
+    }
     void delete(SavedWorld world)throws IOException{
         // Mark first: a crash, a stale save or a legacy fallback must never resurrect this world.
         write(tombstone(world.id),new byte[]{1});erase(world);
@@ -69,6 +106,9 @@ final class WorldLibrary {
     }
     SavedWorld importCopy(String name,byte[] bytes)throws IOException {
         if(bytes==null||bytes.length>WorldTransfer.MAX_WORLD)throw new IOException("Ungültige Weltgröße");
+        return copy(name,bytes);
+    }
+    private SavedWorld copy(String name,byte[] bytes)throws IOException{
         World decoded=World.decode(bytes);int mode=decoded.story?1:0;
         String base;try{base=SavedWorld.create(name,mode).name;}catch(IllegalArgumentException e){throw new IOException("Ungültiger Weltname",e);}
         String unique=base;

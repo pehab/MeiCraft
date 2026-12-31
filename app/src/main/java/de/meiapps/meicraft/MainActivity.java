@@ -56,10 +56,44 @@ public final class MainActivity extends Activity {
  void save(){save(false);}
  void save(boolean announce){
   if(world==null||file==null||busy||disk.isShutdown())return;
-  final byte[] data;final AtomicFile destination=file;final World snapshot=world;
+  final SavedWorld entry=active;final byte[] data;final AtomicFile destination=file;final World snapshot=world;
   try{synchronized(snapshot){data=snapshot.encode();}}catch(IOException e){toast("Speichern fehlgeschlagen");return;}
-  disk.execute(()->{try{WorldLibrary.write(destination,data);if(announce)runOnUiThread(()->toast("Welt gespeichert"));}
+  disk.execute(()->{
+   checkpoint(entry);
+   try{WorldLibrary.write(destination,data);if(announce)runOnUiThread(()->toast("Welt gespeichert"));}
    catch(IOException e){runOnUiThread(()->toast("Spielstand konnte nicht gespeichert werden"));}});
+ }
+ void checkpoint(SavedWorld entry){
+  try{library.checkpoint(entry,System.currentTimeMillis());}
+  catch(IOException ex){runOnUiThread(()->toast("Keine neue Sicherung möglich. Ältere Kopien bleiben erhalten."));}
+ }
+ void backups(SavedWorld target){
+  if(busy||disk.isShutdown())return;
+  busy=true;paused=true;
+  disk.execute(()->{
+   List<Integer> slots=library.backups(target);
+   String[] labels=new String[slots.size()];long[] dates=new long[labels.length];
+   for(int i=0;i<labels.length;i++){
+    dates[i]=library.date(target,slots.get(i));
+    labels[i]=java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(dates[i]));
+   }
+   runOnUiThread(()->{
+    busy=false;if(isFinishing()||isDestroyed())return;
+    Kids.Builder dialog=new Kids.Builder(this);
+    dialog.setTitle("Als eigene Welt wiederherstellen");
+    if(labels.length==0)dialog.setMessage("Noch keine Sicherung vorhanden. Spiele weiter und speichere die Welt.");
+    else dialog.setItems(labels,(d,n)->{
+     busy=true;
+     disk.execute(()->{
+      try{
+       SavedWorld copy=library.restore(target,slots.get(n),dates[n]);
+       runOnUiThread(()->{busy=false;openWorld(copy,null);});
+      }catch(IOException ex){runOnUiThread(()->{busy=false;resumePlay();toast("Diese Sicherung ist nicht verfügbar. Bitte eine andere wählen.");});}
+     });
+    });
+    dialog.setNegativeButton("Zurück",null).setOnDismissListener(d->resumePlay()).show();
+   });
+  });
  }
  Kids.Landscape landscape(LinearLayout form){
   Kids.Landscape choice=kids.new Landscape();form.addView(choice,new LinearLayout.LayoutParams(-1,-2));return choice;
@@ -68,13 +102,13 @@ public final class MainActivity extends Activity {
  void openWorld(SavedWorld target,Long seed,int profile){
   if(busy||disk.isShutdown())return;
   if(seed==null&&active!=null&&active.id.equals(target.id)){resumeFromHome();return;}
-  final byte[] outgoing;final AtomicFile outgoingFile=file;
+  final SavedWorld leaving=active;final byte[] outgoing;final AtomicFile outgoingFile=file;
   try{if(world==null)outgoing=null;else synchronized(world){outgoing=world.encode();}}catch(IOException e){toast("Aktuelle Welt konnte nicht gespeichert werden");resumePlay();return;}
   busy=true;paused=true;game.clearInput();
   disk.execute(()->{
    boolean saved=false;
    try{
-    if(outgoing!=null)WorldLibrary.write(outgoingFile,outgoing);saved=true;
+    if(outgoing!=null){checkpoint(leaving);WorldLibrary.write(outgoingFile,outgoing);}saved=true;
     final World next;
     if(seed!=null){
      if(library.nameUsed(target.name,target.mode,target.id))throw new IOException("Dieser Weltname ist in diesem Modus schon vergeben.");
@@ -127,10 +161,10 @@ public final class MainActivity extends Activity {
   });}catch(IOException e){runOnUiThread(()->{busy=false;resumePlay();toast("Welten konnten nicht aufgelistet werden.");});}});
  }
  void worldActions(SavedWorld target){
-  paused=true;new Kids.Builder(this).setTitle(target.label()).setItems(new String[]{"Spielen","Umbenennen","Per QR teilen","Welt löschen"},(d,n)->handler.post(()->{switch(n){case 0:openWorld(target,null);break;case 1:renameWorld(target);break;case 2:shareWorld(target);break;case 3:confirmDelete(target);break;default:break;}})).setNegativeButton("Zurück",(d,n)->handler.post(this::manageWorlds)).setOnDismissListener(d->resumePlay()).show();
+  paused=true;new Kids.Builder(this).setTitle(target.label()).setItems(new String[]{"Spielen","Umbenennen","Per QR teilen","Sicherungen","Welt löschen"},(d,n)->handler.post(()->{switch(n){case 0:openWorld(target,null);break;case 1:renameWorld(target);break;case 2:shareWorld(target);break;case 3:backups(target);break;case 4:confirmDelete(target);break;default:break;}})).setNegativeButton("Zurück",(d,n)->handler.post(this::manageWorlds)).setOnDismissListener(d->resumePlay()).show();
  }
  void confirmDelete(SavedWorld target){
-  if(busy)return;paused=true;AlertDialog confirmation=new Kids.Builder(this).setTitle("Welt löschen?").setMessage("„"+target.name+"“ dauerhaft von diesem Gerät löschen? Bauten und Vorräte dieser Welt gehen verloren. Bereits geteilte Weltkopien bleiben erhalten.").setPositiveButton("Dauerhaft löschen",(d,n)->deleteWorld(target)).setNegativeButton("Abbrechen",null).setOnDismissListener(d->resumePlay()).show();kids.guard(confirmation);
+  if(busy)return;paused=true;AlertDialog confirmation=new Kids.Builder(this).setTitle("Welt löschen?").setMessage("„"+target.name+"“ dauerhaft von diesem Gerät löschen? Bauten, Vorräte und lokale Sicherungen dieser Welt gehen verloren. Bereits geteilte Weltkopien bleiben erhalten.").setPositiveButton("Dauerhaft löschen",(d,n)->deleteWorld(target)).setNegativeButton("Abbrechen",null).setOnDismissListener(d->resumePlay()).show();kids.guard(confirmation);
  }
  void deleteWorld(SavedWorld target){
   if(busy)return;busy=true;paused=true;game.clearInput();boolean deletingActive=active!=null&&active.id.equals(target.id);

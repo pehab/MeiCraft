@@ -28,6 +28,41 @@ public final class WorldTests {
   Furniture.Item p=w.home.make(w,x,y,z,Furniture.PLAY,type,0);
   w.home.validate(w,null,p);w.home.install(w,w.idx(x,y,z),p);return p;
  }
+ static void horizon()throws Exception{
+  long seed=421;
+  World w=World.onlineSpace(seed,4,10);
+  check(w.width==384&&w.depth==384&&w.terrainVersion==Horizon.MOSAIC,"four by four");
+  check(OnlineWorld.sectorAt(383.5f,383.5f,4)==15,"outermost sector");
+  check(OnlineWorld.visibleSectors(48,48,4,82).length<16,"load only nearby regions");
+  Set<Integer> ids=new HashSet<>();
+  for(int x=0;x<384;x+=12)for(int z=0;z<384;z+=12){
+   int id=Pets.id(x,z);
+   check(ids.add(id)&&Pets.column(id)==x/12&&Pets.row(id)==z/12&&(id<Zoo.FIRST||id>=Zoo.FIRST+Zoo.LIMIT),"unique habitat");
+  }
+  for(int region=15;region>=0;region--){
+   World part=OnlineTerrain.region(seed,region,4,10);
+   OnlineInventory.install(w,part,region,4);
+  }
+  for(int z=0;z<384;z++){
+   int x=(int)Math.round(Horizon.riverX(seed,z));
+   check(w.get(x,12,z)==10,"connected river "+z);
+  }
+  for(int y=13;y<=27;y++)check(w.get(267,y,211)==10,"waterfall");
+  check(w.get(267,12,212)==10,"basin");
+  w.village.tick(w,1000);
+  check(w.village.people[0].visible,"large village");
+  for(Adventure.Site place:w.adventure.sites){place.locate(w);check(place.valid(w),"large treasure");}
+  Atlas.Pin outer=new Atlas.Pin(1,383,383,0,0,"★ "+Adventure.PRIZES[1]);
+  w.atlas.metadata(w,4,2,4,outer.encode());
+  check(Horizon.shared(w)==2,"shared prize");
+  try{Atlas.Pin.decode(outer.encode(),288);throw new AssertionError("foreign map");}catch(IOException expected){}
+  Pets.Pet pet=new Pets.Pet(Pets.id(372,372),Wildlife.DOG,1,"Bello",Pets.WAIT,380,15,380);
+  w.pets.metadata(w,93,1,93,pet.encode());
+  check(w.pets.all.containsKey(pet.id),"outer pet");
+  check(Horizon.seasonAt(0,17000)==0&&Horizon.seasonAt(4,0)==4,"fixed season");
+  for(int i=0;i<8;i++)check(Horizon.seasonAt(5,i*Horizon.PERIOD)==i%4+1,"season cycle");
+  check(OnlineChange.decode(new OnlineChange(1,15,95,10,95,3,false,OnlineWorld.randomId(),"","player").encode(),"player").region==15,"journal region 15");
+ }
  static void playground()throws Exception{
   World w=World.emptyOnlineTile(777);w.online=w.story=false;
   for(int x=5;x<40;x++)for(int z=5;z<40;z++)w.set(x,8,z,9);
@@ -228,6 +263,7 @@ public final class WorldTests {
   }
  }
  public static void main(String[]args)throws Exception{
+  horizon();
   playground();
   villages();
   adventures();
