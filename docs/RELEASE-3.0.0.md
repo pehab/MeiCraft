@@ -1,4 +1,4 @@
-# 3.0.0 · Unsere Welt (Entwurf)
+# 3.0.0 · Unsere Welt
 
 ## Wo fange ich an?
 
@@ -45,9 +45,8 @@ Feldfrüchte brauchen mit Wasser eine Stunde, ohne Wasser zwei. Obstbäume brauc
 
 **Online vor der ersten Nutzung alle Geräte auf 3.0 aktualisieren.** Ältere Apps können die neuen Wachstumsdaten nicht lesen.
 
-## Vor der Freigabe
+## Gemeinsam loslegen
 
-- Firestore- und Realtime-Database-Regeln gemeinsam prüfen und vor der Nutzung der neuen Weltgröße bereitstellen. Die Regeln in diesem Entwurf sind noch nicht produktiv. Für große Welten alle Geräte aktualisieren.
-- Mit zwei Geräten eine neue große Welt testen. Einen Treffpunkt und einen Fund teilen, durch den letzten Abschnitt fahren, bauen, erneut beitreten und auf beiden Geräten vergleichen.
-- Auf dem schwächsten Tablet Kartenöffnung, Jahreszeitenwechsel, Schifffahrt und Speicherbedarf testen. Das Blockfeld ist endlich und wird im Arbeitsspeicher reserviert. Portale können das Laden aller Abschnitte auslösen.
-- Alte Spielstände vor Tests extern sichern. Eine lokale Sicherung als Kopie öffnen und Original sowie Kopie getrennt prüfen.
+- Sichert eure bisherigen Spielstände vor dem Update. Öffnet eine lokale Sicherung als Kopie, wenn ihr etwas ausprobieren wollt.
+- Probiert die große Karte zuerst in einer neuen Onlinewelt aus. Teilt einen Treffpunkt, baut im letzten Abschnitt und schaut nach dem erneuten Beitritt auf beiden Geräten nach, ob ihr dasselbe seht.
+- Auf älteren Tablets kann das Öffnen von Portalen mehr Speicher benötigen, weil dabei alle Abschnitte geladen werden können.
