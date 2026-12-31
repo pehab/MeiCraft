@@ -9,7 +9,7 @@ final class TransportControls {
     final PlayMenu menu;
     final MainActivity a;
     TransportControls(GameView game){g=game;w=g.world;a=g.activity;menu=new PlayMenu(g);}
-    void error(String msg){g.message(msg);a.kids.say(msg);}
+    void error(String msg){g.message(msg);}
     void open(){
         synchronized(w){
             if(w.tracks.ride.active()||w.boat.active||g.helm.driving>=0){error("Zuerst aussteigen oder Steuer abgeben.");return;}

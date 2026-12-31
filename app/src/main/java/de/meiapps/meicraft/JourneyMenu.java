@@ -10,7 +10,7 @@ final class JourneyMenu {
         this.menu=menu;w=menu.world;g=menu.g;
         s=w.online&&menu.a.online!=null?menu.a.online.session:null;
     }
-    void say(String words){g.message(words);if(!menu.a.kids.automatic)menu.a.kids.say(words);}
+    void say(String words){g.message(words);}
     void open(){
         PlayMenu.Page page=menu.new Page("Unsere Welt",true);
         Atlas.Pin home=g.map.home(w,s);

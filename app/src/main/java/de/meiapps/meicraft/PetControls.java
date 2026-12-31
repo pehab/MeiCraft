@@ -32,6 +32,7 @@ final class PetControls {
         for(int i=0;i<=Habitats.CHAMELEON;i++)if(Zoo.known(g.book.bits,i))known++;
         PlayMenu.Page page=menu.new Page("Mein Zoo · "+g.book.profile(g.book.slot));
         page.row("Tier einsetzen",known+" von "+(Habitats.CHAMELEON+1)+" Arten gesammelt · Schau vorher ins Gehege.",this::collection,0xffffdb76);
+        page.tile("heart","Wie bekomme ich Tierbabys?","Schafe, Hasen und Enten",()->babyHelp(this::zoo,""),0xff88455e);
         ArrayList<Pets.Pet> copy;
         synchronized(w){copy=new ArrayList<>(w.pets.all.values());}
         for(Pets.Pet p:copy)if(p.mode==Pets.ZOO){
@@ -40,6 +41,27 @@ final class PetControls {
             synchronized(w){ok=Zoo.suitable(w,p.kind,p.x,p.y,p.z);}
             page.tile("animal"+p.kind,p.name,p.model.name()+where+(ok?"":" · Platz prüfen"),()->manage(p,false),0xff19494e);
         }
+        page.row("Zurück zum Spiel","",null);page.show();
+    }
+    void babyHelp(Runnable back,String problem){
+        PlayMenu.Page page=menu.new Page("Wie bekomme ich Tierbabys?");
+        if(!problem.isEmpty()){
+            page.tile("heart","Das fehlt noch",problem,()->a.kids.say(problem),0xff88455e);
+            a.kids.hint(problem);
+        }
+        String[] icons={"animal0","garden0","block10","heart"};
+        String[] steps={"Zwei eigene Tiere","Futter pflanzen","Wasser und Platz","Ein Baby bekommen"};
+        String[] tips={
+            "Setze über Mein Zoo zwei eigene erwachsene Schafe nebeneinander. Zwei Hasen oder zwei Enten gehen auch.",
+            "Schau auf Gras oder Erde nahe beim Schaf. Pflanze in Mein Garten Weizen, Karotten, Kürbis oder Erdbeeren.",
+            "Setze Wasser direkt neben das Beet. Warte 45 Sekunden und ernte nicht. Lass direkt neben dem Schaf einen freien Platz.",
+            "Wähle in Mein Zoo ein Schaf und tippe auf Nachwuchs. Nach zehn Minuten ist das Kleine groß."
+        };
+        for(int i=0;i<steps.length;i++){
+            String title=(i+1)+". "+steps[i],tip=tips[i];
+            page.tile(icons[i],title,tip,()->a.kids.say(title+". "+tip),0xff215b7a);
+        }
+        page.row("Zurück","",back);
         page.row("Zurück zum Spiel","",null);page.show();
     }
     void collection(){
@@ -87,8 +109,9 @@ final class PetControls {
                         Pets.Pet baby;
                         synchronized(w){baby=Zoo.offspring(w,p,System.currentTimeMillis());}
                         save(null,baby);
-                    }catch(IllegalArgumentException ex){g.message(ex.getMessage());a.kids.say(ex.getMessage());}
+                    }catch(IllegalArgumentException ex){babyHelp(()->manage(p,false),ex.getMessage());}
                 },0xff88455e);
+                page.tile("book","Wie bekomme ich Tierbabys?","Schritt für Schritt",()->babyHelp(()->manage(p,false),""),0xff215b7a);
             }
             page.row("Hierher umsetzen",Zoo.tip(p.kind),()->place(p.kind,hit,p));
             page.row("Umbenennen","Neuen Namen aussuchen",()->name(p.model,p));

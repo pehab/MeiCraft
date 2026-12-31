@@ -12,7 +12,7 @@ final class HomeControls {
     int x,y,z,key;
     Item old;
     HomeControls(PlayMenu menu){this.menu=menu;w=menu.world;home=w.home;g=menu.g;a=menu.a;}
-    void error(String text){g.message(text);a.kids.say(text);}
+    void error(String text){g.message(text);}
     void open(){
         synchronized(w){
             if(w!=g.world)return;

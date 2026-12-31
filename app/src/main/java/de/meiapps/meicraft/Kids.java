@@ -29,7 +29,9 @@ final class Kids {
     void toggle(){
         automatic=!automatic;
         a.getSharedPreferences("play-settings",0).edit().putBoolean("readHints",automatic).apply();
-        say(automatic?"Ich lese dir jetzt auch die Hinweise im Spiel vor.":"Hinweise aus. Halte ein Bild gedrückt, wenn du Hilfe möchtest.");
+        if(!automatic)stop();
+        last="";
+        a.game.message(automatic?"Automatisches Vorlesen an":"Automatisches Vorlesen aus");
     }
     void hint(String s){
         if(!automatic||s==null||s.isEmpty())return;
@@ -94,6 +96,7 @@ final class Kids {
     }
     void beginReading(){serial++;reading=true;showStop();}
     boolean canStop(){return reading&&stopButton!=null&&stopButton.isShowing();}
+    // Only explicit requests (speaker, long press, read-aloud cards) bypass readHints.
     void say(String words){
         if(closed||!foreground||words==null||words.isEmpty())return;
         beginReading();
@@ -155,7 +158,7 @@ final class Kids {
         ImageButton die=action("die","Anderen Namen würfeln",()->{
             int i=Arrays.asList(names).indexOf(input.getText().toString());
             String next=names[(i+1)%names.length];
-            input.setText(next);input.selectAll();say(next);
+            input.setText(next);input.selectAll();hint(next);
         });
         row.addView(die,dp(48),dp(48));
         return row;
@@ -173,7 +176,7 @@ final class Kids {
                 TextView t=a.game.book.text(names[i],12,Color.WHITE);
                 t.setGravity(Gravity.CENTER);t.setPadding(0,dp(4),0,dp(6));
                 t.setCompoundDrawables(null,art.icon("land"+i,52),null,null);
-                t.setOnClickListener(v->{pick(n);say(names[n]);});listen(t,names[i]);
+                t.setOnClickListener(v->{pick(n);hint(names[n]);});listen(t,names[i]);
                 addView(t,new LinearLayout.LayoutParams(0,-1,1));
             }
             pick(0);

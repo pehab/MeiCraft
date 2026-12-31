@@ -97,6 +97,9 @@ public final class WorldTests {
    try{a.destination(w,bottom,x,8,x==10?10:22);throw new AssertionError("invalid destination");}
    catch(IllegalArgumentException expected){check(Playground.valid(w,bottom),"original preserved");}
   }
+  w.set(28,15,22,9);
+  try{a.destination(w,bottom,28,15,22);throw new AssertionError("slide ends reversed");}
+  catch(IllegalArgumentException expected){check(a.pairs.get(top)==bottom,"keep original slide direction");}
   Furniture.Item moved=a.destination(w,bottom,28,8,22);
   a.relocate(w,bottom,moved);a.link(w);
   check(a.pairs.get(top)==moved&&!Playground.valid(w,bottom)&&w.get(24,8,22)==9,"move lower station");

@@ -185,7 +185,7 @@ final class PlayMenu {
                 world.revision++;
             }
             a.save();g.message(result);
-        }catch(IllegalArgumentException ex){g.message(ex.getMessage());a.kids.say(ex.getMessage());}
+        }catch(IllegalArgumentException ex){g.message(ex.getMessage());}
     }
     void tools(){
         if(world.boat.active||world.tracks.ride.active()||g.helm.driving>=0){g.message("Erst die Fahrt beenden");return;}
@@ -202,7 +202,9 @@ final class PlayMenu {
     }
     void settings(OnlineSession s){
         Page p=new Page("Hilfe und Einstellungen");
-        p.row("Hinweise vorlesen",a.kids.automatic?"An · Tippen zum Ausschalten":"Aus · Tippen zum Einschalten",a.kids::toggle);
+        p.tile(a.kids.automatic?"sound":"stopSpeech","Automatisch vorlesen · "+(a.kids.automatic?"An":"Aus"),
+            (a.kids.automatic?"Tippen zum Ausschalten. ":"Tippen zum Einschalten. ")+"Für dieses Gerät. Zum Vorlesen kannst du immer ein Bild gedrückt halten.",
+            a.kids::toggle,a.kids.automatic?0xff32634d:0xff385582);
         if(!g.status.isEmpty())p.row("Letzten Hinweis vorlesen",g.status,()->a.kids.say(g.status));
         p.row("So geht’s","Tiere, Fahrten und Bauen",this::help);
         p.row("Spielmodus",g.lookOnly?"Umschauen":"Bauen",g::playMode);

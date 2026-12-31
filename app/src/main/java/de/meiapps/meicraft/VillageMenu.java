@@ -10,7 +10,6 @@ final class VillageMenu {
     VillageMenu(PlayMenu menu){this.menu=menu;w=menu.world;g=menu.g;village=w.village;}
     void tell(String words){
         g.message(words);
-        if(!menu.a.kids.automatic)menu.a.kids.say(words);
     }
     void open(){
         if(village==null){tell("Das Dorf findest du in einer neuen Welt.");return;}
@@ -55,7 +54,7 @@ final class VillageMenu {
         page.tile("block"+d[2],"Bekommen · "+d[3]+" × "+World.NAMES[d[2]],description,()->offer(i),0xff245d57);
         page.tile("yes","Ja, tauschen",description,()->exchange(i),0xff32634d);
         page.tile("cancel","Nein, danke","Später wiederkommen",null,0xff843b43);
-        page.show();menu.a.kids.say(description);
+        page.show();menu.a.kids.hint(description);
     }
     void exchange(int i){
         String result;

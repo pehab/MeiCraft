@@ -9,7 +9,7 @@ final class PlaygroundMenu {
     final GameView g;
     final Playground play;
     PlaygroundMenu(PlayMenu menu){this.menu=menu;g=menu.g;w=menu.world;play=w.play;}
-    void say(String words){g.message(words);if(!menu.a.kids.automatic)menu.a.kids.say(words);}
+    void say(String words){g.message(words);}
     boolean free(){
         if(g.helm.driving>=0||w.tracks.ride.active()||w.boat.active||w.home.seat>=0||play.ride!=null){
             say("Bitte zuerst aussteigen.");return false;
@@ -38,7 +38,7 @@ final class PlaygroundMenu {
                 if(play.seeking){play.seeking=false;return;}
                 if(!free())return;
                 play.stopRace();g.map.goal=null;g.clearInput();play.seeking=true;play.hide=20;
-                menu.a.kids.say("Versteckt euch! Ich zähle bis zwanzig.");
+                g.message("Versteckt euch! Ich zähle bis zwanzig.");
             }
         },0xff514970);
         page.tile("fun11","Feuerwerk","Ein bunter Sternenhimmel",()->{synchronized(w){play.fire(w);}},0xff704084);
