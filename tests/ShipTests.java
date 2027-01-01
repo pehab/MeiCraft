@@ -282,6 +282,10 @@ public final class ShipTests {
         check(Rocket.journey(Rocket.SPACE,true)==0&&Rocket.journey(Rocket.LEG,true)==1,"arrival at destination");
         check(Rocket.journey(6000,false)==1&&Rocket.journey(Rocket.APPROACH,false)==0,"test flight returns");
         check(Rocket.outside(1000,true)&&!Rocket.outside(1000,false)&&!Rocket.outside(0,true),"landing camera");
+        check(Rocket.outside(Rocket.LEG,true)&&Rocket.journey(Rocket.LEG-1,true)==1,
+                "destination stays in view during transfer");
+        check(Rocket.journey(Rocket.LEG-1000,false)<Rocket.journey(Rocket.LEG,false),
+                "test flight approaches home again");
         World w=launchPad();
         w.set(20,15,21,9);reject(()->rocket(w));w.set(20,15,21,14);
         w.set(20,12,21,9);reject(()->rocket(w));w.set(20,12,21,Materials.EMBER);
