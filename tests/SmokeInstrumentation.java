@@ -933,10 +933,16 @@ public final class SmokeInstrumentation extends Instrumentation {
    check(activity.file==null&&activity.active==null&&activity.world==null&&java.util.Arrays.equals(truncated,activity.library.original(broken,0)),"failed startup leaves autosave detached and original intact");
    activity.library.delete(broken);
    File oldStory=new File(activity.getFilesDir(),"story.mcworld-damaged-1024");
-   java.nio.file.Files.write(oldStory.toPath(),World.fresh(4711,true).encode());
+   World damaged=World.fresh(4711,true);
+   damaged.set(20,40,20,7);
+   damaged.nature.source(20,40,20);
+   byte[] originalStory=damaged.encode();
+   java.nio.file.Files.write(oldStory.toPath(),originalStory);
    clickText("Welten verwalten");clickText("Notkopien suchen");clickText("Storywelt");clickText("Als Kopie öffnen");
    awaitWorld(activity,"Gerettete Storywelt");
    check(activity.world.seed==4711&&activity.world.story&&!worldExists(activity.library,"story")&&oldStory.exists(),"manual recovery of legacy story from empty menu");
+   check(java.util.Arrays.equals(originalStory,java.nio.file.Files.readAllBytes(oldStory.toPath()))&&
+     World.decode(activity.file.readFully()).get(20,40,20)==7,"stale flow cleared in new copy only, solid block and original file preserved");
    java.nio.file.Files.delete(oldStory.toPath());
    deleteViaUi(activity,"Gerettete Storywelt",true);
   }

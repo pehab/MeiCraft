@@ -26,7 +26,28 @@ public final class NatureTests {
     static void rejects(World w,String message)throws IOException{
         boolean rejected=false;try{World.decode(w.encode());}catch(IOException e){rejected=true;}check(rejected,message);
     }
+    static void blockedFlow(boolean story,int fluid)throws Exception{
+        World w=flat(story);
+        int floor=w.idx(21,1,20),chair=w.idx(21,2,20);
+        w.home.install(w,floor,w.home.make(w,21,1,20,Furniture.CHAIR,0,0));
+        w.set(20,2,20,fluid);w.nature.source(20,2,20);
+        advance(w,2);
+        check(w.blocks[chair]==0&&!w.nature.active.get(chair)&&w.nature.levels[chair]==0,"no phantom flow through a chair");
+        check(w.nature.stream(19,2,20),"adjacent unblocked fluid still flows");
+        World.decode(w.encode());
+        byte[] expected=w.nature.levels.clone();
+        w.nature.active.set(chair);w.nature.levels[chair]=4;
+        w.nature.active.set(floor);w.nature.levels[floor]=Nature.SOURCE;
+        rejects(w,"strict imports reject stale fluid records");
+        World fixed=World.decodeLocal(w.encode());
+        check(fixed.nature.staleFlows==2&&Arrays.equals(fixed.blocks,w.blocks)&&Arrays.equals(fixed.nature.levels,expected),"repair removes only stale flow metadata");
+        World reopened=World.decode(fixed.encode());
+        check(reopened.story==story&&reopened.home.all.containsKey(floor)&&reopened.nature.staleFlows==0,"repaired copy reopens strictly with furniture");
+        w.nature.levels[chair]=9;
+        try{World.decodeLocal(w.encode());throw new AssertionError("invalid level accepted");}catch(IOException expectedError){checks++;}
+    }
     public static void main(String[] args)throws Exception{
+        for(boolean story:new boolean[]{false,true})for(int fluid:new int[]{10,15})blockedFlow(story,fluid);
         for(int seed=0;seed<40;seed++){
             World w=new World(seed,true);int count=w.nature.springs.cardinality();check(count>=1&&count<=6,"bounded underground springs seed "+seed);
             check(!w.touchesLava(w.x,w.y,w.z),"new caves preserve safe spawn seed "+seed);
