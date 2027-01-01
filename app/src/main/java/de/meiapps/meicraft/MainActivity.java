@@ -39,30 +39,36 @@ public final class MainActivity extends Activity {
  }
  void loadError(SavedWorld target,IOException failure,long emergency){
   paused=true;
-  String reason=failure instanceof EOFException?"Datei unvollständig":
-    failure instanceof FileNotFoundException?"Datei nicht gefunden":failure.getMessage();
-  if(reason==null)reason=failure.getClass().getSimpleName();
-  Throwable cause=failure.getCause();
-  if(cause!=null&&cause.getMessage()!=null)reason+=" · "+cause.getMessage();
+  String reason=readFailure(failure);
   Kids.Builder dialog=new Kids.Builder(this);
   dialog.setTitle("Spielstand nicht lesbar");
   dialog.setMessage(target.name+"\n"+reason+"\n\nDie Datei bleibt unverändert. Sicherungen werden als eigene Welt geöffnet.");
   dialog.setPositiveButton("Sicherungen",(d,n)->backups(target));
   dialog.setNegativeButton("Zurück",null);
-  dialog.setNeutralButton("Datei sichern",(d,n)->exportOriginal(target,emergency));
+  dialog.setNeutralButton("Datei sichern",(d,n)->exportOriginal(target,emergency,null));
   dialog.setOnDismissListener(d->resumePlay()).show();
  }
+ static String readFailure(IOException failure){
+  String reason=failure instanceof EOFException?"Datei unvollständig":
+    failure instanceof FileNotFoundException?"Datei nicht gefunden":failure.getMessage();
+  if(reason==null)reason=failure.getClass().getSimpleName();
+  Throwable cause=failure.getCause();
+  if(cause!=null&&cause.getMessage()!=null)reason+=" · "+cause.getMessage();
+  return reason;
+ }
+ private WorldLibrary.LostCopy exportLost;
  private static final int EXPORT_SAVE=351;
  private SavedWorld exportTarget;
  private long exportTime;
  @SuppressWarnings("deprecation")
- void exportOriginal(SavedWorld target,long time){
+ void exportOriginal(SavedWorld target,long time,WorldLibrary.LostCopy lost){
+  exportLost=lost;
   exportTarget=target;exportTime=time;
   android.content.Intent intent=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
    .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("application/octet-stream")
    .putExtra(android.content.Intent.EXTRA_TITLE,"meiCraft-"+System.currentTimeMillis()+".mcworld");
   try{startActivityForResult(intent,EXPORT_SAVE);}
-  catch(android.content.ActivityNotFoundException e){exportTarget=null;toast("Kein Dateimanager verfügbar");}
+  catch(android.content.ActivityNotFoundException e){exportTarget=null;exportLost=null;toast("Kein Dateimanager verfügbar");}
  }
  @Override public void onCreate(Bundle state){
   super.onCreate(state);access=new AccessGate(this);kids=new Kids(this); library=new WorldLibrary(getFilesDir());
@@ -203,8 +209,51 @@ public final class MainActivity extends Activity {
    AlertDialog.Builder builder=new Kids.Builder(this).setTitle(share?"Welche Welt teilen?":"Deine Welten").setNegativeButton("Zurück",null).setOnDismissListener(d->resumePlay());
    if(worlds.isEmpty())builder.setMessage("Noch keine Welten vorhanden. Erstelle eine neue Welt oder empfange eine Weltkopie.");
    else builder.setItems(names,(d,n)->handler.post(()->{if(share)shareWorld(worlds.get(n));else worldActions(worlds.get(n));}));
-   if(!share)builder.setNeutralButton("Neue Welt",(d,n)->handler.post(this::newWorld));builder.show();
+   if(!share){
+    builder.setNeutralButton("Neue Welt",(d,n)->handler.post(this::newWorld));
+    builder.setPositiveButton("Notkopien suchen",(d,n)->handler.post(this::findLostCopies));
+   }
+   builder.show();
   });}catch(IOException e){runOnUiThread(()->{busy=false;resumePlay();toast("Welten konnten nicht aufgelistet werden.");});}});
+ }
+ void findLostCopies(){
+  if(busy||disk.isShutdown())return;
+  busy=true;paused=true;
+  disk.execute(()->{
+   try{
+    List<WorldLibrary.LostCopy> found=library.findLostCopies();
+    String[] names=new String[found.size()];
+    for(int i=0;i<names.length;i++)names[i]=found.get(i).label();
+    runOnUiThread(()->{
+     busy=false;if(isFinishing()||isDestroyed())return;
+     Kids.Builder dialog=new Kids.Builder(this);
+     dialog.setTitle("Notkopien gelöschter Welten");
+     if(found.isEmpty())dialog.setMessage("Auf diesem Gerät wurden keine Notkopien gelöschter Welten gefunden.");
+     else dialog.setItems(names,(d,n)->handler.post(()->lostOptions(found.get(n),null)));
+     dialog.setNegativeButton("Zurück",null).setOnDismissListener(d->resumePlay()).show();
+    });
+   }catch(IOException e){runOnUiThread(()->{busy=false;resumePlay();toast(e.getMessage());});}
+  });
+ }
+ void lostOptions(WorldLibrary.LostCopy item,IOException failure){
+  if(isFinishing()||isDestroyed())return;
+  paused=true;
+  Kids.Builder dialog=new Kids.Builder(this);
+  dialog.setTitle(item.label());
+  if(failure==null){
+   dialog.setMessage("Die gelöschte Welt bleibt gelöscht. Eine lesbare Notkopie kannst du als neue Welt öffnen.");
+   dialog.setPositiveButton("Als Kopie öffnen",(d,n)->{
+    busy=true;
+    disk.execute(()->{
+     try{
+      SavedWorld copy=library.restoreLost(item);
+      runOnUiThread(()->{busy=false;if(!isFinishing()&&!isDestroyed())openWorld(copy,null);});
+     }catch(IOException e){runOnUiThread(()->{busy=false;lostOptions(item,e);});}
+    });
+   });
+  }else dialog.setMessage("Kopie konnte nicht geöffnet werden.\n"+readFailure(failure)+"\nDie Datei bleibt unverändert.");
+  dialog.setNeutralButton("Datei sichern",(d,n)->exportOriginal(null,0,item));
+  dialog.setNegativeButton("Zurück",(d,n)->handler.post(this::findLostCopies)).setOnDismissListener(d->resumePlay()).show();
  }
  void worldActions(SavedWorld target){
   paused=true;new Kids.Builder(this).setTitle(target.label()).setItems(new String[]{"Spielen","Umbenennen","Per QR teilen","Sicherungen","Welt löschen"},(d,n)->handler.post(()->{switch(n){case 0:openWorld(target,null);break;case 1:renameWorld(target);break;case 2:shareWorld(target);break;case 3:backups(target);break;case 4:confirmDelete(target);break;default:break;}})).setNegativeButton("Zurück",(d,n)->handler.post(this::manageWorlds)).setOnDismissListener(d->resumePlay()).show();
@@ -288,12 +337,13 @@ public final class MainActivity extends Activity {
   super.onActivityResult(request,result,data);
   if(request==EXPORT_SAVE){
    SavedWorld target=exportTarget;long time=exportTime;exportTarget=null;
+   WorldLibrary.LostCopy lost=exportLost;exportLost=null;
    if(result!=RESULT_OK)return;
-   if(target==null||data==null||data.getData()==null){toast("Bitte Datei erneut sichern");return;}
+   if((target==null&&lost==null)||data==null||data.getData()==null){toast("Bitte Datei erneut sichern");return;}
    android.net.Uri uri=data.getData();
    disk.execute(()->{
     try{
-     byte[] bytes=library.original(target,time);
+     byte[] bytes=lost==null?library.original(target,time):library.lostBytes(lost);
      try(OutputStream out=getContentResolver().openOutputStream(uri)){
       if(out==null)throw new IOException();
       out.write(bytes);
