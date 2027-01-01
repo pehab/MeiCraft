@@ -61,8 +61,7 @@ final class WorldLibrary {
     SavedWorld restore(SavedWorld w,int i,long expected)throws IOException{
         if(i<0||i>2||expected<=0||deleted(w.id)||date(w,i)!=expected)throw new IOException("Sicherung hat sich geändert");
         byte[] bytes=backup(w,i).readFully();
-        if(decodeLocal(bytes).story!=(w.mode==1))throw new IOException("Falscher Sicherungsmodus");
-        return copy("Kopie "+w.name.substring(0,Math.min(w.name.length(),42)),bytes);
+        return restoreCopy(w,bytes);
     }
     // Versions through 3.5.0 saved emergency copies in filesDir, even for named worlds.
     private String emergencyPrefix(SavedWorld w){return file(w).getBaseFile().getName()+"-damaged-";}
@@ -89,8 +88,7 @@ final class WorldLibrary {
     SavedWorld recover(SavedWorld w,long time)throws IOException{
         if(time<=0)throw new IOException("Ungültige Kopie");
         byte[] bytes=original(w,time);
-        if(decodeLocal(bytes).story!=(w.mode==1))throw new IOException("Falscher Sicherungsmodus");
-        return copy("Kopie "+w.name.substring(0,Math.min(w.name.length(),42)),bytes);
+        return restoreCopy(w,bytes);
     }
     // 3.5.0 removed metadata and checkpoints on deletion, but left startup copies.
     static final class LostCopy {
@@ -130,12 +128,21 @@ final class WorldLibrary {
         if(!deleted(item.id))throw new IOException("Kopie nicht verfügbar");
         return java.nio.file.Files.readAllBytes(new File(root,item.filename()).toPath());
     }
+    private SavedWorld restoreCopy(SavedWorld w,byte[] bytes)throws IOException{
+        World decoded=decodeLocal(bytes);
+        if(decoded.story!=(w.mode==1))throw new IOException("Falscher Sicherungsmodus");
+        return copy("Kopie "+w.name.substring(0,Math.min(w.name.length(),42)),cleanCopy(decoded,bytes));
+    }
+    // Only the new copy is normalized. copy() validates it with the strict decoder.
+    private static byte[] cleanCopy(World decoded,byte[] bytes)throws IOException{
+        return decoded.nature.staleFlows==0?bytes:decoded.encode();
+    }
     SavedWorld restoreLost(LostCopy item)throws IOException{
         byte[] bytes=lostBytes(item);
         World decoded=decodeLocal(bytes);
         if(item.id.equals("story")&&!decoded.story||item.id.equals("creative")&&decoded.story)
             throw new IOException("Weltmodus stimmt nicht überein");
-        return copy(decoded.story?"Gerettete Storywelt":"Gerettete Kreativwelt",bytes);
+        return copy(decoded.story?"Gerettete Storywelt":"Gerettete Kreativwelt",cleanCopy(decoded,bytes));
     }
     void delete(SavedWorld world)throws IOException{
         // Mark first: a crash, a stale save or a legacy fallback must never resurrect this world.
@@ -191,7 +198,7 @@ final class WorldLibrary {
         return world;
     }
     private static World decodeLocal(byte[] bytes)throws IOException{
-        try{return World.decode(bytes);}
+        try{return World.decodeLocal(bytes);}
         catch(RuntimeException e){throw new IOException("Lesefehler im Spielstand",e);}
     }
     SavedWorld importCopy(String name,byte[] bytes)throws IOException {

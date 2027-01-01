@@ -63,8 +63,7 @@ public final class Nature {
         }
         for(int i=melted.nextSetBit(0);i>=0;i=melted.nextSetBit(i+1)){
             int x=i%World.W,y=i/(World.W*World.D),z=i/World.W%World.D;
-            w.set(x,y,z,10);
-            if(active.cardinality()<MAX_FLOW)source(x,y,z);
+            if(w.set(x,y,z,10)&&active.cardinality()<MAX_FLOW)source(x,y,z);
         }
         // Cooling and glass candidates share a snapshot; cooled lava cannot also heat sand.
         BitSet stone=new BitSet(levels.length),glass=new BitSet(levels.length);
@@ -191,7 +190,9 @@ public final class Nature {
             int i=indices[k],level=desired[k],old=levels[i];if(level==old)continue;
             if(old==0&&level>0&&population>=MAX_FLOW)continue;
             int x=i%World.W,y=i/(World.W*World.D),z=i/World.W%World.D;
-            w.set(x,y,z,level>0?type:0);levels[i]=(byte)level;
+            // A reserved cell (e.g. furniture) can reject even a flow into air.
+            if(!w.set(x,y,z,level>0?type:0))continue;
+            levels[i]=(byte)level;
             if(level>0)active.set(i);
             if(old==0&&level>0)population++;else if(old>0&&level==0)population--;
         }
@@ -227,12 +228,24 @@ public final class Nature {
         for(int i=active.nextSetBit(0);i>=0;i=active.nextSetBit(i+1)){out.writeInt(i);out.writeByte(levels[i]);}
         out.writeInt(springs.cardinality());for(int i=springs.nextSetBit(0);i>=0;i=springs.nextSetBit(i+1))out.writeInt(i);
     }
-    public void read(DataInputStream in,World w)throws IOException{
+    int staleFlows;
+    public void read(DataInputStream in,World w)throws IOException{read(in,w,false);}
+    void read(DataInputStream in,World w,boolean local)throws IOException{
         cavesAdded=in.readBoolean();flowEnabled=in.readBoolean();step=in.readInt();grassColumn=in.readInt();
         if(step<0||step>=6||grassColumn<0||grassColumn>=World.W*World.D)throw new IOException("Ungültige Natur-Zeit");
         int count=in.readInt();if(count<0||count>MAX_FLOW)throw new IOException("Zu viele Flüssigkeitsblöcke");
+        BitSet seen=new BitSet();
         for(int n=0;n<count;n++){int i=in.readInt(),level=in.readUnsignedByte();
-            if(i<World.W*World.D||i>=levels.length||active.get(i)||!liquid(w.blocks[i]&255)||level<1||level>SOURCE)throw new IOException("Ungültiger Flüssigkeitsstand");
+            if(i<World.W*World.D||i>=levels.length||seen.get(i)||level<1||level>SOURCE)
+                throw new IOException("Ungültiger Flüssigkeitsstand");
+            seen.set(i);
+            // Older simulations could record a flow after a rejected block change.
+            // Keep the block, never create a new source or remove a building.
+            if(!liquid(w.blocks[i]&255)){
+                if(!local)throw new IOException("Ungültiger Flüssigkeitsstand");
+                staleFlows++;
+                continue;
+            }
             levels[i]=(byte)level;active.set(i);
         }
         count=in.readInt();if(count<0||count>6)throw new IOException("Ungültige Lavaquellen");
