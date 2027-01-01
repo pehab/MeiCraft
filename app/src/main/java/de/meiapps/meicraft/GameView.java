@@ -256,7 +256,7 @@ final class GameView {
             }
             if(drives.editing()){box(c,(designW-510)/2,barY-100,510,30,0xdd153d42);center(c,drives.hint(),designW/2,barY-80,13,0xffffdb76);}
             else if(mechanics.stage>0){box(c,(designW-440)/2,barY-100,440,30,0xdd153d42);center(c,mechanics.hint()+" · "+mechanics.blocks.size()+"/7",designW/2,barY-80,13,0xffffdb76);}
-            if(!renderer.resourceHint.isEmpty()){box(c,(designW-390)/2,barY-65,390,28,0xbb153d42);center(c,renderer.resourceHint,designW/2,barY-46,12,0xffffdc96);}
+            if(helm.line.isEmpty()&&!renderer.resourceHint.isEmpty()){box(c,(designW-390)/2,barY-65,390,28,0xbb153d42);center(c,renderer.resourceHint,designW/2,barY-46,12,0xffffdc96);}
             if(statusUntil>System.currentTimeMillis()){box(c,(designW-420)/2,w.story?(w.online||designW<960?186:139):130,420,35,0xcc153d42);center(c,status,designW/2,(w.story?(w.online||designW<960?186:139):130)+23,14,Color.WHITE);}
             Playground play=w.play;
             if(play.start!=null){

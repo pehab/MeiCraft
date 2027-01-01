@@ -833,12 +833,25 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                 int a=Ships.x(p),b=Ships.y(p),c=Ships.z(p),type=world.get(a,b,c);
                 if(type==0)continue;
                 float px=h.px(p),pz=h.pz(p),py=b+h.offset(px,pz);
-                if(!frustum.intersects(px-1,py-.5f,pz-1,px+1,py+1.5f,pz+1))continue;
+                if(p!=h.rotor&&!frustum.intersects(px-1,py-.5f,pz-1,px+1,py+1.5f,pz+1))continue;
                 if(h.road&&b==h.bottom()){
                     actorPart(px,py,pz,h.yaw,-.45f,.12f,-.45f,.9f,.76f,.9f,0x1b2028);
                     actorPart(px,py,pz,h.yaw,-.34f,0,-.34f,.68f,1,.68f,0x1b2028);
                     actorPart(px,py,pz,h.yaw,-.46f,.3f,-.46f,.92f,.4f,.92f,0x989fac);
                 }else shipBlock(h,px,b,pz,Materials.tile(type),h.faces[index]);
+                if(h.helicopter&&p==h.rotor){
+                    float ry=h.rotorY();
+                    beam(px,py+.94f,pz,px,ry+.08f,pz,.19f,14);
+                    boolean spinning=view.helm.driving==h.helm||h.pilot!=0&&h.until>view.art.now()||!h.landed(world);
+                    float phase=h.yaw+(spinning?(System.nanoTime()%1000000000L)*.00000001256637f:0);
+                    for(int blade=0;blade<4;blade++){
+                        double angle=phase+blade*Math.PI/2;
+                        float dx=(float)Math.cos(angle),dz=(float)Math.sin(angle);
+                        float reach=Ships.Hull.ROTOR_RADIUS;
+                        beam(px,ry,pz,px+dx*(reach-.36f),ry,pz+dz*(reach-.36f),.16f,Materials.tile(Materials.BASALT));
+                        beam(px+dx*(reach-.36f),ry,pz+dz*(reach-.36f),px+dx*reach,ry,pz+dz*reach,.16f,11);
+                    }
+                }
                 if(h.plane()&&p==h.propeller){
                     float heading=h.yaw+h.bow;
                     float noseX=px-.62f*(float)Math.sin(heading),noseZ=pz-.62f*(float)Math.cos(heading);

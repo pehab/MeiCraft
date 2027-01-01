@@ -16,10 +16,11 @@ final class TransportControls {
             PlayMenu.Page page=menu.new Page("Transport");
             Ships.Hull h=w.ships.aboard(w);
             if(h!=null){
-                page.tile(h.plane()?"plane":h.air?"airship":h.road?"truck":"boat",h.plane()?"Flugzeug":h.air?"Fluggerät":h.road?"Fahrzeug":"Schiff","Steuern oder umbauen",g.helm::menu,0xff22525b);
-                String label=h.road?(h.anchored?"Parkbremse lösen":"Parkbremse anziehen"):(h.anchored?"Anker lichten":"Anker werfen");
+                page.tile(h.helicopter?"helicopter":h.plane()?"plane":h.air?"airship":h.road?"truck":"boat",h.helicopter?"Hubschrauber":h.plane()?"Flugzeug":h.air?"Fluggerät":h.road?"Fahrzeug":"Schiff","Steuern oder umbauen",g.helm::menu,0xff22525b);
+                String label=h.helicopter?(h.anchored?"Steuer freigeben":"Steuer sperren"):h.road?(h.anchored?"Parkbremse lösen":"Parkbremse anziehen"):(h.anchored?"Anker lichten":"Anker werfen");
                 page.tile("anchor",label,"Das Steuer bleibt bis zum Lösen gesperrt.",()->g.helm.park(w,h),0xff385582);
             }else{
+                page.tile("helicopter","Hubschrauber","Kohlekufen, Glutstein und ein Eisenblock ganz oben. Schau auf den Boden der Kabine.",()->g.helm.menu(false,true,true),0xff26665c);
                 page.tile("plane","Flugzeug","Kohleräder auf Ziegeln, je zwei Bretter links und rechts, Glutstein vorn. Mitte anvisieren.",()->g.helm.menu(true,true),0xff315987);
                 page.tile("airship","Ballon oder Luftschiff","Frei bauen. Je 16 Blöcke ein Kristall über dem Steuerblock. Glutstein für Vortrieb.",()->g.helm.menu(false,true),0xff385582);
                 page.tile("truck","Fahrzeug festlegen","Schau auf den Steuerblock über den Kohlerädern.",()->g.helm.menu(true),0xff995339);
@@ -29,6 +30,7 @@ final class TransportControls {
                 },0xff45617a);
                 page.tile("boat","Schiff festlegen","Mit Glutstein und Schneesegel",g.helm::menu,0xff22525b);
             }
+            page.tile("book","Flugschule","Bauanleitungen für Ballon, Luftschiff, Flugzeug und Hubschrauber",this::flightSchool,0xff514970);
             page.tile("train","Bahnhof und Zug","Schau auf eine Station oder stell dich daneben.",()->{
                 synchronized(w){
                     Node n=g.rail.target(w,w.ray(6));
@@ -37,13 +39,44 @@ final class TransportControls {
                 }
             },0xff524971);
             page.tile("rail","Gleise und Weichen","Auch für die Achterbahn",g.rail::menu,0xff785231);
-            page.row("Hilfe","Fahrzeug, Segel und Zug bauen",this::help);
+            page.row("Hilfe","Auto, Schiff, Zug und Fluggeräte",this::help);
             page.row("Zurück zum Spiel","",null);page.show();
         }
+    }
+    void flightSchool(){
+        PlayMenu.Page page=menu.new Page("Flugschule");
+        page.tile("airship","Ballon und Luftschiff","Mit Kristallen schweben und mit Glutstein fahren.",()->lesson("Ballon und Luftschiff",
+            "1. Baue auf einer Hilfsstütze eine Plattform aus 3 mal 3 Brettern. Setze an eine Ecke einen Kristall auf das Deck. Ein Kristall trägt bis zu 16 Blöcke, sich selbst mitgezählt. Er muss höher als der Steuerblock sitzen.\n\n"+
+            "2. Für einen Ballon bist du fertig. Für ein Luftschiff ersetze ein äußeres Brett durch einen Glutstein. Entferne alle Stützen. Die Plattform muss frei schweben.\n\n"+
+            "3. Ziele auf das mittlere Brett. Wähle unter Transport »Ballon oder Luftschiff« und lege den Steuerblock fest.\n\n"+
+            "4. Mit den Pfeilen steigst oder sinkst du. Lass los zum Schweben. Nur mit Glutstein kannst du mit dem Stick vorwärts und rückwärts fliegen."),0xff385582);
+        page.tile("plane","Flugzeug","Baue Flügel, einen Propeller und eine Landebahn.",()->lesson("Flugzeug",
+            "1. Baue eine ebene Bahn aus Ziegeln oder poliertem Basalt. Probiere 9 mal 40 Blöcke. Setze zwei Kohleräder hintereinander mit einer Lücke von einem Block.\n\n"+
+            "2. Baue darüber einen Rumpf aus fünf Blöcken. Vorn sitzt ein Glutstein für den Propeller, dahinter vier Bretter. Der Rumpf steht an beiden Enden einen Block über.\n\n"+
+            "3. Verlängere das mittlere Brett links und rechts um je zwei Bretter. Ziele auf die Mitte und wähle Transport und dann »Flugzeug«.\n\n"+
+            "4. Halte den Stick nach vorn. Sobald du schnell genug bist, drücke ↑. Bleib auf dem Gas, sonst sinkst du. Mit ↓ zur Bahn sinken und nach dem Aufsetzen den Stick loslassen."),0xff315987);
+        page.tile("helicopter","Hubschrauber","Starte vom Dach und lande auf einer Insel.",()->lesson("Hubschrauber",
+            "1. Baue auf ebenem Boden zwei parallele Kufen aus je drei Kohleblöcken. Lass eine Reihe dazwischen frei.\n\n"+
+            "2. Setze darauf einen Boden aus 3 mal 3 Brettern. Ersetze das hintere mittlere Brett durch einen Glutstein. Ein Motor trägt bis zu 32 Blöcke. Nur die Kufen berühren den Boden.\n\n"+
+            "3. Staple auf dem Glutstein zwei Bretter und darauf einen Eisenblock. Er muss ganz oben sitzen. Über ihm entsteht der Rotor. Lass dafür 5 mal 5 Blöcke frei.\n\n"+
+            "4. Ziele auf das mittlere Brett und wähle »Hubschrauber« unter Transport. Mit ↑ hebst du direkt ab. Lass die Pfeile los, um die Höhe zu halten. Bremse über dem Ziel und halte ↓, bis »Gelandet« erscheint."),0xff26665c);
+        page.tile("friends","Steuern und mitfliegen","So steigt ihr zusammen ein.",()->lesson("Steuern und mitfliegen",
+            "Stellt euch beide auf den Boden des Fluggeräts. Nur einer übernimmt am goldenen Steuerblock mit »Steuern« das Steuer. Schau dabei in Flugrichtung. Beim Flugzeug gibt der Propeller die Richtung vor.\n\n"+
+            "Der Stick regelt den Schub. Lenke seitlich oder wische. Lass den Stick rechtzeitig los und warte, bis das Fluggerät steht. Lande auf einer freien Fläche, bevor ihr aussteigt. Mit dem Zahnrad gibst du das Steuer ab.\n\n"+
+            "Zum Umbauen unter Transport das Fluggerät auflösen. Alle Blöcke kehren an den ursprünglichen Bauplatz zurück."),0xff514970);
+        page.row("Zurück zum Spiel","",null);page.show();
+    }
+    void lesson(String title,String text){
+        a.paused=true;g.clearInput();
+        new Kids.Builder(a).setTitle(title).setMessage(text)
+            .setPositiveButton("Zum Spiel",null)
+            .setNeutralButton("Flugschule",(dialog,index)->a.handler.post(this::flightSchool))
+            .setOnDismissListener(dialog->a.resumePlay()).show();
     }
     void help(){
         a.paused=true;g.clearInput();
         new Kids.Builder(a).setTitle("Transport").setMessage(
+            "Fliegen: Unter Transport findest du die Flugschule mit Bauanleitungen und Flugtipps für alle vier Fluggeräte.\n\n"+
             "Auto oder Bus: Setze auf einer ebenen Straße mindestens zwei Kohleblöcke als Räder. Baue darüber einen verbundenen Boden mit Glutstein. Nur die Räder berühren die Straße. Ziele auf den Boden und wähle Fahrzeug festlegen. Stell dich zum goldenen Steuerblock und schau nach vorn.\n\n"+
             "Straße: Baue mit Ziegeln oder poliertem Basalt. Lege mindestens drei Reihen auf gleicher Höhe, dann eine Reihe einen Block höher oder tiefer. So kannst du Brücken bauen. Lass oben Platz für das ganze Fahrzeug.\n\n"+
             "Schiff: Baue ein Segel aus Schnee mindestens zwei Blöcke über dem tiefsten Block. Rückenwind macht dich schneller. Gib das Steuer ab und öffne Transport zum Ankern.\n\n"+

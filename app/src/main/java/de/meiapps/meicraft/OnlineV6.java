@@ -232,7 +232,7 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
                 synchronized(s.world){
                     type=s.world.get(a,b,c);
                     Ships.require(s.world.ships.all.get(p)==old&&s.world.solid(a,b,c),"Steuerblock geändert");
-                    if(old==null)Ships.require(Ships.scan(s.world,a,b,c,next.road,next.air).parts.equals(next.parts),"Rumpf geändert");
+                    if(old==null)Ships.require(Ships.scan(s.world,a,b,c,next.road,next.air,next.helicopter).parts.equals(next.parts),"Rumpf geändert");
                     if(next!=null&&!next.fits(s.world)){
                         FirebaseRest.DIAGNOSTICS.shipStop(next.stopDetail(s.world,old==null?"Einrichten":"Online-Abgleich"));
                         throw new IllegalArgumentException(next.blockedMessage());

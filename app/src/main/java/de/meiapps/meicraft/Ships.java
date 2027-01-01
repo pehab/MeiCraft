@@ -98,9 +98,12 @@ final class Ships {
         return scan(w,a,b,c,road,false);
     }
     static Hull scan(World w,int a,int b,int c,boolean road,boolean air){
-        // Aircraft combine the wheel and airborne flags.
+        return scan(w,a,b,c,road,air,false);
+    }
+    static Hull scan(World w,int a,int b,int c,boolean road,boolean air,boolean helicopter){
+        require(!helicopter||air&&!road,"Hubschrauber benötigt Flugsteuerung");
         require(w.solid(a,b,c)&&!w.home.all.containsKey(w.idx(a,b,c)),"Einen freien festen Steuerblock anvisieren");
-        Hull h=new Hull(key(a,b,c));h.road=road;h.air=air;
+        Hull h=new Hull(key(a,b,c));h.road=road;h.air=air;h.helicopter=helicopter;
         ArrayDeque<Integer> q=new ArrayDeque<>();q.add(h.helm);h.parts.add(h.helm);
         boolean afloat=false;
         while(!q.isEmpty()){
@@ -110,7 +113,7 @@ final class Ships {
                 w.mechanics.at(w,i,j,k)==null&&!w.art.marks.containsKey(w.idx(i,j,k)),"Mechanik oder Markierung im Rumpf");
             for(int[] d:DIR){
                 int u=i+d[0],v=j+d[1],t=k+d[2];
-                if(road&&d[1]<0&&w.get(i,j,k)==Materials.COAL)continue;
+                if((road||helicopter)&&d[1]<0&&w.get(i,j,k)==Materials.COAL)continue;
                 if(w.get(u,v,t)==10&&v<=j)afloat=true;
                 if(w.solid(u,v,t)&&h.parts.add(key(u,v,t))){
                     require(h.parts.size()<=LIMIT,"Mehr als 4.096 feste Blöcke · Verbindung zu Steg oder Grund prüfen");
@@ -118,7 +121,11 @@ final class Ships {
                 }
             }
         }
-        if(air&&!road){
+        if(helicopter){
+            h.configureRotor(w);
+            require(h.landed(w),"Alle Kufen auf eine ebene Fläche setzen");
+            require(h.fits(w),h.blockedMessage());
+        }else if(air&&!road){
             int crystals=0;
             for(int p:h.parts)if(y(p)>b&&w.get(x(p),y(p),z(p))==Materials.CRYSTAL)crystals++;
             require(crystals*16>=h.parts.size(),"Über dem Steuerblock pro 16 Blöcke einen Kristall bauen");
@@ -143,7 +150,51 @@ final class Ships {
     static float wrap(float r){return (float)Math.IEEEremainder(r,Math.PI*2);}
     static final class Hull {
         final int helm;
-        boolean road,air,anchored;
+        boolean road,air,anchored,helicopter;
+        int rotor=-1;
+        static final float ROTOR_RADIUS=2.45f;
+        void configureRotor(World w){
+            int low=bottom(),top=low,skids=0;
+            for(int p:parts){
+                top=Math.max(top,y(p));
+                if(y(p)==low){
+                    require(w.get(x(p),low,z(p))==Materials.COAL,"Unten nur Kohleblöcke als Kufen bauen");
+                    skids++;
+                }
+            }
+            require(skids>=2,"Mindestens zwei Kohleblöcke als Kufen bauen");
+            require(thrust(w)*32>=parts.size(),"Je 32 Blöcke einen Glutstein als Motor einbauen");
+            for(int p:parts)if(y(p)==top&&w.get(x(p),top,z(p))==14){
+                require(rotor<0,"Nur einen Eisenblock ganz oben für die Rotorachse setzen");
+                rotor=p;
+            }
+            require(rotor>=0&&top>=y(helm)+3,"Eisenblock mindestens drei Blöcke über dem Steuerblock anbringen");
+        }
+        boolean landed(World w){
+            int base=bottom()+Math.round(lift)-1;
+            if(Math.abs(lift-Math.round(lift))>.002f)return false;
+            for(int p:parts)if(y(p)==bottom()&&!ground(w,(int)Math.floor(px(p)),base,(int)Math.floor(pz(p))))return false;
+            return true;
+        }
+        float rotorY(){return y(rotor)+lift+1.38f;}
+        boolean rotorCell(int i,int j,int k){
+            if(!helicopter||Math.abs(j+.5f-rotorY())>.58f)return false;
+            float dx=Math.max(0,Math.abs(i+.5f-px(rotor))-.5f);
+            float dz=Math.max(0,Math.abs(k+.5f-pz(rotor))-.5f);
+            return dx*dx+dz*dz<=ROTOR_RADIUS*ROTOR_RADIUS;
+        }
+        boolean rotorFree(World w){
+            int a=(int)Math.floor(px(rotor)),b=(int)Math.floor(rotorY()),c=(int)Math.floor(pz(rotor));
+            for(int i=a-3;i<=a+3;i++)for(int k=c-3;k<=c+3;k++)for(int j=b-1;j<=b+1;j++){
+                if(!rotorCell(i,j,k))continue;
+                if(!w.contains(i,j,k)||ground(w,i,j,k)||w.machines.reserved.get(w.idx(i,j,k)))
+                    return blocked("Rotor braucht Platz",i,j,k);
+                for(Hull other:w.ships.all.values())if(other.helm!=helm&&
+                    (other.rotorCell(i,j,k)||other.at(i+.5f,j-Math.round(other.offset(i+.5f,k+.5f)),k+.5f)))
+                    return blocked("Rotor am Fahrzeug",i,j,k);
+            }
+            return true;
+        }
         int bottom=-1,sails=-1;
         boolean plane(){return road&&air;}
         int propeller=-1;
@@ -182,6 +233,10 @@ final class Ships {
             return true;
         }
         boolean fly(World w,float dt,float control){
+            if(helicopter){
+                if(control<0&&landed(w))return true;
+                return climb(w,dt,control)||control<0&&landed(w);
+            }
             if(!plane())return climb(w,dt,control);
             if(anchored)return true;
             if(speed<takeoff){
@@ -280,7 +335,7 @@ final class Ships {
             return parts.contains(key((int)Math.floor(localX(a,c)),b,(int)Math.floor(localZ(a,c))));
         }
         Hull copy(){
-            Hull h=new Hull(helm);h.parts=parts;h.layout=layout;h.road=road;h.air=air;h.anchored=anchored;h.bottom=bottom;h.sails=sails;h.propeller=propeller;h.takeoff=takeoff;
+            Hull h=new Hull(helm);h.parts=parts;h.layout=layout;h.road=road;h.air=air;h.anchored=anchored;h.bottom=bottom;h.sails=sails;h.propeller=propeller;h.takeoff=takeoff;h.helicopter=helicopter;h.rotor=rotor;
             h.plane(lift,gx,gz);h.confirmPlane();h.pose(ox,oz,yaw);h.dx=ox;h.dz=oz;h.angle=yaw;h.bow=bow;
             h.pilot=pilot;h.until=until;return h;
         }
@@ -306,6 +361,7 @@ final class Ships {
         // One block per metre. At 100 blocks a motor still adds 1 m/s.
         float forwardLimit(World w){
             float power=thrust(w)/(float)Math.sqrt(parts.size());
+            if(helicopter)return Math.min(12f,34f*power);
             if(plane())return Math.min(20f,36f*power);
             if(air)return Math.min(10f,16f*power);
             return road?Math.min(18f,26f*power):2f+Math.min(12f,10f*power)+tailwind(w);
@@ -418,6 +474,7 @@ final class Ships {
             return true;
         }
         boolean fits(World w){
+            if(helicopter&&!rotorFree(w))return false;
             if(road&&!air&&!alignRoad(w))return false;
             bankX=bankZ=0;
             if(w.online&&!w.ships.fullMap&&Math.hypot(ox,oz)>56)return blocked("Zu weit vom Bauplatz",0,-1,0);
@@ -432,6 +489,9 @@ final class Ships {
                         if(!overlaps(u+.5f-a,t+.5f-c,.5f))continue;
                         if(u<=0||t<=0||u>=w.width-1||t>=w.depth-1)return blocked("Weltrand",u,b,t);
                         int k=w.idx(u,b,t),block=w.get(u,b,t);
+                        for(Hull other:w.ships.all.values())if(other.helm!=helm&&other.helicopter&&
+                            (other.rotorCell(u,b,t)||air&&level>b+.0001f&&other.rotorCell(u,b+1,t)))
+                            return blocked("Rotor",u,b,t);
                         if(air&&level>b+.0001f){
                             int high=b+1;
                             if(high>=World.H||ground(w,u,high,t)||w.machines.reserved.get(w.idx(u,high,t)))
@@ -460,6 +520,12 @@ final class Ships {
                 if(!w.ships.all.isEmpty())for(Hull other:w.ships.all.values())if(other.helm!=helm&&touches(other,a,b,c))return blocked(other.road?"Anderes Fahrzeug":"Anderes Schiff",(int)a,b,(int)c);
             }
             return air||road||water||blocked("Kein Wasserkontakt",0,-1,0);
+        }
+        // Called after aboard() has established deck contact. Use the same
+        // interpolated deck height for the HUD and for the actual takeover.
+        boolean nearHelm(World w){
+            return Math.hypot(w.x-cx(),w.z-cz())<=2.25&&
+                Math.abs(w.y-2.6f-y(helm)-offset(w.x,w.z))<=1.1;
         }
         boolean deck(float a,float b,float c){
             float feet=b-1.6f-offset(a,c);
@@ -571,7 +637,7 @@ final class Ships {
             if(turn!=0||forward==0)straightening=false;
             for(int i=0;i<steps;i++){
                 boolean braking=speed*goal<0||Math.abs(speed)>Math.abs(goal);
-                float change=step*(braking?16:7);
+                float change=step*(braking?(helicopter?32:16):7);
                 speed+=Math.max(-change,Math.min(change,goal-speed));
                 float r=yaw+turn/steps;
                 if(straightening){
@@ -614,7 +680,7 @@ final class Ships {
             int l=u-a+1,m=v-b+1,n=t-c+1;
             require(l<=SPAN&&n<=SPAN&&m<World.H&&parts.size()<=LIMIT,
                 "Schiff "+l+" × "+n+" × "+m+" · höchstens 64 Blöcke lang und breit");
-            boolean wide=plane()||l>24||m>16||n>24||l*m*n>LEGACY_VOLUME;
+            boolean wide=helicopter||plane()||l>24||m>16||n>24||l*m*n>LEGACY_VOLUME;
             byte[] mask=new byte[(l*m*n+7)/8];
             for(int p:parts){int i=((y(p)-b)*n+z(p)-c)*l+x(p)-a;mask[i/8]|=1<<(i%8);}
             java.nio.ByteBuffer buf=java.nio.ByteBuffer.allocate(7+(wide?6:mask.length));
@@ -636,7 +702,8 @@ final class Ships {
             if(tilted)buf.putFloat(lift).putFloat(gx).putFloat(gz);
             if(air)buf.put(6,(byte)(data[6]|128));
             if(road)buf.put(4,(byte)(data[4]|128));
-            if(anchored)buf.put(5,(byte)(data[5]|128));
+            // The world is 48 blocks high, so bit 6 of the height is free.
+            if(helicopter||anchored)buf.put(5,(byte)(data[5]|(helicopter?64:0)|(anchored?128:0)));
             return "mech_"+Base64.getUrlEncoder().withoutPadding().encodeToString(buf.array());
         }
     }
@@ -659,7 +726,7 @@ final class Ships {
     }
     static byte[] layoutOf(java.nio.ByteBuffer buf){
         byte[] layout=Arrays.copyOf(buf.array(),13);
-        layout[4]&=127;layout[5]&=127;layout[6]&=127;
+        layout[4]&=127;layout[5]&=63;layout[6]&=127;
         System.arraycopy(buf.array(),35,layout,7,6);return layout;
     }
     static Hull decode(World w,int helm,String value)throws IOException{
@@ -672,9 +739,11 @@ final class Ships {
             int l=buf.get(),m=buf.get(),n=buf.get();
             boolean road=l<0,anchored=m<0,air=n<0;
             if(air){require(version>=11,"Fluggerät");n&=127;}
-            if(version!=10){l&=127;m&=127;}
+            boolean helicopter=version==12&&(m&64)!=0;
+            require(!helicopter||air&&!road,"Rotorkennung");
+            if(version!=10){l&=127;m&=helicopter?63:127;}
             require(l>0&&m>0&&n>0&&l<=SPAN&&m<World.H&&n<=SPAN&&b>0&&w.contains(a,b,c)&&w.contains(a+l-1,b+m-1,c+n-1)&&(version==12||l*m*n<=LEGACY_VOLUME),"Größe");
-            Hull h=new Hull(helm);h.original=value;h.road=road;h.air=air;h.anchored=anchored;
+            Hull h=new Hull(helm);h.original=value;h.helicopter=helicopter;h.road=road;h.air=air;h.anchored=anchored;
             if(version==10){h.dx=buf.getShort();h.dz=buf.getShort();}
             else{
                 h.dx=buf.getFloat();h.dz=buf.getFloat();h.angle=buf.getFloat();h.bow=buf.getFloat();
@@ -699,6 +768,7 @@ final class Ships {
                     h.surface=prior.surface;h.faces=prior.faces;
                 }else restore(w,h,a,b,c,l,m,n,count);
                 for(int p:h.parts)require(h.px(p)>=0&&h.pz(p)>=0&&h.px(p)<w.width&&h.pz(p)<w.depth,"Position");
+                if(h.helicopter)h.configureRotor(w);
                 if(h.plane())h.configurePlane(w);
                 require(value.equals(h.encode()),"Bauplatz verändert");
                 return h;
@@ -750,7 +820,7 @@ final class Ships {
     boolean occupied(World w,int i,int j,int k){
         if(all.isEmpty())return false;
         if(w.contains(i,j,k)&&(hidden.get(w.idx(i,j,k))||protectedAir.get(w.idx(i,j,k))))return true;
-        for(Hull h:all.values())if(h.at(i+.5f,j-Math.round(h.offset(i+.5f,k+.5f)),k+.5f))return true;
+        for(Hull h:all.values())if(h.rotorCell(i,j,k)||h.at(i+.5f,j-Math.round(h.offset(i+.5f,k+.5f)),k+.5f))return true;
         return false;
     }
     boolean collides(float a,float b,float c){
