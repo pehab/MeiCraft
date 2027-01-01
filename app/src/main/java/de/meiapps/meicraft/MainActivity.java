@@ -28,9 +28,41 @@ public final class MainActivity extends Activity {
  AtomicFile slotFile(int mode){SavedWorld selected=selectedWorld(mode);return selected==null?null:library.file(selected);}
  void rememberActive(){android.content.SharedPreferences.Editor editor=getSharedPreferences("worlds",0).edit();
   if(active==null)editor.remove("activeWorld");else editor.putInt("active",slot).putString("activeWorld",active.id).putString("selected-"+slot,active.id);editor.apply();}
- World load(AtomicFile source,int mode,boolean[] recovered){
-  try{World loaded=World.decode(source.readFully());if(loaded.story!=(mode==1))throw new IOException("Wrong world mode");return loaded;}
-  catch(Exception e){recovered[0]=source.getBaseFile().exists();if(recovered[0])try{java.nio.file.Files.copy(source.getBaseFile().toPath(),new File(getFilesDir(),source.getBaseFile().getName()+"-damaged-"+System.currentTimeMillis()).toPath());}catch(IOException ignored){}return World.fresh(20261025L+mode,mode==1);}
+ IOException loadInitial(SavedWorld target){
+  active=null;file=null;world=null;slot=0;
+  if(target!=null){
+   try{world=library.read(target);}
+   catch(IOException failure){return failure;}
+   active=target;slot=target.mode;file=library.file(target);
+  }
+  return null;
+ }
+ void loadError(SavedWorld target,IOException failure,long emergency){
+  paused=true;
+  String reason=failure instanceof EOFException?"Datei unvollständig":
+    failure instanceof FileNotFoundException?"Datei nicht gefunden":failure.getMessage();
+  if(reason==null)reason=failure.getClass().getSimpleName();
+  Throwable cause=failure.getCause();
+  if(cause!=null&&cause.getMessage()!=null)reason+=" · "+cause.getMessage();
+  Kids.Builder dialog=new Kids.Builder(this);
+  dialog.setTitle("Spielstand nicht lesbar");
+  dialog.setMessage(target.name+"\n"+reason+"\n\nDie Datei bleibt unverändert. Sicherungen werden als eigene Welt geöffnet.");
+  dialog.setPositiveButton("Sicherungen",(d,n)->backups(target));
+  dialog.setNegativeButton("Zurück",null);
+  dialog.setNeutralButton("Datei sichern",(d,n)->exportOriginal(target,emergency));
+  dialog.setOnDismissListener(d->resumePlay()).show();
+ }
+ private static final int EXPORT_SAVE=351;
+ private SavedWorld exportTarget;
+ private long exportTime;
+ @SuppressWarnings("deprecation")
+ void exportOriginal(SavedWorld target,long time){
+  exportTarget=target;exportTime=time;
+  android.content.Intent intent=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
+   .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("application/octet-stream")
+   .putExtra(android.content.Intent.EXTRA_TITLE,"meiCraft-"+System.currentTimeMillis()+".mcworld");
+  try{startActivityForResult(intent,EXPORT_SAVE);}
+  catch(android.content.ActivityNotFoundException e){exportTarget=null;toast("Kein Dateimanager verfügbar");}
  }
  @Override public void onCreate(Bundle state){
   super.onCreate(state);access=new AccessGate(this);kids=new Kids(this); library=new WorldLibrary(getFilesDir());
@@ -38,10 +70,17 @@ public final class MainActivity extends Activity {
   String id=getSharedPreferences("worlds",0).getString("activeWorld",SavedWorld.legacy(oldMode).id);
   boolean missing=false;
   try{active=library.entry(id);}catch(IOException e){try{List<SavedWorld> available=library.list();active=available.isEmpty()?null:available.get(0);}catch(IOException ignored){active=null;}missing=true;}
-  boolean[] recovered={false};if(active!=null){slot=active.mode;file=library.file(active);world=load(file,slot,recovered);}else{slot=0;file=null;world=null;}rememberActive();
+  SavedWorld requested=active;
+  IOException failure=loadInitial(requested);
+  if(failure==null)rememberActive();
   game=new GameView(this,world);setContentView(game.root);updates=new UpdateController(this);immersive();
   if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::menu);
-  if(recovered[0])new Kids.Builder(this).setTitle("Spielstand nicht lesbar").setMessage("Die alte Datei wurde als Sicherung behalten. Eine neue Welt wurde geöffnet.").setPositiveButton("OK",null).show();
+  if(failure!=null)loadError(requested,failure,0);
+  else if(active!=null&&!library.emergencyDates(active).isEmpty()){
+   new Kids.Builder(this).setTitle("Notkopie gefunden")
+    .setMessage(requested.name+" könnte eine Ersatzwelt sein. Wähle unter Sicherungen eine Notkopie oder einen Stand vor dem Fehler.")
+    .setPositiveButton("Sicherungen",(dialog,n)->backups(requested)).setNegativeButton("Zurück",null).show();
+  }
   else if(missing)toast("Die zuletzt gewählte Welt konnte nicht geöffnet werden. Unter Welten verwalten findest du deine Welten.");
   showHome();
  }
@@ -72,23 +111,25 @@ public final class MainActivity extends Activity {
   busy=true;paused=true;
   disk.execute(()->{
    List<Integer> slots=library.backups(target);
-   String[] labels=new String[slots.size()];long[] dates=new long[labels.length];
+   List<Long> emergencies=library.emergencyDates(target);
+   String[] labels=new String[slots.size()+emergencies.size()];long[] dates=new long[labels.length];
    for(int i=0;i<labels.length;i++){
-    dates[i]=library.date(target,slots.get(i));
-    labels[i]=java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(dates[i]));
+    boolean old=i>=slots.size();
+    dates[i]=old?emergencies.get(i-slots.size()):library.date(target,slots.get(i));
+    labels[i]=(old?"Notkopie · ":"")+java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(dates[i]));
    }
    runOnUiThread(()->{
     busy=false;if(isFinishing()||isDestroyed())return;
     Kids.Builder dialog=new Kids.Builder(this);
     dialog.setTitle("Als eigene Welt wiederherstellen");
-    if(labels.length==0)dialog.setMessage("Noch keine Sicherung vorhanden. Spiele weiter und speichere die Welt.");
+    if(labels.length==0)dialog.setMessage("Keine Sicherung gefunden.");
     else dialog.setItems(labels,(d,n)->{
      busy=true;
      disk.execute(()->{
       try{
-       SavedWorld copy=library.restore(target,slots.get(n),dates[n]);
+       SavedWorld copy=n>=slots.size()?library.recover(target,dates[n]):library.restore(target,slots.get(n),dates[n]);
        runOnUiThread(()->{busy=false;openWorld(copy,null);});
-      }catch(IOException ex){runOnUiThread(()->{busy=false;resumePlay();toast("Diese Sicherung ist nicht verfügbar. Bitte eine andere wählen.");});}
+      }catch(IOException ex){runOnUiThread(()->{busy=false;if(n>=slots.size()){loadError(target,ex,dates[n]);return;}resumePlay();toast("Diese Sicherung ist nicht verfügbar. Bitte eine andere wählen.");});}
      });
     });
     dialog.setNegativeButton("Zurück",null).setOnDismissListener(d->resumePlay()).show();
@@ -126,7 +167,11 @@ public final class MainActivity extends Activity {
       }
      });});
     });
-   }catch(IOException e){final String message=saved?(seed==null?"Welt konnte nicht geladen werden.":e.getMessage()):"Speichern fehlgeschlagen. Weltwechsel abgebrochen.";
+   }catch(IOException e){if(saved&&seed==null){
+     runOnUiThread(()->{busy=false;if(!isFinishing()&&!isDestroyed())loadError(target,e,0);});
+     return;
+    }
+    final String message=saved?e.getMessage():"Speichern fehlgeschlagen. Weltwechsel abgebrochen.";
     runOnUiThread(()->{busy=false;resumePlay();toast(message);});}
   });
  }
@@ -241,6 +286,23 @@ public final class MainActivity extends Activity {
  @SuppressWarnings("deprecation")
  @Override protected void onActivityResult(int request,int result,android.content.Intent data){
   super.onActivityResult(request,result,data);
+  if(request==EXPORT_SAVE){
+   SavedWorld target=exportTarget;long time=exportTime;exportTarget=null;
+   if(result!=RESULT_OK)return;
+   if(target==null||data==null||data.getData()==null){toast("Bitte Datei erneut sichern");return;}
+   android.net.Uri uri=data.getData();
+   disk.execute(()->{
+    try{
+     byte[] bytes=library.original(target,time);
+     try(OutputStream out=getContentResolver().openOutputStream(uri)){
+      if(out==null)throw new IOException();
+      out.write(bytes);
+     }
+     runOnUiThread(()->toast("Datei gesichert"));
+    }catch(IOException|SecurityException ex){runOnUiThread(()->toast("Datei konnte nicht gesichert werden"));}
+   });
+   return;
+  }
   if(request==OnlineInviteActivity.REQUEST){if(result==RESULT_OK&&data!=null){try{OnlineWorld invite=OnlineWorld.decode(data.getStringExtra("invitation"));handler.post(()->{if(online==null)online=new OnlineController(this);online.joinForm(invite);});}catch(IllegalArgumentException e){toast(e.getMessage());}}return;}
   if(request!=QrTransferActivity.REQUEST)return;
   if(result==RESULT_OK&&data!=null){try{SavedWorld imported=library.entry(data.getStringExtra("worldId"));handler.post(()->openWorld(imported,null));}

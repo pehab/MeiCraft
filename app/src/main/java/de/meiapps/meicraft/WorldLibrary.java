@@ -42,20 +42,61 @@ final class WorldLibrary {
             if(age>=0&&age<300000)return;
         }
         byte[] bytes=source.readFully();
-        if(World.decode(bytes).story!=(w.mode==1))throw new IOException("Falscher Sicherungsmodus");
+        if(decodeLocal(bytes).story!=(w.mode==1))throw new IOException("Falscher Sicherungsmodus");
         int slot=existing.size()==3?existing.get(2):0;
         if(existing.size()<3)while(existing.contains(slot))slot++;
+        // Never rotate pre-failure checkpoints out in favor of a replacement world.
+        if(existing.size()==3){
+            List<Long> emergencies=emergencyDates(w);
+            if(!emergencies.isEmpty()){
+                long first=emergencies.get(emergencies.size()-1);
+                if(date(w,slot)<=first){
+                    slot=existing.get(0);
+                    if(date(w,slot)<=first)return;
+                }
+            }
+        }
         write(backup(w,slot),bytes);
     }
     SavedWorld restore(SavedWorld w,int i,long expected)throws IOException{
         if(i<0||i>2||expected<=0||deleted(w.id)||date(w,i)!=expected)throw new IOException("Sicherung hat sich geändert");
         byte[] bytes=backup(w,i).readFully();
-        if(World.decode(bytes).story!=(w.mode==1))throw new IOException("Falscher Sicherungsmodus");
+        if(decodeLocal(bytes).story!=(w.mode==1))throw new IOException("Falscher Sicherungsmodus");
+        return copy("Kopie "+w.name.substring(0,Math.min(w.name.length(),42)),bytes);
+    }
+    // Versions through 3.5.0 saved emergency copies in filesDir, even for named worlds.
+    private String emergencyPrefix(SavedWorld w){return file(w).getBaseFile().getName()+"-damaged-";}
+    List<Long> emergencyDates(SavedWorld w){
+        List<Long> dates=new ArrayList<>();
+        if(deleted(w.id))return dates;
+        String prefix=emergencyPrefix(w);
+        String[] names=root.list();
+        if(names!=null)for(String name:names)if(name.startsWith(prefix)){
+            try{
+                long time=Long.parseLong(name.substring(prefix.length()));
+                if(time>0&&name.equals(prefix+time)&&new File(root,name).isFile())dates.add(time);
+            }catch(NumberFormatException ignored){}
+        }
+        dates.sort(Collections.reverseOrder());
+        return dates;
+    }
+    byte[] original(SavedWorld w,long time)throws IOException{
+        if(deleted(w.id))throw new IOException("Welt gelöscht");
+        if(time==0)return file(w).readFully();
+        if(time<0)throw new IOException("Ungültige Kopie");
+        return java.nio.file.Files.readAllBytes(new File(root,emergencyPrefix(w)+time).toPath());
+    }
+    SavedWorld recover(SavedWorld w,long time)throws IOException{
+        if(time<=0)throw new IOException("Ungültige Kopie");
+        byte[] bytes=original(w,time);
+        if(decodeLocal(bytes).story!=(w.mode==1))throw new IOException("Falscher Sicherungsmodus");
         return copy("Kopie "+w.name.substring(0,Math.min(w.name.length(),42)),bytes);
     }
     void delete(SavedWorld world)throws IOException{
         // Mark first: a crash, a stale save or a legacy fallback must never resurrect this world.
+        List<Long> dates=emergencyDates(world);
         write(tombstone(world.id),new byte[]{1});erase(world);
+        for(long time:dates)new AtomicFile(new File(root,emergencyPrefix(world)+time)).delete();
     }
     SavedWorld entry(String id) throws IOException {
         try{new SavedWorld(id,"Prüfung","story".equals(id)?1:0);}catch(IllegalArgumentException e){throw new IOException("Ungültige Welt-ID",e);}
@@ -100,9 +141,13 @@ final class WorldLibrary {
         if (("creative".equals(entry.id) || "story".equals(entry.id))
                 && !source.getBaseFile().exists() && !new File(source.getBaseFile() + ".bak").exists())
             return World.fresh(20261025L + entry.mode, entry.mode == 1);
-        World world = World.decode(source.readFully());
+        World world = decodeLocal(source.readFully());
         if (world.story != (entry.mode == 1)) throw new IOException("Weltmodus stimmt nicht überein");
         return world;
+    }
+    private static World decodeLocal(byte[] bytes)throws IOException{
+        try{return World.decode(bytes);}
+        catch(RuntimeException e){throw new IOException("Lesefehler im Spielstand",e);}
     }
     SavedWorld importCopy(String name,byte[] bytes)throws IOException {
         if(bytes==null||bytes.length>WorldTransfer.MAX_WORLD)throw new IOException("Ungültige Weltgröße");
