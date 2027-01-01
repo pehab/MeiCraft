@@ -67,6 +67,10 @@ final class VoxelMesher {
                 heatLookups++;float heat=world.forge.heat(x,y,z);
                 for(int face=0;face<6;face++)if((exposed&(1<<face))!=0){
                     int tile=block>=17?Materials.tile(block):block==16?21:block==13?(heat>0?22:16):block==14?(heat>0?23:17):block==15?18:block;if(block==1)tile=face==2?1:face==3?2:13;if(block==5&&face>=2&&face<=3)tile=14;
+                    if(world.moon&&mode!=-1){
+                        if(block==Materials.POLISHED)tile=39;
+                        if(block==Materials.CRYSTAL)tile=40;
+                    }
                     float atlas=mode==-1?1024f:Materials.ATLAS_WIDTH;float u0=(tile*32+.5f)/atlas,u1=(tile*32+31.5f)/atlas;
                     float shade=Materials.luminous(block)||heat>0?1.2f:SHADE[face];
                     if(block==10&&mode==1)shade=waterCode(blocks,hidden,index,layer,face);

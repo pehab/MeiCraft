@@ -286,7 +286,7 @@ public final class SmokeInstrumentation extends Instrumentation {
     check(PlayActions.choose(game,w,null)==PlayActions.ROCKET,"yellow rocket action");
    });
    runOnMainSync(()->PlayActions.ROCKET.run(game));
-   clickText("Anzug anziehen");clickText("Tanken und starten");
+   clickText("Anzug anziehen");clickText("Testflug");
    runOnMainSync(()->activity.paused=true);
    onGl(game,()->{
     Ships.Hull h=w.ships.aboard(w);
@@ -972,7 +972,43 @@ public final class SmokeInstrumentation extends Instrumentation {
    deleteViaUi(activity,"Gerettete Storywelt",true);
   }
   if(reopened){clickText("Neue Welt");field("Weltname","Neuanfang");field("Seed","12345");clickText("Welt erstellen");awaitWorld(activity,"Neuanfang");check(activity.library.list().size()==1,"new world creation works after deleting every world and restarting");}
+  if(reopened)testMoonTravel(activity,game);
   result.putString("summary","PASS: "+checks+" empty library assertions");finish(Activity.RESULT_OK,result);
+ }
+ void awaitLocation(MainActivity a,boolean moon)throws Exception{
+  for(int n=0;n<240&&(a.busy||a.world.moon!=moon);n++)Thread.sleep(50);
+  check(!a.busy&&a.world.moon==moon&&a.game.world==a.world&&World.decode(a.file.readFully()).moon==moon,"screen and atomic save agree on destination");
+ }
+ void testMoonTravel(MainActivity a,GameView g)throws Exception{
+  phase="moon journey";
+  runOnMainSync(()->a.paused=true);
+  onGl(g,()->{
+   World w=g.world;
+   for(int x=17;x<=23;x++)for(int z=17;z<=23;z++){
+    for(int y=32;y<World.H;y++)w.set(x,y,z,0);
+    w.set(x,31,z,7);
+    if(Math.abs(x-20)<=1&&Math.abs(z-20)<=1){
+     if(x!=20&&z!=20)w.set(x,32,z,Materials.COAL);
+     w.set(x,33,z,9);
+    }
+   }
+   w.set(20,33,21,Materials.EMBER);w.set(20,34,21,8);w.set(20,35,21,8);w.set(20,36,21,14);
+   g.helm.save(w,null,Ships.scan(w,20,33,20,false,true,false,true));
+   w.x=w.z=20.5f;w.y=35.61f;
+  });
+  runOnMainSync(()->PlayActions.ROCKET.run(g));clickText("Anzug anziehen");clickText("Zum Mond");
+  runOnMainSync(()->a.paused=true);
+  onGl(g,()->{
+   World w=g.world;Ships.Hull h=w.ships.aboard(w);
+   check(h!=null&&Float.isFinite(h.bow)&&h.until>g.art.now(),"travel mode selected");
+   h.until=g.art.now()+6000;g.tick(.05f);
+  });
+  awaitLocation(a,true);
+  onGlAfterFrame(g,()->checkGl("moon sky and base"));
+  onGl(g,()->{check(g.world.get(54,19,48)==9,"rover at base");g.world.set(25,34,25,8);});
+  runOnMainSync(a::menu);clickText("Zur Heimat");awaitLocation(a,false);
+  check(a.world.seed==12345&&a.world.get(20,33,21)==Materials.EMBER,"return to existing rocket");
+  check(Moon.cross(World.decode(a.file.readFully())).get(25,34,25)==8,"moon builds persist after returning home");
  }
  void qrPreview(QrTransferActivity receiver,int orientation,int expectedRotation,String screenshot)throws Exception{
   runOnMainSync(()->receiver.setRequestedOrientation(orientation));

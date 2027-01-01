@@ -9,12 +9,13 @@ final class ShipControls {
     int token;
     volatile boolean suited;
     volatile boolean onFlight;
+    long transferTime;
     volatile int driving=-1;
     volatile boolean busy;
     volatile String line="";
     long retry,logAfter;
     ShipControls(GameView game){this.game=game;}
-    void reset(){suited=onFlight=false;driving=-1;line="";retry=0;busy=false;releasing=false;}
+    void reset(){transferTime=0;suited=onFlight=false;driving=-1;line="";retry=0;busy=false;releasing=false;}
     static String motorInfo(World w,Hull h){
         if(h.helicopter)return "↑ senkrecht starten, loslassen zum Schweben. Mit dem Stick fliegen. Über dem Ziel anhalten und ↓ bis zur Landung halten.";
         if(h.plane())return "Ab "+(int)Math.ceil(h.takeoff*3.6f)+" km/h abheben. Stick nach vorn halten und ↑ drücken. Mit ↓ zur Landebahn sinken, dann bremsen.";
@@ -55,11 +56,11 @@ final class ShipControls {
             if(h.until>game.art.now()||h.lift!=0){game.message("Testflug läuft");return;}
             game.activity.paused=true;game.clearInput();
             Kids.Builder dialog=new Kids.Builder(game.activity);
-            dialog.setTitle("Rakete · Testflug");
+            dialog.setTitle(w.moon?"Rakete · Rückflug":"Rakete · Reiseziel");
             String fuel=w.story?"Treibstoff pro Start · 1 Kohleblock (Vorrat "+w.progress.inventory[Materials.COAL]+")":"Treibstoff im Kreativmodus inklusive";
             dialog.setMessage(fuel+"\n"+(suited?"Raumanzug angelegt":"Raumanzug fehlt")+
-                "\n\nAlle aufs Deck! Mitfahrer bekommen ihren Anzug automatisch. Nach 5 Sekunden hebt ihr "+h.rocket.rise+" Blöcke ab und landet wieder hier.");
-            dialog.setPositiveButton(suited?"Tanken und starten":"Anzug anziehen",(d,n)->{
+                "\n\nAlle aufs Deck! Mitfahrer bekommen ihren Anzug automatisch. Beim Testflug landet ihr nach 17 Sekunden wieder hier. Beim ersten Online-Mondflug muss der Weltbesitzer mitfliegen.");
+            dialog.setPositiveButton(suited?"Testflug":"Anzug anziehen",(d,n)->{
                 synchronized(w){
                     if(w!=game.world||w.ships.aboard(w)!=h||busy)return;
                     if(!suited){
@@ -71,8 +72,19 @@ final class ShipControls {
                     catch(IllegalArgumentException ex){game.activity.toast(ex.getMessage());}
                 }
             });
-            dialog.setNeutralButton("Umbau",(d,n)->game.activity.handler.post(()->remove(w,h)));
-            dialog.setNegativeButton("Zurück",null).setOnDismissListener(d->game.activity.resumePlay()).show();
+            if(suited)dialog.setNeutralButton(w.moon?"Zur Heimat":"Zum Mond",(d,n)->{
+                synchronized(w){
+                    if(w!=game.world||w.ships.aboard(w)!=h||busy)return;
+                    try{
+                        Hull next=h.rocket.launch(w,h,game.art.now(),suited);
+                        // Vertical rockets have no steering angle. A finite bow marks travel.
+                        next.bow=0;
+                        save(w,h,next);
+                    }catch(IllegalArgumentException ex){game.activity.toast(ex.getMessage());}
+                }
+            });
+            else dialog.setNeutralButton("Umbau",(d,n)->game.activity.handler.post(()->remove(w,h)));
+            dialog.setNegativeButton("Zurück",(d,n)->suited=false).setOnDismissListener(d->game.activity.resumePlay()).show();
         }
     }
     void manage(World w,Hull h){
@@ -209,7 +221,12 @@ final class ShipControls {
         if(onFlight){
             suited=true;
             game.resetMotion();
-            line="Raumanzug · "+deck.rocket.status(deck.until-now);
+            boolean travel=Float.isFinite(deck.bow);
+            line=(travel?(w.moon?"Heimat":"Mond"):"Raumanzug")+" · "+deck.rocket.status(deck.until-now);
+            if(travel&&deck.until-now<=Rocket.LEG+Rocket.COAST&&deck.until!=transferTime){
+                transferTime=deck.until;
+                game.activity.handler.post(()->game.activity.travel(w));
+            }
             return true;
         }
         if(landed){suited=false;game.resetMotion();game.message("Willkommen zurück am Startplatz!");}

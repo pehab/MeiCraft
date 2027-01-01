@@ -96,6 +96,7 @@ public final class OnlineTerrain {
     }
     static World area(long seed,int x,int z){return area(seed,x,z,1);}
     static World area(long seed,int originX,int originZ,int terrain) {
+        if(terrain==Moon.TERRAIN)return Moon.tile(seed,originX,originZ);
         boolean mosaic=terrain==Horizon.MOSAIC;
         if(mosaic)terrain=10;
         boolean village=terrain>=10&&terrain<=13;

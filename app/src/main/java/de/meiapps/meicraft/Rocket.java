@@ -48,7 +48,7 @@ final class Rocket {
         require(h.deck(w.x,w.y,w.z)&&h.nearHelm(w),"Stell dich auf das Startdeck");
         require(!w.story||w.progress.inventory[Materials.COAL]>0,"Ein Kohleblock als Treibstoff fehlt");
         checkPad(w,h);
-        Hull next=h.copy();next.until=now+DURATION;
+        Hull next=h.copy();next.bow=Float.NaN;next.until=now+DURATION;
         return next;
     }
     static void fuel(Story inventory,Hull old,Hull next){

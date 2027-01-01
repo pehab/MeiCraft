@@ -85,9 +85,34 @@ final class OnlineSession implements AutoCloseable {
         write.put("updateTransforms",transforms);
         return write;
     }
+    boolean moonArrival,provisionMoon;
+    // The home owner creates the companion once. Guests wait for its normal membership
+    // and migration before starting the existing sync engine, never seeding a second world.
+    private boolean prepareMoon()throws Exception{
+        if(!moonArrival)return false;
+        if(!firebase.realtimeEligible)throw new IOException("Mondreise benötigt die Online-Synchronisierung.");
+        if(firebase.get(member(firebase.uid))!=null)return false;
+        if(provisionMoon)return true;
+        boolean joined=false;
+        for(int attempt=0;attempt<12&&!closed;attempt++){
+            try{
+                if(!joined){firebase.commit(new JSONArray().put(memberWrite()));joined=true;}
+                JSONObject root=firebase.get(base());
+                if(root!=null&&FirebaseRest.integer(root.getJSONObject("fields"),"protocol")==6)return false;
+            }catch(FirebaseRest.Failure e){
+                if(e.status!=403&&e.status!=409&&e.status!=412)throw e;
+                if(firebase.get(member(firebase.uid))!=null)joined=true;
+            }
+            Thread.sleep(1500);
+        }
+        throw new IOException("Mondbasis noch nicht bereit. Zuerst muss der Besitzer mitfliegen. Danach in der Heimat unter Transport zur Gruppe zurückkehren.");
+    }
     void start(boolean create,String worldName,int size){
         worker.execute(()->{try{
-            firebase.authenticate();report(activity.getString(R.string.loading_sync),0,0);modern=firebase.realtimeEligible?new OnlineV6(this):new OnlineV5(this);modern.start(create,worldName,size);
+            firebase.authenticate();report(activity.getString(R.string.loading_sync),0,0);modern=firebase.realtimeEligible?new OnlineV6(this):new OnlineV5(this);boolean provision=prepareMoon();
+            if(closed)return;
+            modern.start(create||provision,worldName,size);
+            if(world.moon&&world.collides(world.x,world.y,world.z))world.survival.respawn(world);
             if(closed)return;healthy=true;loading=false;
             activity.runOnUiThread(()->{if(!closed)listener.loaded(world,name);});
             if(firebase.realtimeEligible){realtime=new OnlineRealtime(this);realtime.start();}scheduleNextPoll();

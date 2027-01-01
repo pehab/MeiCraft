@@ -108,7 +108,7 @@ final class GameView {
             if((!w.online||online.canMove(w.x,w.z+vz*step))&&!w.collides(w.x,w.y,w.z+vz*step))w.z+=vz*step;
             else vz=pushZ=0;
             boolean swimming=w.get((int)Math.floor(w.x),(int)Math.floor(w.y-1.55f),(int)Math.floor(w.z))==10;
-            if(w.flying){velocityY=vertical*5.5f+pushY;}else if(swimming){velocityY=vertical>0?7:Math.max(-1.8f,velocityY-3*step);}else{if(vertical>0&&grounded){velocityY=7;grounded=false;}velocityY=Math.max(-20,velocityY-20*step);}
+            if(w.flying){velocityY=vertical*5.5f+pushY;}else if(swimming){velocityY=vertical>0?7:Math.max(-1.8f,velocityY-3*step);}else{if(vertical>0&&grounded){velocityY=7;grounded=false;}velocityY=Math.max(-20,velocityY-(w.moon?Moon.GRAVITY:20)*step);}
             float yy=w.y+velocityY*step;if(!w.collides(w.x,yy,w.z)){w.y=yy;grounded=false;}else{grounded=velocityY<0;velocityY=pushY=0;}
             if(portals&&art.cross(w,vx,velocityY,vz))break;
             // Keep the launch in midair, brake quickly when landing or swimming.
@@ -133,7 +133,7 @@ final class GameView {
             }
         }
         boolean beforeRainbow=w.weather.rainbow;
-        w.weather.tick(w.seed,time);
+        if(!w.moon)w.weather.tick(w.seed,time);
         if(w.online){
             OnlineRealtime live=online.realtime;
             w.horizon.setting=live==null?0:live.season;
@@ -141,13 +141,13 @@ final class GameView {
             int legacy=map.prefs.getInt("season:"+map.worldKey(w,null),0);
             w.horizon.setting=legacy>=0&&legacy<Horizon.MONTHS.length?legacy:0;
         }
-        w.horizon.season=Horizon.seasonAt(w.horizon.setting,time);
+        w.horizon.season=w.moon?0:Horizon.seasonAt(w.horizon.setting,time);
         if(w.home.wakeUntil>time&&w.home.wakeUntil-time<=720000){
             if(w.online)w.weather.solarTime=0;
             else if(!w.story)w.weather.dusk=0;
         }
         if(w.village!=null)w.village.tick(w,time);
-        w.wildlife.tick(w,time);
+        if(!w.moon)w.wildlife.tick(w,time);
         if(!beforeRainbow&&w.weather.rainbow&&w.wildlife.bow!=null)
             message("Regenbogen! Schau auf die Weltkarte unter Ziele.");
         if(w.adventure!=null){
@@ -183,7 +183,7 @@ final class GameView {
             scale=Math.min((getWidth()-left-right)/designW,(getHeight()-top-bottom)/designH);offsetX=left+(getWidth()-left-right-designW*scale)/2;offsetY=top+(getHeight()-top-bottom-designH*scale)/2;
         }
         @Override protected void onDraw(Canvas c){World drawing=world;if(drawing==null)return;synchronized(drawing){super.onDraw(c);long flash=art.flash-System.currentTimeMillis();if(flash>0)c.drawColor(((int)Math.min(160,flash/2)<<24)|0x99edff);layoutHud();c.save();c.translate(offsetX,offsetY);c.scale(scale,scale);
-            box(c,20,16,221,55,0xbb153d42);text(c,"meiCraft",34,41,23,0xffffdb76);text(c,world.online?"ONLINE · "+Story.TOOLS[world.progress.tool()]:world.story?"STORY · "+Story.TOOLS[world.progress.tool()]:"OFFLINE · KREATIV",35,59,11,0xffd1e8e6);
+            box(c,20,16,221,55,0xbb153d42);text(c,"meiCraft",34,41,23,0xffffdb76);text(c,world.moon?"MOND · "+(world.online?"ONLINE":"OFFLINE"):world.online?"ONLINE · "+Story.TOOLS[world.progress.tool()]:world.story?"STORY · "+Story.TOOLS[world.progress.tool()]:"OFFLINE · KREATIV",35,59,11,0xffd1e8e6);
             box(c,designW-93,18,72,49,0xcc153d42);center(c,"☰",designW-57,51,25,Color.WHITE);
             World w=world;int[] hit=target;
             if(showPlayerHints)for(VoxelRenderer.PlayerLabel label:renderer.petLabels){
@@ -204,15 +204,15 @@ final class GameView {
             String route=map.route(w,online);
             if(route!=null){float top=w.online?116:w.story?(designW<960?174:132):80;
                 box(c,20,top,268,31,0xdd153d42);text(c,route,30,top+21,14,0xffffdb76);}
-            if(hit!=null){box(c,(designW-266)/2,designW<960?132:20,266,31,0x99152c32);center(c,(w.nature.spring(hit[0],hit[1],hit[2])?"Lavaquelle · nachfüllbar":w.nature.stream(hit[0],hit[1],hit[2])?World.NAMES[w.get(hit[0],hit[1],hit[2])]+" · fließend":World.NAMES[w.get(hit[0],hit[1],hit[2])]+(w.forge.heat(hit[0],hit[1],hit[2])>0?" · glüht "+Math.round(w.forge.heat(hit[0],hit[1],hit[2])*100)+" %":"")),designW/2,designW<960?153:41,15,Color.WHITE);}
+            if(hit!=null){box(c,(designW-266)/2,designW<960?132:20,266,31,0x99152c32);center(c,(w.nature.spring(hit[0],hit[1],hit[2])?"Lavaquelle · nachfüllbar":w.nature.stream(hit[0],hit[1],hit[2])?Moon.label(w,w.get(hit[0],hit[1],hit[2]))+" · fließend":Moon.label(w,w.get(hit[0],hit[1],hit[2]))+(w.forge.heat(hit[0],hit[1],hit[2])>0?" · glüht "+Math.round(w.forge.heat(hit[0],hit[1],hit[2])*100)+" %":"")),designW/2,designW<960?153:41,15,Color.WHITE);}
             float cx=(getWidth()/2f-offsetX)/scale,cy=(getHeight()/2f-offsetY)/scale;p.setColor(0xddffffff);p.setStrokeWidth(2);c.drawLine(cx-10,cy,cx-3,cy,p);c.drawLine(cx+3,cy,cx+10,cy,p);c.drawLine(cx,cy-10,cx,cy-3,p);c.drawLine(cx,cy+3,cx,cy+10,p);
-            if(helm.onFlight){
+            if(helm.onFlight||w.moon){
                 box(c,6,6,designW-12,7,0xcc79ddf4);
                 box(c,6,designH-13,designW-12,7,0xcc79ddf4);
                 box(c,6,6,7,designH-12,0xaa427992);
                 box(c,designW-13,6,7,designH-12,0xaa427992);
                 box(c,designW/2-85,86,170,28,0xee162e40);
-                center(c,"VISIER  ·  AKTIV",designW/2,105,14,0xffacffec);
+                center(c,w.moon?"MOND  ·  ⅙ G":"VISIER  ·  AKTIV",designW/2,105,14,0xffacffec);
             }
             if(!helm.line.isEmpty()){
                 box(c,designW/2-170,designH-132,340,36,0xe6153d42);
@@ -256,7 +256,7 @@ final class GameView {
             c.restore();if(bar.offset>0)center(c,"‹",barX+4,barY+33,22,Color.WHITE);if(bar.offset<bar.max())center(c,"›",barX+444,barY+33,22,Color.WHITE);
             box(c,paletteX,barY,49,52,0xbb193c43);center(c,"…",paletteX+24,barY+32,25,Color.WHITE);
             int tool=rail.tool;
-            center(c,tool>=0?rail.hint(tool):art.spraying?"Sprühdose · "+art.name:World.NAMES[w.selected]+(w.story?" ("+w.progress.inventory[w.selected]+")":"")+"  ·  "+(w.flying?"Fliegen":"Laufen"),designW/2,barY-14,14,Color.WHITE);
+            center(c,tool>=0?rail.hint(tool):art.spraying?"Sprühdose · "+art.name:Moon.label(w,w.selected)+(w.story?" ("+w.progress.inventory[w.selected]+")":"")+"  ·  "+(w.flying?"Fliegen":"Laufen"),designW/2,barY-14,14,Color.WHITE);
             if(w.story&&!w.online){
                 box(c,designW-310,80,290,48,0xcc153d42);
                 center(c,w.survival.phase()+" · "+w.survival.secondsToChange()+" s · Gegner "+(w.survival.enemiesEnabled?w.survival.mobs.size():"aus"),designW-165,99,12,Color.WHITE);

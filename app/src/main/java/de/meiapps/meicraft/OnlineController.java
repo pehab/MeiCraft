@@ -56,7 +56,34 @@ final class OnlineController {
         try{android.content.SharedPreferences prefs=activity.getSharedPreferences("online-worlds",0);JSONObject saved=new JSONObject(prefs.getString("worlds","{}"));saved.remove(id);prefs.edit().putString("worlds",saved.toString()).apply();activity.toast("Eintrag aus der Liste entfernt.");}
         catch(JSONException e){activity.toast("Weltenliste konnte nicht gelesen werden.");}
     }
+    void travel(World from){
+        OnlineSession current=session;
+        if(current==null||current.world!=from||current.closed||current.pending||!current.healthy||current.streaming){
+            activity.toast("Warte auf die Verbindung und versuche es unter Transport erneut.");return;
+        }
+        android.content.SharedPreferences prefs=activity.getSharedPreferences("moon-routes",0);
+        OnlineWorld destination;
+        boolean provision=false;
+        String label="";
+        if(from.moon){
+            String parent=prefs.getString(current.invitation.id,null);
+            if(parent==null){activity.toast("Öffne deine Heimatwelt über die Online-Welten.");return;}
+            destination=new OnlineWorld(parent,"00000000000000000000000000000000");
+        }else{
+            destination=current.invitation.satellite();
+            // The route stores IDs only. Normal membership checks still apply on both sides.
+            prefs.edit().putString(destination.id,current.invitation.id).apply();
+            provision=current.owner();
+            label="Mond · "+current.name.substring(0,Math.min(39,current.name.length()));
+        }
+        String player=current.playerName;
+        leave();
+        connect(destination,player,false,label,2,true,provision);
+    }
     void connect(OnlineWorld invitation,String player,boolean create,String name,int side){
+        connect(invitation,player,create,name,side,false,false);
+    }
+    private void connect(OnlineWorld invitation,String player,boolean create,String name,int side,boolean journey,boolean provision){
         if(active()||activity.busy)return;
         activity.save();localWorld=activity.world;localEntry=activity.active;localFile=activity.file;localSlot=activity.slot;
         activity.busy=true;activity.paused=true;
@@ -109,6 +136,8 @@ final class OnlineController {
                 }
             });session=next;
             progress=new Kids.Builder(activity).setTitle("Online-Welt wird geladen").setView(panel).setCancelable(false).setNegativeButton("Abbrechen",(d,n)->leave()).show();
+            next.moonArrival=journey&&invitation.lunar();
+            next.provisionMoon=provision;
             next.start(create,name,side);
         }catch(Exception e){leave();activity.toast("Firebase-Konfiguration konnte nicht geladen werden.");}
     }

@@ -63,7 +63,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         GLES20.glGenTextures(1,ids,0);texture=ids[0];GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,texture);
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_NEAREST);GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_NEAREST);
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_S,GLES20.GL_CLAMP_TO_EDGE);GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_CLAMP_TO_EDGE);
-        try(java.io.InputStream stream=view.getContext().getAssets().open("blocks.png")){Bitmap bitmap=BitmapFactory.decodeStream(stream);GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,bitmap,0);bitmap.recycle();}catch(Exception e){throw new IllegalStateException(e);}
+        try(java.io.InputStream stream=view.getContext().getAssets().open("blocks.png")){BitmapFactory.Options opts=new BitmapFactory.Options();opts.inMutable=true;Bitmap bitmap=BitmapFactory.decodeStream(stream,null,opts);moonTiles(bitmap);GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,bitmap,0);bitmap.recycle();}catch(Exception e){throw new IllegalStateException(e);}
         GLES20.glEnable(GLES20.GL_DEPTH_TEST);GLES20.glEnable(GLES20.GL_CULL_FACE);GLES20.glCullFace(GLES20.GL_BACK);GLES20.glFrontFace(GLES20.GL_CCW);
         last=System.nanoTime();
     }
@@ -114,6 +114,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             float overcast=world.weather.cloud;
             skyR*=1-.15f*overcast;skyG*=1-.32f*overcast;skyB*=1-.33f*overcast;
             daylight*=1-.18f*overcast-.08f*world.weather.rain;
+            if(world.moon){skyR=.009f;skyG=.015f;skyB=.057f;daylight=.94f;}
             GLES20.glClearColor(skyR,skyG,skyB,1);GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
             float dx=-(float)Math.sin(world.yaw)*(float)Math.cos(world.pitch),dy=(float)Math.sin(world.pitch),dz=-(float)Math.cos(world.yaw)*(float)Math.cos(world.pitch);
             float eyeHeight=world.y-(world.home.seat<0?0:.38f);
@@ -569,7 +570,44 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             }
         }
     }
+    // The two unused atlas slots follow the existing material tiles.
+    static void moonTiles(Bitmap atlas){
+        for(int x=0;x<32;x++)for(int y=0;y<32;y++){
+            int grain=Moon.hash(182,x,y)%19;
+            int shade=155+grain;
+            for(int i=1;i<=5;i++){
+                int dx=x-Moon.hash(34,i,0)%32,dy=y-Moon.hash(66,i,1)%32;
+                int r=dx*dx+dy*dy;
+                if(r<3+i*2)shade+=dy>0?16:-28;
+            }
+            atlas.setPixel(39*32+x,y,android.graphics.Color.rgb(shade-6,shade,shade+12));
+            int gem=0xff4b5067+grain*0x010101;
+            if(Math.abs(x-11)*2+Math.abs(y-14)<13||Math.abs(x-23)*2+Math.abs(y-22)<9)
+                gem=x<11||x>21?0xffab8cfe:0xffe6d9ff;
+            atlas.setPixel(40*32+x,y,gem);
+        }
+    }
+    // A fixed star field and a stepped blue Earth, relative to the viewer.
+    void lunarSky(){
+        for(int i=1;i<=128;i++){
+            int h=Moon.hash(400,i,0);
+            float a=world.x+(h%101-50),b=world.y+10+(h/101%42),c=world.z+(h/4242%101-50);
+            if(!frustum.intersects(a,b,c,a+.2f,b+.2f,c+.2f))continue;
+            float size=i%7==0?.17f:.09f;
+            actorPart(a,b,c,0,0,0,0,size,size,size,i%5==0?0xffdda1:0xc2dcff);
+        }
+        float x=world.x+8,y=world.y+15,z=world.z-36;
+        if(!frustum.intersects(x-5,y-5,z-5,x+5,y+5,z+5))return;
+        for(int row=-5;row<=5;row++)for(int col=-5;col<=5;col++){
+            int r=row*row+col*col;
+            if(r>30)continue;
+            int color=Math.abs(row)==5||row==2&&col<1||row==-3&&col>=1?0xe2f7ff:
+                (col+2)*(col+2)+(row-1)*(row-1)<6||col>1&&row<1&&r<15?0x4abc89:r>23?0x72cbea:0x287ad5;
+            actorPart(x,y,z,0,col*.72f,row*.72f,.22f*(float)Math.sqrt(31-r),.73f,.73f,.48f,color);
+        }
+    }
     void drawWeather(){
+        if(world.moon){lunarSky();return;}
         if(world.online){
             float time=world.weather.solarTime;
             boolean moon=time>=465&&time<705;

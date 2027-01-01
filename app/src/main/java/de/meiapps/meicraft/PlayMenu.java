@@ -97,11 +97,12 @@ final class PlayMenu {
     void main(OnlineSession s){
         Page p=new Page(s==null?a.active.label():s.name+" · Online",true);
         p.row("Weiterbauen","Zurück in die Welt",null,0xffffdb76);
+        if(world.moon)p.tile("earth","Zur Heimat","Mondbasis speichern und ohne Rakete zurückkehren",()->a.travel(world),0xff315987);
         p.tile("homePoint","Unsere Welt","Zuhause, Reisen, Jahreszeiten und Schätze",()->new JourneyMenu(this).open(),0xff32634d);
         p.row("Weltkarte","Orte markieren und Ziele finden",g.map::open);
         p.tile("fun0","Spiel und Spaß","Spielgeräte, Rennen, Fußball und Verstecken",()->new PlaygroundMenu(this).open(),0xff704084);
-        p.tile("village","Dorf","Bewohner finden, tauschen und helfen",()->new VillageMenu(this).open(),0xff476328);
-        p.tile("treasure","Schatzkarte","Ziele suchen und Schalterrätsel lösen",()->new TreasureHunt(g).open(),0xff77532e);
+        if(!world.moon)p.tile("village","Dorf","Bewohner finden, tauschen und helfen",()->new VillageMenu(this).open(),0xff476328);
+        if(!world.moon)p.tile("treasure","Schatzkarte","Ziele suchen und Schalterrätsel lösen",()->new TreasureHunt(g).open(),0xff77532e);
         p.row("Entdeckerbuch",g.book.summary(),g.book::open);
         p.row("Mein Zoo","Gesammelte Tiere ins Gehege setzen",()->new PetControls(g).zoo());
         p.tile("train","Transport","Fahrzeuge, Züge, Schiffe und Flugschule",()->new TransportControls(g).open(),0xff275780);

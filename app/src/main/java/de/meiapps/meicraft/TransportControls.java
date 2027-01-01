@@ -14,6 +14,14 @@ final class TransportControls {
         synchronized(w){
             if(w.tracks.ride.active()||w.boat.active||g.helm.driving>=0){error("Zuerst aussteigen oder Steuer abgeben.");return;}
             PlayMenu.Page page=menu.new Page("Transport");
+            if(w.moon){
+                page.tile("earth","Zur Heimat","Auch ohne Rakete zurückkehren",()->a.travel(w),0xff315987);
+                page.tile("book","Mondbasis","Rückflug, Rohstoffe und Mondfahrzeug",this::moonGuide,0xff534782);
+            }else if(w.online&&a.online!=null&&a.online.session!=null){
+                String moon=a.online.session.invitation.satellite().id;
+                if(a.getSharedPreferences("moon-routes",0).contains(moon))
+                    page.tile("rocket","Zur Reisegruppe","Nach einer Unterbrechung wieder zum Mond",()->a.travel(w),0xff534782);
+            }
             Ships.Hull h=w.ships.aboard(w);
             if(h!=null&&h.rocket!=null){
                 page.tile("rocket","Rakete","Raumanzug, Treibstoff und Countdown",g.helm::menu,0xff315987);
@@ -46,13 +54,20 @@ final class TransportControls {
             page.row("Zurück zum Spiel","",null);page.show();
         }
     }
+    void moonGuide(){
+        lesson("Mondbasis",
+            "Am goldenen Rand der Basis liegt der Landeplatz. Hier springst du bei einem Sechstel der Schwerkraft höher. Der Raumanzug bleibt aktiv.\n\n"+
+            "Bei X 54, Z 48 steht ein Mondfahrzeug. Ziele auf das mittlere Brett und wähle Transport → Fahrzeug festlegen. Bei X 42 liegen Kohleblöcke. Grabe unter Mondstein nach Kristallen, Erz und Glutstein.\n\n"+
+            "Die Rückrakete steht bei X 48, Z 48. Lege in der Deckmitte den Steuerblock fest und wähle nach dem Anziehen »Zur Heimat«. Ohne Rakete geht es über Menü → Zur Heimat. Online haben beide Welten eigene Vorräte.");
+    }
     void flightSchool(){
         PlayMenu.Page page=menu.new Page("Flugschule");
         page.tile("rocket","Rakete","Bauplan und gemeinsamer Testflug",()->lesson("Rakete · Testflug",
             "1. Stelle vier Kohleblöcke an die Ecken eines 3 × 3 Feldes auf ebenem Boden. Lass den Himmel darüber frei.\n\n"+
             "2. Baue direkt darauf ein Deck aus 3 × 3 Brettern. Ersetze das hintere mittlere Brett durch Glutstein. Setze darauf zwei Glasblöcke und oben einen Eisenblock. Entferne alle Stützen.\n\n"+
             "3. Ziele auf die Deckmitte. Wähle Transport → Rakete → Steuerblock festlegen. Alle steigen auf das Deck.\n\n"+
-            "4. Tippe auf den gelben Knopf »Rakete«, dann auf »Anzug anziehen« und »Tanken und starten«. In Story und online brauchst du einen weiteren Kohleblock. Mitfahrer bekommen ihren Anzug automatisch. Nach dem Countdown fliegt ihr hoch und landet wieder am Startplatz."),0xff534782);
+            "4. Tippe auf den gelben Knopf »Rakete«, dann auf »Anzug anziehen« und »Zum Mond« oder »Testflug«. In Story und online kostet der Start einen Kohleblock. Beim ersten Online-Mondflug muss der Besitzer mitfliegen. Alle an Bord reisen mit."),0xff534782);
+        page.tile("earth","Mondbasis","Mondfahrzeug, Kristalle und Rückflug",this::moonGuide,0xff315987);
         page.tile("airship","Ballon und Luftschiff","Mit Kristallen schweben und mit Glutstein fahren.",()->lesson("Ballon und Luftschiff",
             "1. Baue auf einer Hilfsstütze eine Plattform aus 3 mal 3 Brettern. Setze an eine Ecke einen Kristall auf das Deck. Ein Kristall trägt bis zu 16 Blöcke, sich selbst mitgezählt. Er muss höher als der Steuerblock sitzen.\n\n"+
             "2. Für einen Ballon bist du fertig. Für ein Luftschiff ersetze ein äußeres Brett durch einen Glutstein. Entferne alle Stützen. Die Plattform muss frei schweben.\n\n"+
