@@ -899,6 +899,17 @@ public final class SmokeInstrumentation extends Instrumentation {
   check(refused&&java.util.Arrays.equals(broken,isolated.original(backupSource,12345))&&java.util.Arrays.equals(snapshot,isolated.file(backupSource).readFully()),"unreadable emergency file remains exportable without touching current save");
   isolated.delete(backupSource);isolated.delete(restoredCopy);
   check(!emergency.exists()&&isolated.emergencyDates(backupSource).isEmpty(),"deleted world cannot be recovered via emergency file");
+  java.nio.file.Files.write(emergency.toPath(),snapshot);
+  java.nio.file.Files.write(new File(root,"world.mcworld-damaged-777").toPath(),broken);
+  java.nio.file.Files.write(new File(root,"story.mcworld-damaged-invalid").toPath(),broken);
+  java.util.List<WorldLibrary.LostCopy> found=isolated.findLostCopies();
+  check(found.size()==1&&found.get(0).id.equals(backupSource.id),"manual search excludes nondeleted and malformed files");
+  SavedWorld rescued=isolated.restoreLost(found.get(0));
+  check(!worldExists(isolated,backupSource.id)&&!rescued.id.equals(backupSource.id)&&java.util.Arrays.equals(snapshot,isolated.file(rescued).readFully()),"manual recovery preserves deletion and original bytes");
+  isolated.delete(rescued);
+  java.nio.file.Files.write(emergency.toPath(),broken);
+  refused=false;try{isolated.restoreLost(found.get(0));}catch(IOException expected){refused=true;}
+  check(refused&&java.util.Arrays.equals(broken,isolated.lostBytes(found.get(0))),"unreadable lost copy remains exportable");
   check(isolated.backups(backupSource).isEmpty()&&isolated.date(backupSource,0)==0,"cleanup backups");
   isolated.delete(creative);check(isolated.list().size()==1&&!isolated.file(creative).getBaseFile().exists()&&!new File(root,"world.mcworld.bak").exists(),"legacy deletion removes the default save and its backup");
   WorldLibrary.write(isolated.file(creative),snapshot);check(isolated.list().size()==1,"a stale default-world snapshot cannot recreate a deleted world");
@@ -921,6 +932,13 @@ public final class SmokeInstrumentation extends Instrumentation {
    activity.disk.submit(()->{}).get(30,TimeUnit.SECONDS);
    check(activity.file==null&&activity.active==null&&activity.world==null&&java.util.Arrays.equals(truncated,activity.library.original(broken,0)),"failed startup leaves autosave detached and original intact");
    activity.library.delete(broken);
+   File oldStory=new File(activity.getFilesDir(),"story.mcworld-damaged-1024");
+   java.nio.file.Files.write(oldStory.toPath(),World.fresh(4711,true).encode());
+   clickText("Welten verwalten");clickText("Notkopien suchen");clickText("Storywelt");clickText("Als Kopie öffnen");
+   awaitWorld(activity,"Gerettete Storywelt");
+   check(activity.world.seed==4711&&activity.world.story&&!worldExists(activity.library,"story")&&oldStory.exists(),"manual recovery of legacy story from empty menu");
+   java.nio.file.Files.delete(oldStory.toPath());
+   deleteViaUi(activity,"Gerettete Storywelt",true);
   }
   if(reopened){clickText("Neue Welt");field("Weltname","Neuanfang");field("Seed","12345");clickText("Welt erstellen");awaitWorld(activity,"Neuanfang");check(activity.library.list().size()==1,"new world creation works after deleting every world and restarting");}
   result.putString("summary","PASS: "+checks+" empty library assertions");finish(Activity.RESULT_OK,result);

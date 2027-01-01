@@ -92,6 +92,51 @@ final class WorldLibrary {
         if(decodeLocal(bytes).story!=(w.mode==1))throw new IOException("Falscher Sicherungsmodus");
         return copy("Kopie "+w.name.substring(0,Math.min(w.name.length(),42)),bytes);
     }
+    // 3.5.0 removed metadata and checkpoints on deletion, but left startup copies.
+    static final class LostCopy {
+        final String id;
+        final long time;
+        private LostCopy(String id,long time){this.id=id;this.time=time;}
+        String label(){
+            String name=id.equals("story")?"Storywelt":id.equals("creative")?"Kreativwelt":"Welt "+id.substring(0,8);
+            return name+" · "+java.text.DateFormat.getDateTimeInstance().format(new Date(time));
+        }
+        private String filename(){
+            String stem=id.equals("creative")?"world":id;
+            return stem+".mcworld-damaged-"+time;
+        }
+    }
+    List<LostCopy> findLostCopies()throws IOException{
+        String[] files=root.list();
+        if(files==null)throw new IOException("Weltenordner nicht lesbar");
+        List<LostCopy> found=new ArrayList<>();
+        String marker=".mcworld-damaged-";
+        for(String filename:files){
+            int pos=filename.indexOf(marker);
+            if(pos<1)continue;
+            String stem=filename.substring(0,pos);
+            String id=stem.equals("world")?"creative":stem;
+            try{
+                new SavedWorld(id,"Prüfung",id.equals("story")?1:0);
+                long time=Long.parseLong(filename.substring(pos+marker.length()));
+                LostCopy item=new LostCopy(id,time);
+                if(time>0&&item.filename().equals(filename)&&deleted(id)&&new File(root,filename).isFile())found.add(item);
+            }catch(IllegalArgumentException ignored){/* Unrelated file. */}
+        }
+        found.sort((a,b)->Long.compare(b.time,a.time));
+        return found;
+    }
+    byte[] lostBytes(LostCopy item)throws IOException{
+        if(!deleted(item.id))throw new IOException("Kopie nicht verfügbar");
+        return java.nio.file.Files.readAllBytes(new File(root,item.filename()).toPath());
+    }
+    SavedWorld restoreLost(LostCopy item)throws IOException{
+        byte[] bytes=lostBytes(item);
+        World decoded=decodeLocal(bytes);
+        if(item.id.equals("story")&&!decoded.story||item.id.equals("creative")&&decoded.story)
+            throw new IOException("Weltmodus stimmt nicht überein");
+        return copy(decoded.story?"Gerettete Storywelt":"Gerettete Kreativwelt",bytes);
+    }
     void delete(SavedWorld world)throws IOException{
         // Mark first: a crash, a stale save or a legacy fallback must never resurrect this world.
         List<Long> dates=emergencyDates(world);
