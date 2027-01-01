@@ -887,7 +887,18 @@ public final class SmokeInstrumentation extends Instrumentation {
   check(isolated.backups(backupSource).size()==1,"automatic snapshot");
   SavedWorld restoredCopy=isolated.restore(backupSource,0,isolated.date(backupSource,0));
   check(!restoredCopy.id.equals(backupSource.id)&&java.util.Arrays.equals(snapshot,isolated.file(restoredCopy).readFully()),"restore as independent copy");
+  File emergency=new File(root,isolated.file(backupSource).getBaseFile().getName()+"-damaged-12345");
+  java.nio.file.Files.write(emergency.toPath(),snapshot);
+  check(isolated.emergencyDates(backupSource).equals(java.util.Collections.singletonList(12345L))&&isolated.emergencyDates(creative).isEmpty(),"old emergency files belong to just one world");
+  SavedWorld recovered=isolated.recover(backupSource,12345);
+  check(!recovered.id.equals(backupSource.id)&&java.util.Arrays.equals(snapshot,isolated.file(recovered).readFully()),"emergency restore makes an independent copy");
+  isolated.delete(recovered);
+  byte[] broken={31,-117,8};
+  java.nio.file.Files.write(emergency.toPath(),broken);
+  boolean refused=false;try{isolated.recover(backupSource,12345);}catch(IOException expected){refused=true;}
+  check(refused&&java.util.Arrays.equals(broken,isolated.original(backupSource,12345))&&java.util.Arrays.equals(snapshot,isolated.file(backupSource).readFully()),"unreadable emergency file remains exportable without touching current save");
   isolated.delete(backupSource);isolated.delete(restoredCopy);
+  check(!emergency.exists()&&isolated.emergencyDates(backupSource).isEmpty(),"deleted world cannot be recovered via emergency file");
   check(isolated.backups(backupSource).isEmpty()&&isolated.date(backupSource,0)==0,"cleanup backups");
   isolated.delete(creative);check(isolated.list().size()==1&&!isolated.file(creative).getBaseFile().exists()&&!new File(root,"world.mcworld.bak").exists(),"legacy deletion removes the default save and its backup");
   WorldLibrary.write(isolated.file(creative),snapshot);check(isolated.list().size()==1,"a stale default-world snapshot cannot recreate a deleted world");
@@ -902,6 +913,15 @@ public final class SmokeInstrumentation extends Instrumentation {
   }
   check(activity.homeVisible&&activity.paused&&activity.active==null&&activity.world==null&&game.world==null,"empty library remains at home without an active world");
   check(activity.library.list().isEmpty(),"deleted worlds do not reappear after restart");
+  if(reopened){
+   SavedWorld broken=SavedWorld.create("Unlesbar",0);
+   byte[] truncated={31,-117,8};
+   activity.library.describe(broken);WorldLibrary.write(activity.library.file(broken),truncated);
+   runOnMainSync(()->{check(activity.loadInitial(broken)!=null,"startup reports unreadable save");activity.save();});
+   activity.disk.submit(()->{}).get(30,TimeUnit.SECONDS);
+   check(activity.file==null&&activity.active==null&&activity.world==null&&java.util.Arrays.equals(truncated,activity.library.original(broken,0)),"failed startup leaves autosave detached and original intact");
+   activity.library.delete(broken);
+  }
   if(reopened){clickText("Neue Welt");field("Weltname","Neuanfang");field("Seed","12345");clickText("Welt erstellen");awaitWorld(activity,"Neuanfang");check(activity.library.list().size()==1,"new world creation works after deleting every world and restarting");}
   result.putString("summary","PASS: "+checks+" empty library assertions");finish(Activity.RESULT_OK,result);
  }
@@ -1022,6 +1042,7 @@ public final class SmokeInstrumentation extends Instrumentation {
   for(int i=0;i<100&&activity.busy;i++)Thread.sleep(50);
   check(!activity.busy&&activity.active.id.equals(castle)&&game.world.get(30,35,30)==7,"failed loading keeps the open world intact");
   check(!activity.library.file(missing).getBaseFile().exists(),"failed loading does not create an empty save");
+  clickText("Zurück");waitForIdleSync();
  }
  void testReopened(MainActivity activity,GameView game,Bundle result)throws Exception{
    check(activity.active.name.equals("Burg am See")&&game.world.seed==445566,"process restart reopens the last selected named world");
