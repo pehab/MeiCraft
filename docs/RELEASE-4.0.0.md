@@ -6,7 +6,7 @@ Der Mond gehört zu eurer Heimatwelt. Spielt online mit derselben Version auf al
 
 1. Baue eine [Rakete](RELEASE-3.6.0.md). Den Plan findest du unter **Transport → Flugschule → Rakete**.
 2. Alle Mitreisenden stellen sich auf das Deck. Eine Person tippt am Steuerblock auf **Rakete → Anzug anziehen → Zum Mond**. Der Start kostet in der Story und online einen Kohleblock. **Testflug** landet wie bisher wieder am selben Platz.
-3. Der Countdown läuft fünf Sekunden. Oben wechselt das Spiel zum Mond. Dort bleibt der Anzug an. Wische nach oben, um den Sternenhimmel und die Erde zu sehen.
+3. Der Countdown läuft fünf Sekunden. Nach dem Abheben siehst du deine eigene Rakete von außen. Wische, um sie von allen Seiten anzuschauen. Beim Mondflug wird die Erde kleiner und der Mond kommt näher. Danach landest du auf dem Mond. Dort bleibt der Anzug an. Wische nach oben, um den Sternenhimmel und die Erde zu sehen.
 
 ## Mondbasis
 

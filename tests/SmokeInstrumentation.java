@@ -292,12 +292,12 @@ public final class SmokeInstrumentation extends Instrumentation {
     Ships.Hull h=w.ships.aboard(w);
     check(h!=null&&h.until>game.art.now()&&game.helm.suited,"launch registered");
     h.until=game.art.now()+6000;game.tick(.05f);
-    check(game.helm.onFlight&&w.y>40&&game.helm.line.contains("Aussicht"),"test flight carries local player");
+    check(game.helm.exterior==h&&game.helm.onFlight&&w.y>40&&game.helm.line.contains("Aussicht"),"test flight carries local player");
    });
    onGlAfterFrame(game,()->checkGl("rocket flight"));
    onGl(game,()->{
     w.ships.aboard(w).until=game.art.now()-1;game.tick(.05f);
-    check(!game.helm.onFlight&&Math.abs(w.y-28.61f)<.05f,"automatic return");
+    check(game.helm.exterior==null&&!game.helm.onFlight&&Math.abs(w.y-28.61f)<.05f,"automatic return");
    });
   }finally{
    onGl(game,()->{activity.world=original;game.replace(original);game.lookOnly=look;});
@@ -1002,6 +1002,8 @@ public final class SmokeInstrumentation extends Instrumentation {
    World w=g.world;Ships.Hull h=w.ships.aboard(w);
    check(h!=null&&Float.isFinite(h.bow)&&h.until>g.art.now(),"travel mode selected");
    h.until=g.art.now()+6000;g.tick(.05f);
+   check(g.helm.exterior==h,"outbound before transfer");
+   h.until=g.art.now()+4000;g.tick(.05f);
   });
   awaitLocation(a,true);
   onGlAfterFrame(g,()->checkGl("moon sky and base"));

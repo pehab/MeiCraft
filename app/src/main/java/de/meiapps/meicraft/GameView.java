@@ -77,7 +77,10 @@ final class GameView {
         return true;
     }
     void tick(float dt){World w=world;OnlineSession online=activity.online==null?null:activity.online.session;if(w.online&&(online==null||online.loading))return;float tx,ty;synchronized(inputLock){tx=turnX;ty=turnY;turnX=turnY=0;}
-        if(w.tracks.ride.active()){
+        if(helm.exterior!=null){
+            helm.orbitYaw+=tx*.008f;
+            helm.orbitPitch=Math.max(-.8f,Math.min(.8f,helm.orbitPitch+ty*.006f));
+        }else if(w.tracks.ride.active()){
             if(tx!=0||ty!=0)w.tracks.ride.look(w,-tx*.004f,-ty*.004f);
         }else{
             if(helm.driving<0)w.yaw-=tx*.004f;if(w.online)w.yaw=(float)Math.IEEEremainder(w.yaw,Math.PI*2);w.pitch=Math.max(-1.48f,Math.min(1.48f,w.pitch-ty*.004f));
@@ -183,6 +186,30 @@ final class GameView {
             scale=Math.min((getWidth()-left-right)/designW,(getHeight()-top-bottom)/designH);offsetX=left+(getWidth()-left-right-designW*scale)/2;offsetY=top+(getHeight()-top-bottom-designH*scale)/2;
         }
         @Override protected void onDraw(Canvas c){World drawing=world;if(drawing==null)return;synchronized(drawing){super.onDraw(c);long flash=art.flash-System.currentTimeMillis();if(flash>0)c.drawColor(((int)Math.min(160,flash/2)<<24)|0x99edff);layoutHud();c.save();c.translate(offsetX,offsetY);c.scale(scale,scale);
+            if(helm.onFlight){
+                long left=helm.remaining;
+                Ships.Hull rocket=helm.exterior;
+                float mid=designW/2f;
+                if(rocket!=null){
+                    shown=PlayActions.NONE;
+                    boolean travel=Float.isFinite(rocket.bow);
+                    String phase=travel?(drawing.moon?"Zur Erde":"Zum Mond"):
+                        left>Rocket.LEG+Rocket.COAST?"Ins All":left>Rocket.LEG?"Im All":"Rückflug";
+                    box(c,mid-96,18,192,42,0xcc153d42);
+                    center(c,phase,mid,46,22,0xffffdb76);
+                    center(c,"‹   Wischen für Rundumblick   ›",mid,designH-24,16,Color.WHITE);
+                    box(c,designW-93,18,72,49,0xcc153d42);
+                    center(c,"☰",designW-57,51,25,Color.WHITE);
+                    c.restore();return;
+                }
+                if(left>Rocket.IGNITION||left<=Rocket.APPROACH||left>Rocket.SPACE){
+                    String cue=left>Rocket.IGNITION?Long.toString((left-Rocket.IGNITION+999)/1000):
+                            left>Rocket.SPACE?"Los!":"Landung";
+                    float y=designH*.37f;
+                    box(c,mid-102,y-41,204,82,0xdd153d42);
+                    center(c,cue,mid,y+17,48,0xffffdb76);
+                }
+            }
             box(c,20,16,221,55,0xbb153d42);text(c,"meiCraft",34,41,23,0xffffdb76);text(c,world.moon?"MOND · "+(world.online?"ONLINE":"OFFLINE"):world.online?"ONLINE · "+Story.TOOLS[world.progress.tool()]:world.story?"STORY · "+Story.TOOLS[world.progress.tool()]:"OFFLINE · KREATIV",35,59,11,0xffd1e8e6);
             box(c,designW-93,18,72,49,0xcc153d42);center(c,"☰",designW-57,51,25,Color.WHITE);
             World w=world;int[] hit=target;
@@ -326,6 +353,11 @@ final class GameView {
             if(action==MotionEvent.ACTION_CANCEL){clearInput();return true;}
             if(activity.paused){clearInput();return true;}
             if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
+                if(helm.exterior!=null){
+                    if(x>designW-100&&y<78){clearInput();activity.menu();}
+                    else if(lookId<0){lookId=id;lookX=x;lookY=y;}
+                    return true;
+                }
                 if(x>=designW-200&&x<=designW-104&&y>=18&&y<67){
                     new PlayMenu(GameView.this).tools();
                     return true;

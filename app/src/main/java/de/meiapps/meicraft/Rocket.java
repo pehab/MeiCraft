@@ -5,6 +5,17 @@ import static de.meiapps.meicraft.Ships.*;
 /** Vertical test flight. Only the touchdown time travels over the network. */
 final class Rocket {
     static final int COUNTDOWN=5000, LEG=4500, COAST=3000, DURATION=COUNTDOWN+2*LEG+COAST;
+    // Camera cues use the same touchdown clock as the deck, including late joiners.
+    static final int IGNITION=DURATION-COUNTDOWN, SPACE=IGNITION-1200, APPROACH=1500;
+    static boolean outside(long left,boolean travel){
+        return left<=SPACE&&left>(travel?0:APPROACH);
+    }
+    static float journey(long left,boolean travel){
+        float t=travel?(SPACE-left)/(float)(SPACE-LEG)
+                :Math.min(SPACE-left,left-APPROACH)/(float)(SPACE-LEG-COAST);
+        t=Math.max(0,Math.min(1,t));
+        return t*t*(3-2*t);
+    }
     final int rise,engine;
     Rocket(World w,Hull h){
         int low=h.bottom(),top=low,feet=0,nozzle=-1;

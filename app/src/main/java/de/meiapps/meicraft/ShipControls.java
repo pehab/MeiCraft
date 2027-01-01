@@ -9,13 +9,15 @@ final class ShipControls {
     int token;
     volatile boolean suited;
     volatile boolean onFlight;
-    long transferTime;
+    volatile Hull exterior;
+    long remaining,transferTime;
+    float orbitYaw,orbitPitch;
     volatile int driving=-1;
     volatile boolean busy;
     volatile String line="";
     long retry,logAfter;
     ShipControls(GameView game){this.game=game;}
-    void reset(){transferTime=0;suited=onFlight=false;driving=-1;line="";retry=0;busy=false;releasing=false;}
+    void reset(){exterior=null;transferTime=0;suited=onFlight=false;driving=-1;line="";retry=0;busy=false;releasing=false;}
     static String motorInfo(World w,Hull h){
         if(h.helicopter)return "↑ senkrecht starten, loslassen zum Schweben. Mit dem Stick fliegen. Über dem Ziel anhalten und ↓ bis zur Landung halten.";
         if(h.plane())return "Ab "+(int)Math.ceil(h.takeoff*3.6f)+" km/h abheben. Stick nach vorn halten und ↑ drücken. Mit ↓ zur Landebahn sinken, dann bremsen.";
@@ -207,6 +209,7 @@ final class ShipControls {
         game.message(e.getMessage());
     }
     boolean tick(World w,OnlineSession s,float dt,float fw,float st,float swipe){
+        exterior=null;
         if(w.ships.all.isEmpty()){suited=onFlight=false;driving=-1;line="";return false;}
         long now=game.art.now();
         if(w.online&&s!=null&&!s.streaming&&s.healthy){
@@ -219,11 +222,14 @@ final class ShipControls {
         boolean landed=onFlight;
         onFlight=deck!=null&&deck.rocket!=null&&deck.flight;
         if(onFlight){
+            if(!landed){orbitYaw=.55f;orbitPitch=.18f;}
+            remaining=deck.until-now;
             suited=true;
             game.resetMotion();
             boolean travel=Float.isFinite(deck.bow);
             line=(travel?(w.moon?"Heimat":"Mond"):"Raumanzug")+" · "+deck.rocket.status(deck.until-now);
-            if(travel&&deck.until-now<=Rocket.LEG+Rocket.COAST&&deck.until!=transferTime){
+            if(Rocket.outside(remaining,travel))exterior=deck;
+            if(travel&&remaining<=Rocket.LEG&&deck.until!=transferTime){
                 transferTime=deck.until;
                 game.activity.handler.post(()->game.activity.travel(w));
             }

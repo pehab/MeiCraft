@@ -66,7 +66,8 @@ final class TransportControls {
             "1. Stelle vier Kohleblöcke an die Ecken eines 3 × 3 Feldes auf ebenem Boden. Lass den Himmel darüber frei.\n\n"+
             "2. Baue direkt darauf ein Deck aus 3 × 3 Brettern. Ersetze das hintere mittlere Brett durch Glutstein. Setze darauf zwei Glasblöcke und oben einen Eisenblock. Entferne alle Stützen.\n\n"+
             "3. Ziele auf die Deckmitte. Wähle Transport → Rakete → Steuerblock festlegen. Alle steigen auf das Deck.\n\n"+
-            "4. Tippe auf den gelben Knopf »Rakete«, dann auf »Anzug anziehen« und »Zum Mond« oder »Testflug«. In Story und online kostet der Start einen Kohleblock. Beim ersten Online-Mondflug muss der Besitzer mitfliegen. Alle an Bord reisen mit."),0xff534782);
+            "4. Tippe auf den gelben Knopf »Rakete«, dann auf »Anzug anziehen« und »Zum Mond« oder »Testflug«. In Story und online kostet der Start einen Kohleblock. Beim ersten Online-Mondflug muss der Besitzer mitfliegen. Alle an Bord reisen mit.\n\n"+
+            "5. Zählt von fünf runter! Nach dem Abheben könnt ihr im All über den Bildschirm wischen und eure Rakete von allen Seiten anschauen. Beim Testflug landet ihr wieder am Startplatz."),0xff534782);
         page.tile("earth","Mondbasis","Mondfahrzeug, Kristalle und Rückflug",this::moonGuide,0xff315987);
         page.tile("airship","Ballon und Luftschiff","Mit Kristallen schweben und mit Glutstein fahren.",()->lesson("Ballon und Luftschiff",
             "1. Baue auf einer Hilfsstütze eine Plattform aus 3 mal 3 Brettern. Setze an eine Ecke einen Kristall auf das Deck. Ein Kristall trägt bis zu 16 Blöcke, sich selbst mitgezählt. Er muss höher als der Steuerblock sitzen.\n\n"+
