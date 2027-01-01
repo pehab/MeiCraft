@@ -19,7 +19,7 @@ final class Ships {
             int a=x(p)+data[1],c=z(p)+data[3];
             for(int id=0;id<side*side;id++){
                 int u=id%side*World.W,t=id/side*World.D;
-                if(u<a+(data[4]&127)&&u+World.W>a&&t<c+data[6]&&t+World.D>c&&!ids.contains(id))ids.add(id);
+                if(u<a+(data[4]&127)&&u+World.W>a&&t<c+(data[6]&127)&&t+World.D>c&&!ids.contains(id))ids.add(id);
             }
         }
     }
@@ -98,7 +98,7 @@ final class Ships {
         return scan(w,a,b,c,road,false);
     }
     static Hull scan(World w,int a,int b,int c,boolean road,boolean air){
-        require(!(road&&air),"Fahrzeugtyp");
+        // Aircraft combine the wheel and airborne flags.
         require(w.solid(a,b,c)&&!w.home.all.containsKey(w.idx(a,b,c)),"Einen freien festen Steuerblock anvisieren");
         Hull h=new Hull(key(a,b,c));h.road=road;h.air=air;
         ArrayDeque<Integer> q=new ArrayDeque<>();q.add(h.helm);h.parts.add(h.helm);
@@ -118,7 +118,7 @@ final class Ships {
                 }
             }
         }
-        if(air){
+        if(air&&!road){
             int crystals=0;
             for(int p:h.parts)if(y(p)>b&&w.get(x(p),y(p),z(p))==Materials.CRYSTAL)crystals++;
             require(crystals*16>=h.parts.size(),"Über dem Steuerblock pro 16 Blöcke einen Kristall bauen");
@@ -129,10 +129,12 @@ final class Ships {
             for(int p:h.parts)if(y(p)==low){
                 require(w.get(x(p),low,z(p))==Materials.COAL&&w.solid(x(p),low-1,z(p)),
                     "Unten nur Kohleräder auf ebener Straße. Bauhilfen entfernen.");
+                if(air)require(Hull.paved(w.get(x(p),low-1,z(p))),"Startbahn aus Ziegeln oder poliertem Basalt bauen");
                 wheels++;
             }
             require(wheels>=2,"Mindestens zwei Kohleblöcke als Räder bauen");
             require(h.thrust(w)>0,"Mindestens einen Glutstein einbauen");
+            if(air)h.configurePlane(w);
             require(h.fits(w),"Straße oder Räder prüfen");
         }else require(afloat,"Kein Kontakt zum Wasser");
         h.encode();
@@ -143,6 +145,52 @@ final class Ships {
         final int helm;
         boolean road,air,anchored;
         int bottom=-1,sails=-1;
+        boolean plane(){return road&&air;}
+        int propeller=-1;
+        float takeoff;
+        // A straight pair of plank wings crosses the helm. An exposed engine marks the nose.
+        void configurePlane(World w){
+            int a=x(helm),b=y(helm),c=z(helm);
+            for(int[] d:DIR){
+                if(d[1]!=0)continue;
+                int dx=d[0],dz=d[2],span=0;
+                for(int r=1;r<SPAN;r++){
+                    int left=key(a-dz*r,b,c+dx*r),right=key(a+dz*r,b,c-dx*r);
+                    if(!parts.contains(left)||!parts.contains(right)||
+                        w.get(x(left),b,z(left))!=9||w.get(x(right),b,z(right))!=9)break;
+                    span++;
+                }
+                if(span<2)continue;
+                int i=a,k=c;
+                while(parts.contains(key(i+dx,b,k+dz))){i+=dx;k+=dz;}
+                if((i==a&&k==c)||w.get(i,b,k)!=Materials.EMBER)continue;
+                propeller=key(i,b,k);
+                bow=(float)Math.atan2(-dx,-dz);
+                takeoff=Math.max(4f,4f*(float)Math.sqrt(parts.size()/(2f*span)));
+                require(forwardLimit(w)>takeoff+.5f,"Zu schwer · mehr Glutsteine oder längere Flügel bauen");
+                return;
+            }
+            throw new IllegalArgumentException("Je zwei Bretter links und rechts am Steuerblock und Glutstein an der Nase nötig");
+        }
+        boolean onRunway(World w){
+            int level=bottom()+Math.round(lift)-1;
+            if(Math.abs(lift-Math.round(lift))>.002f)return false;
+            for(int p:parts)if(y(p)==bottom()){
+                int i=(int)Math.floor(px(p)),k=(int)Math.floor(pz(p));
+                if(!ground(w,i,level,k)||!paved(w.get(i,level,k)))return false;
+            }
+            return true;
+        }
+        boolean fly(World w,float dt,float control){
+            if(!plane())return climb(w,dt,control);
+            if(anchored)return true;
+            if(speed<takeoff){
+                if(onRunway(w))return true;
+                control=-Math.max(.25f,1-Math.max(0,speed)/takeoff);
+            }
+            if(control==0)return true;
+            return climb(w,dt,control)||control<0&&onRunway(w);
+        }
         int bottom(){
             if(bottom<0){bottom=World.H;for(int p:parts)bottom=Math.min(bottom,y(p));}
             return bottom;
@@ -232,7 +280,7 @@ final class Ships {
             return parts.contains(key((int)Math.floor(localX(a,c)),b,(int)Math.floor(localZ(a,c))));
         }
         Hull copy(){
-            Hull h=new Hull(helm);h.parts=parts;h.layout=layout;h.road=road;h.air=air;h.anchored=anchored;h.bottom=bottom;h.sails=sails;
+            Hull h=new Hull(helm);h.parts=parts;h.layout=layout;h.road=road;h.air=air;h.anchored=anchored;h.bottom=bottom;h.sails=sails;h.propeller=propeller;h.takeoff=takeoff;
             h.plane(lift,gx,gz);h.confirmPlane();h.pose(ox,oz,yaw);h.dx=ox;h.dz=oz;h.angle=yaw;h.bow=bow;
             h.pilot=pilot;h.until=until;return h;
         }
@@ -258,6 +306,7 @@ final class Ships {
         // One block per metre. At 100 blocks a motor still adds 1 m/s.
         float forwardLimit(World w){
             float power=thrust(w)/(float)Math.sqrt(parts.size());
+            if(plane())return Math.min(20f,36f*power);
             if(air)return Math.min(10f,16f*power);
             return road?Math.min(18f,26f*power):2f+Math.min(12f,10f*power)+tailwind(w);
         }
@@ -369,7 +418,7 @@ final class Ships {
             return true;
         }
         boolean fits(World w){
-            if(road&&!alignRoad(w))return false;
+            if(road&&!air&&!alignRoad(w))return false;
             bankX=bankZ=0;
             if(w.online&&!w.ships.fullMap&&Math.hypot(ox,oz)>56)return blocked("Zu weit vom Bauplatz",0,-1,0);
             boolean water=false;
@@ -390,7 +439,7 @@ final class Ships {
                             for(Hull other:w.ships.all.values())if(other.helm!=helm&&touches(other,a,high,c))
                                 return blocked("Anderes Fahrzeug",u,high,t);
                         }
-                        if(road){
+                        if(road&&!air){
                             int high=(int)Math.ceil(level-.001f);
                             if(high>b&&(high>=World.H||ground(w,u,high,t)||w.machines.reserved.get(w.idx(u,high,t))))
                                 return blocked("Durchfahrt zu niedrig",u,high,t);
@@ -565,7 +614,7 @@ final class Ships {
             int l=u-a+1,m=v-b+1,n=t-c+1;
             require(l<=SPAN&&n<=SPAN&&m<World.H&&parts.size()<=LIMIT,
                 "Schiff "+l+" × "+n+" × "+m+" · höchstens 64 Blöcke lang und breit");
-            boolean wide=l>24||m>16||n>24||l*m*n>LEGACY_VOLUME;
+            boolean wide=plane()||l>24||m>16||n>24||l*m*n>LEGACY_VOLUME;
             byte[] mask=new byte[(l*m*n+7)/8];
             for(int p:parts){int i=((y(p)-b)*n+z(p)-c)*l+x(p)-a;mask[i/8]|=1<<(i%8);}
             java.nio.ByteBuffer buf=java.nio.ByteBuffer.allocate(7+(wide?6:mask.length));
@@ -622,7 +671,7 @@ final class Ships {
             int a=x(helm)+buf.get(),b=y(helm)+buf.get(),c=z(helm)+buf.get();
             int l=buf.get(),m=buf.get(),n=buf.get();
             boolean road=l<0,anchored=m<0,air=n<0;
-            if(air){require(!road&&version>=11,"Fluggerät");n&=127;}
+            if(air){require(version>=11,"Fluggerät");n&=127;}
             if(version!=10){l&=127;m&=127;}
             require(l>0&&m>0&&n>0&&l<=SPAN&&m<World.H&&n<=SPAN&&b>0&&w.contains(a,b,c)&&w.contains(a+l-1,b+m-1,c+n-1)&&(version==12||l*m*n<=LEGACY_VOLUME),"Größe");
             Hull h=new Hull(helm);h.original=value;h.road=road;h.air=air;h.anchored=anchored;
@@ -650,6 +699,7 @@ final class Ships {
                     h.surface=prior.surface;h.faces=prior.faces;
                 }else restore(w,h,a,b,c,l,m,n,count);
                 for(int p:h.parts)require(h.px(p)>=0&&h.pz(p)>=0&&h.px(p)<w.width&&h.pz(p)<w.depth,"Position");
+                if(h.plane())h.configurePlane(w);
                 require(value.equals(h.encode()),"Bauplatz verändert");
                 return h;
             }
@@ -665,6 +715,7 @@ final class Ships {
             ArrayDeque<Integer> q=new ArrayDeque<>();q.add(helm);
             while(!q.isEmpty()){int p=q.remove();for(int[] d:DIR)if(left.remove(near(p,d)))q.add(near(p,d));}
             require(left.isEmpty(),"Rumpf");
+            if(h.plane())h.configurePlane(w);
             if(version==11)require(value.equals(h.encode()),"Kodierung");
             return h;
         }catch(RuntimeException e){throw new IOException("Ungültiges Schiff",e);}

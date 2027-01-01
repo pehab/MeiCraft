@@ -231,6 +231,13 @@ public final class SmokeInstrumentation extends Instrumentation {
     game.rail.edit(w,new int[]{45,24,20},true);game.rail.edit(w,null,true);
     Tracks.Node loop=w.tracks.get(w,45,24,20);
     check(loop!=null&&loop.kind==Tracks.LOOP12&&loop.choice==0,"build loop along X");
+    check(!game.rail.pending()&&game.rail.tool==Tracks.RAIL,"continue with normal rail after loop");
+    game.rail.tool=Tracks.DROP;
+    w.set(65,24,20,3);w.set(65,25,20,3);
+    game.rail.edit(w,new int[]{65,24,20},true);game.rail.edit(w,null,true);
+    check(game.rail.pending()&&!game.rail.allowed&&game.rail.hint(Tracks.DROP).contains("Drei"),"blocked drop keeps reason");
+    w.set(65,25,20,0);game.rail.edit(w,null,true);
+    check(w.tracks.get(w,65,24,20).kind==Tracks.DROP&&!game.rail.pending(),"retry drop");
     game.rail.tool=-1;
    });
    onGlAfterFrame(game,()->checkGl("loop rails"));

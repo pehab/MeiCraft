@@ -839,6 +839,15 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                     actorPart(px,py,pz,h.yaw,-.34f,0,-.34f,.68f,1,.68f,0x1b2028);
                     actorPart(px,py,pz,h.yaw,-.46f,.3f,-.46f,.92f,.4f,.92f,0x989fac);
                 }else shipBlock(h,px,b,pz,Materials.tile(type),h.faces[index]);
+                if(h.plane()&&p==h.propeller){
+                    float heading=h.yaw+h.bow;
+                    float noseX=px-.62f*(float)Math.sin(heading),noseZ=pz-.62f*(float)Math.cos(heading);
+                    float phase=(System.nanoTime()%1000000000L)*.00000002513274f;
+                    if(view.helm.driving!=h.helm&&h.pilot==0&&Math.abs(h.speed)<.01f)phase=0;
+                    float arm=.85f*(float)Math.cos(phase),up=.85f*(float)Math.sin(phase);
+                    float u=arm*(float)Math.cos(heading),v=-arm*(float)Math.sin(heading);
+                    beam(noseX-u,py+.5f-up,noseZ-v,noseX+u,py+.5f+up,noseZ+v,.11f,11);
+                }
                 if(h.activeMotor(world,p))
                     actorPart(px,py,pz,h.yaw,-.51f,.1f,-.51f,1.02f,.1f,1.02f,11);
                 if(p==h.helm){

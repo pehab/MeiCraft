@@ -31,7 +31,7 @@ final class GameView {
     boolean hints(){return showPlayerHints&&!world.play.seeking;}
     void setPlayerHints(boolean enabled){showPlayerHints=enabled;renderer.playerLabels=java.util.Collections.emptyList();activity.getSharedPreferences("play-settings",0).edit().putBoolean("showPlayerHints",enabled).apply();message(enabled?"Karte und Spielernamen sichtbar":"Versteckspiel · Karte und Spielernamen ausgeblendet");}
     void visibilitySettings(){activity.paused=true;clearInput();new Kids.Builder(activity).setTitle("Anzeigehilfen").setSingleChoiceItems(new String[]{"Anzeigen · Weltkarte und Spielernamen","Ausblenden · Versteckspielen"},showPlayerHints?0:1,(d,n)->{setPlayerHints(n==0);d.dismiss();}).setNegativeButton("Zurück",null).setOnDismissListener(d->activity.resumePlay()).show();}
-    void replace(World next){map.goal=null;helm.reset();renderer.afterFirstFrame=null;rail.preview=null;rail.tool=-1;drives.cancel();art.spraying=false;mechanics.cancel();hud.bar.selected=-1;clearInput();world=next;resetMotion();target=null;}
+    void replace(World next){map.goal=null;helm.reset();renderer.afterFirstFrame=null;rail.preview=null;rail.saving=null;rail.tool=-1;drives.cancel();art.spraying=false;mechanics.cancel();hud.bar.selected=-1;clearInput();world=next;resetMotion();target=null;}
     void clearInput(){synchronized(inputLock){forward=strafe=vertical=turnX=turnY=miningProgress=0;mineHeld=false;hud.barId=-1;moveId=lookId=verticalId=mineId=-1;knobX=knobY=0;}endMining();}
     void endMining(){mineHeld=false;miningProgress=0;gl.queueEvent(()->{mineTime=0;miningTarget=null;});}
     void message(String text){status=text==null||text.isEmpty()?"Aktion konnte nicht ausgeführt werden":text;statusUntil=System.currentTimeMillis()+1800;activity.kids.hint(status);}
@@ -236,7 +236,7 @@ final class GameView {
                 c.restore();return;
             }
             joystick(c,joyX,joyY,knobX,knobY,"BEWEGEN");
-            if(!lookOnly||drives.editing()||mechanics.stage>0){button(c,mineX,actionY,"−",rail.pending()?"ZURÜCK":rail.tool>=0?"ENTFERNEN":drives.editing()?"ZURÜCK":art.spraying?"LÖSCHEN":w.story&&w.survival.aimed(w)!=null?"ANGRIFF":hit!=null&&Nature.liquid(w.get(hit[0],hit[1],hit[2]))?"EIMER":"ABBAUEN");button(c,placeX,actionY,"+",rail.pending()?"BAUEN":rail.tool>=Tracks.LOOP8?"VORSCHAU":rail.tool>=0?"VERLEGEN":drives.editing()?"WÄHLEN":art.spraying?"SPRÜHEN":"SETZEN");}else{box(c,mineX-35,actionY-25,placeX-mineX+70,50,0xbb153d42);center(c,"UMSCHAUEN",(mineX+placeX)/2,actionY+5,13,0xffffdb76);}
+            if(!lookOnly||drives.editing()||mechanics.stage>0){button(c,mineX,actionY,"−",rail.pending()?"ZURÜCK":rail.tool>=0?"ENTFERNEN":drives.editing()?"ZURÜCK":art.spraying?"LÖSCHEN":w.story&&w.survival.aimed(w)!=null?"ANGRIFF":hit!=null&&Nature.liquid(w.get(hit[0],hit[1],hit[2]))?"EIMER":"ABBAUEN");button(c,placeX,actionY,"+",rail.pending()?(rail.allowed?"BAUEN":"PRÜFEN"):rail.tool>=Tracks.LOOP8?"VORSCHAU":rail.tool>=0?"VERLEGEN":drives.editing()?"WÄHLEN":art.spraying?"SPRÜHEN":"SETZEN");}else{box(c,mineX-35,actionY-25,placeX-mineX+70,50,0xbb153d42);center(c,"UMSCHAUEN",(mineX+placeX)/2,actionY+5,13,0xffffdb76);}
             button(c,upX,flyY,"↑",w.flying||helm.flying(w)?"HOCH":"SPRUNG");if(w.flying||helm.flying(w))button(c,downX,flyY,"↓","RUNTER");
             Machines.Rig lift=drives.cabin(w);
             if(lift!=null){
