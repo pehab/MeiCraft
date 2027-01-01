@@ -2,7 +2,7 @@ package de.meiapps.meicraft;
 
 /** One decision for both the yellow HUD button and its tap handler. */
 enum PlayActions {
-    NONE(""), PET("Tier"), HELM("Steuern"), RELEASE("Loslassen"),
+    NONE(""), PET("Tier"), HELM("Steuern"), ROCKET("Rakete"), RELEASE("Loslassen"),
     BOAT("Boot starten"), LAND("Aussteigen"), BOARD("Einsteigen"), EXIT("Aussteigen"),
     POINTS("Weiche stellen"), SWITCH("Schalten"), CALL("Aufzug rufen"),
     FLOOR("Etage wählen"), MOTOR("Motor"), START("Starten"), STOP("Anhalten"),
@@ -23,6 +23,7 @@ enum PlayActions {
             if(w.mechanics.at(w,hit[0],hit[1],hit[2])!=null)return SWITCH;
         }
         Ships.Hull ship=w.ships.aboard(w);
+        if(ship!=null&&ship.rocket!=null)return ship.flight?NONE:ROCKET;
         if(ship!=null&&ship.nearHelm(w))return HELM;
         if(w.wildlife.target(w)!=null)return PET;
         Tracks.Node node=g.rail.target(w,hit);
@@ -37,7 +38,7 @@ enum PlayActions {
         switch(this){
             case LAND:case BOAT:g.boatAction();break;
             case BOARD:case EXIT:case POINTS:g.rail.use();break;
-            case HELM:case RELEASE:g.helm.use();break;
+            case ROCKET:case HELM:case RELEASE:g.helm.use();break;
             case SWITCH:case MECHANISM:g.mechanics.use();break;
             case END_TOOL:g.rail.tool=-1;g.art.spraying=false;g.message("Wieder im Baumodus");break;
             case PET:g.petAnimal();break;

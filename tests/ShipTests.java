@@ -265,6 +265,50 @@ public final class ShipTests {
         check(guest.project(trail,h,11200,11400,22.5f,w.y,24.5f,p)&&p[2]==19.5f,"delayed rider follows fast raft");
         check(!guest.project(trail,h,11500,11500,32,w.y,24.5f,p),"walk off");
     }
+    static World launchPad(){
+        World w=World.emptyOnlineTile(110);w.online=w.story=false;
+        for(int x=17;x<=23;x++)for(int z=17;z<=23;z++)w.set(x,10,z,7);
+        for(int x=19;x<=21;x++)for(int z=19;z<=21;z++){
+            if(x!=20&&z!=20)w.set(x,11,z,Materials.COAL);
+            w.set(x,12,z,x==20&&z==21?Materials.EMBER:9);
+        }
+        for(int y=13;y<=15;y++)w.set(20,y,21,y==15?14:8);
+        w.x=20.5f;w.z=20.5f;w.y=14.61f;
+        return w;
+    }
+    static Hull rocket(World w){return scan(w,20,12,20,false,true,false,true);}
+    static void rockets()throws Exception{
+        World w=launchPad();
+        w.set(20,15,21,9);reject(()->rocket(w));w.set(20,15,21,14);
+        w.set(20,12,21,9);reject(()->rocket(w));w.set(20,12,21,Materials.EMBER);
+        w.set(19,10,19,0);reject(()->rocket(w));w.set(19,10,19,7);
+        Hull pad=rocket(w);
+        w.ships.update(w,pad.helm,pad.encode());
+        Hull h=w.ships.aboard(w);
+        check(h.rocket!=null&&!h.plane()&&!h.helicopter&&h.air,"unique rocket format");
+        reject(()->h.rocket.launch(w,h,10000,false));
+        w.set(20,22,20,7);reject(()->h.rocket.launch(w,h,10000,true));w.set(20,22,20,0);
+        w.story=true;reject(()->h.rocket.launch(w,h,10000,true));
+        w.progress.inventory[Materials.COAL]=1;
+        Hull next=h.rocket.launch(w,h,10000,true);
+        Rocket.fuel(w.progress,h,next);
+        check(w.progress.inventory[Materials.COAL]==0,"one fuel per launch");
+        String tag=next.encode();
+        w.ships.update(w,h.helm,tag);
+        Hull launched=w.ships.aboard(w);
+        reject(()->launched.rocket.launch(w,launched,11000,true));
+        w.ships.step(w,.05f,-1,14999);
+        check(launched.lift==0&&launched.flight&&w.ships.occupied(w,20,23,20),"countdown protects route");
+        World guest=launchPad();guest.x=19.5f;guest.ships.update(guest,h.helm,tag);
+        for(long time=15000;time<=20000;time+=50)w.ships.step(w,.05f,-1,time);
+        guest.ships.step(guest,.05f,-1,20000);
+        check(launched.lift==14&&Math.abs(guest.y-w.y)<.001f&&guest.y>28&&guest.ships.aboard(guest)!=null,"same altitude on late receipt");
+        World reopened=World.decode(w.encode());
+        check(Math.abs(reopened.y-14.61f)<.001f&&reopened.ships.aboard(reopened).until==0&&launched.lift==14,"snapshot grounds crew without stopping flight");
+        guest.ships.step(guest,.05f,-1,30000);
+        w.ships.step(w,.05f,-1,27000);
+        check(!launched.flight&&guest.ships.aboard(guest).lift==0&&launched.lift==0&&Math.abs(w.y-14.61f)<.001f,"both land without pilot");
+    }
     static void helicopters()throws Exception{
         World w=World.emptyOnlineTile(777);w.story=w.online=false;
         for(int i=14;i<28;i++)for(int k=10;k<50;k++)w.set(i,11,k,3);
@@ -362,7 +406,7 @@ public final class ShipTests {
         w.y-=2;w.x+=3;check(!h.nearHelm(w),"too far from helm");
     }
     public static void main(String[] args)throws Exception{
-        helicopters();airplanes();airships();
+        rockets();helicopters();airplanes();airships();
         for(int length:new int[]{2,4,6,8,10,12})for(int stride:new int[]{1,3,4,5,6}){
             busRide(length,stride,true);
             busRide(length,stride,false);

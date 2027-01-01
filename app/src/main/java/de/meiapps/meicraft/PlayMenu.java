@@ -210,7 +210,7 @@ final class PlayMenu {
             (a.kids.automatic?"Tippen zum Ausschalten. ":"Tippen zum Einschalten. ")+"Für dieses Gerät. Zum Vorlesen kannst du immer ein Bild gedrückt halten.",
             a.kids::toggle,a.kids.automatic?0xff32634d:0xff385582);
         if(!g.status.isEmpty())p.row("Letzten Hinweis vorlesen",g.status,()->a.kids.say(g.status));
-        p.tile("helicopter","Flugschule","Ballon, Luftschiff, Flugzeug und Hubschrauber bauen",()->new TransportControls(g).flightSchool(),0xff26665c);
+        p.tile("helicopter","Flugschule","Ballon, Luftschiff, Flugzeug, Hubschrauber und Rakete bauen",()->new TransportControls(g).flightSchool(),0xff26665c);
         p.row("So geht’s","Tiere, Fahrten und Bauen",this::help);
         p.row("Spielmodus",g.lookOnly?"Umschauen":"Bauen",g::playMode);
         p.row("Anzeigehilfen",g.showPlayerHints?"Namen anzeigen":"Namen ausgeblendet",g::visibilitySettings);

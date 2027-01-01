@@ -274,6 +274,31 @@ public final class SmokeInstrumentation extends Instrumentation {
     game.helm.use();w.z=69;w.y=33;w.pitch=-.25f;
    });
    onGlAfterFrame(game,()->checkGl("helicopter rotor rendering"));
+   phase="rocket launch and return";
+   onGl(game,()->{
+    for(int x=69;x<=71;x++)for(int z=69;z<=71;z++){
+     w.set(x,24,z,7);if(x!=70&&z!=70)w.set(x,25,z,Materials.COAL);w.set(x,26,z,9);
+    }
+    w.set(70,26,71,Materials.EMBER);w.set(70,27,71,8);w.set(70,28,71,8);w.set(70,29,71,14);
+    Ships.Hull rocket=Ships.scan(w,70,26,70,false,true,false,true);
+    game.helm.save(w,null,rocket);
+    w.x=70.5f;w.z=70.5f;w.y=28.61f;w.pitch=0;w.yaw=0;
+    check(PlayActions.choose(game,w,null)==PlayActions.ROCKET,"yellow rocket action");
+   });
+   runOnMainSync(()->PlayActions.ROCKET.run(game));
+   clickText("Anzug anziehen");clickText("Tanken und starten");
+   runOnMainSync(()->activity.paused=true);
+   onGl(game,()->{
+    Ships.Hull h=w.ships.aboard(w);
+    check(h!=null&&h.until>game.art.now()&&game.helm.suited,"launch registered");
+    h.until=game.art.now()+6000;game.tick(.05f);
+    check(game.helm.onFlight&&w.y>40&&game.helm.line.contains("Aussicht"),"test flight carries local player");
+   });
+   onGlAfterFrame(game,()->checkGl("rocket flight"));
+   onGl(game,()->{
+    w.ships.aboard(w).until=game.art.now()-1;game.tick(.05f);
+    check(!game.helm.onFlight&&Math.abs(w.y-28.61f)<.05f,"automatic return");
+   });
   }finally{
    onGl(game,()->{activity.world=original;game.replace(original);game.lookOnly=look;});
    runOnMainSync(()->activity.paused=paused);
@@ -843,14 +868,14 @@ public final class SmokeInstrumentation extends Instrumentation {
     check(!speech.canStop(),"game feedback respects silent mode");
     if(autoRead)speech.toggle();
     for(int i=0;i<12;i++)check(activity.kids.art.icon("fun"+i,42).getIntrinsicWidth()>0,"playground picture");
-    for(String symbol:new String[]{"village","person2","trade6","stopSpeech","treasure","clue5","site4","prize1","heart","star","paw","train","coach","freight","truck","wheel","anchor","helicopter","plane","airship"})check(activity.kids.art.icon(symbol,42).getIntrinsicWidth()>0,"transport picture");
+    for(String symbol:new String[]{"village","person2","trade6","stopSpeech","treasure","clue5","site4","prize1","heart","star","paw","train","coach","freight","truck","wheel","anchor","helicopter","plane","airship","rocket"})check(activity.kids.art.icon(symbol,42).getIntrinsicWidth()>0,"transport picture");
     for(int i=0;i<Furniture.NAMES.length;i++)check(activity.kids.art.icon("room"+i,42).getIntrinsicWidth()>0,"room picture");
     for(int i=0;i<=Habitats.CHAMELEON;i++)check(activity.kids.art.icon("animal"+i,42).getIntrinsicWidth()>0,"animal picture");
    });
    runOnMainSync(controller::menu);clickText("Mein Zoo");clickText("Wie bekomme ich Tierbabys?");clickText("Hund");clickText("Zurück");clickText("Zurück");clickText("Tier einsetzen");clickText("Zurück");clickText("Zurück zum Spiel");
    check(!activity.paused,"zoo collection returns to play");
    runOnMainSync(controller::menu);clickText("Hilfe und Einstellungen");clickText("Flugschule");
-   clickText("Ballon und Luftschiff");clickText("Flugschule");clickText("Hubschrauber");clickText("Zum Spiel");
+   clickText("Rakete");clickText("Flugschule");clickText("Ballon und Luftschiff");clickText("Flugschule");clickText("Hubschrauber");clickText("Zum Spiel");
    check(!activity.paused,"flight school returns to play");
    runOnMainSync(controller::menu);clickText("Spiel und Spaß");clickText("Bearbeiten");clickText("Erstes Spielgerät bauen");clickText("Zurück");clickText("Zurück zum Spiel");
    runOnMainSync(controller::menu);clickText("Bauwerkzeuge");clickText("Zurück zum Spiel");
