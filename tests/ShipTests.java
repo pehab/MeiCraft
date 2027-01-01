@@ -265,7 +265,35 @@ public final class ShipTests {
         check(guest.project(trail,h,11200,11400,22.5f,w.y,24.5f,p)&&p[2]==19.5f,"delayed rider follows fast raft");
         check(!guest.project(trail,h,11500,11500,32,w.y,24.5f,p),"walk off");
     }
+    static void airships()throws Exception{
+        World w=World.emptyOnlineTile(777);w.story=w.online=false;
+        w.x=21.5f;w.z=23.5f;w.y=15.61f;
+        w.set(21,13,23,9);w.set(22,13,23,9);
+        reject(()->scan(w,21,13,23,false,true));
+        w.set(22,14,23,Materials.CRYSTAL);
+        Hull balloon=scan(w,21,13,23,false,true);balloon.bow=0;
+        check(balloon.forwardLimit(w)==0,"balloon hovers");
+        w.set(22,13,23,Materials.EMBER);
+        Hull h=scan(w,21,13,23,false,true);h.bow=0;
+        w.ships.update(w,h.helm,h.encode());h=w.ships.all.get(h.helm);
+        check(h.air&&h.forwardLimit(w)>0,"airship engine");
+        check(h.climb(w,1,1)&&Math.abs(w.y-18.61f)<.01f,"rider ascends");
+        check(h.climb(w,1,0)&&Math.abs(h.lift-3)<.001f,"hover");
+        w.horizon.setting=4;
+        World saved=World.decode(w.encode());
+        check(saved.horizon.setting==4&&Math.abs(saved.ships.all.get(h.helm).lift-3)<.001f,"save season and height");
+        Hull remote=h.copy();remote.lift=5;
+        w.ships.update(w,h.helm,remote.encode());w.ships.step(w,.25f,-1);
+        h=w.ships.all.get(h.helm);
+        check(Math.abs(w.y-20.61f)<.01f,"online passenger follows vertical movement");
+        w.set(22,21,23,9);
+        check(!h.climb(w,1,1)&&Math.abs(h.lift-6)<.001f,"ceiling");
+        w.set(21,11,23,9);
+        check(!h.climb(w,3,-1)&&Math.abs(h.lift+1)<.001f,"land on platform");
+        check(h.climb(w,.5f,1)&&h.drive(w,.3f,1,0,0)&&h.oz<0,"fly forward");
+    }
     public static void main(String[] args)throws Exception{
+        airships();
         for(int length:new int[]{2,4,6,8,10,12})for(int stride:new int[]{1,3,4,5,6}){
             busRide(length,stride,true);
             busRide(length,stride,false);

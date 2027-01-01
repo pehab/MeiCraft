@@ -240,7 +240,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                 if(h.pilotMatches(player.uid)&&h.liveTime>0&&serverNow<h.until){
                     p[0]=h.cx()+h.cos*h.seatX()+h.sin*h.seatZ();
                     p[2]=h.cz()-h.sin*h.seatX()+h.cos*h.seatZ();
-                    if(h.road)p[1]=Ships.y(h.helm)+2.61f+h.offset(p[0],p[2]);
+                    if(h.road||h.air)p[1]=Ships.y(h.helm)+2.61f+h.offset(p[0],p[2]);
                     remaining=0;break;
                 }
             float x=p[0],feet=p[1]-1.6f,z=p[2],yaw=p[3],swing=remaining>.0004f?(float)Math.sin(System.nanoTime()*1e-9*7)*.09f:0;int shirt=27+OnlineWorld.colorIndex(player.uid);

@@ -88,3 +88,16 @@ test('large world bounds and immutable size',async()=>{
  await assertSucceeds(set(node('child','live/players/child'),{...pose(),sector:15}));
  await assertFails(set(node('child','live/players/child'),{...pose(),sector:16}));
 });
+test('shared season persists for guests and only the owner may change it',async()=>{
+ await create();await join();
+ const season=node('parent','live/season');
+ for(const choice of [4,5,0]){
+  await assertSucceeds(set(season,choice));
+  assert.equal((await get(node('child','live/season'))).val(),choice);
+ }
+ for(const bad of [-1,6,2.5,"4",null])await assertFails(set(season,bad));
+ await assertFails(set(node('child','live/season'),3));
+ await assertFails(get(node('stranger','live/season')));
+ await set(node('parent','meta/closed'),true);
+ await assertFails(set(season,2));
+});

@@ -80,7 +80,7 @@ final class Ships {
                 side=u;along=v;seen=stamp;helm=h.helm;
             }
             out[0]=h.cx()+h.cos*side+h.sin*along;out[2]=h.cz()-h.sin*side+h.cos*along;
-            if(h.road)out[1]=deckY+h.offset(out[0],out[2]);
+            if(h.road||h.air)out[1]=deckY+h.offset(out[0],out[2]);
             return true;
         }
     }
@@ -95,8 +95,12 @@ final class Ships {
     static boolean tag(String s){return large(s)||s.startsWith("mech_C")&&s.length()>6&&"ghijklmnopqrstuvwxyz0123456789-_".indexOf(s.charAt(6))>=0;}
     static Hull scan(World w,int a,int b,int c){return scan(w,a,b,c,false);}
     static Hull scan(World w,int a,int b,int c,boolean road){
+        return scan(w,a,b,c,road,false);
+    }
+    static Hull scan(World w,int a,int b,int c,boolean road,boolean air){
+        require(!(road&&air),"Fahrzeugtyp");
         require(w.solid(a,b,c)&&!w.home.all.containsKey(w.idx(a,b,c)),"Einen freien festen Steuerblock anvisieren");
-        Hull h=new Hull(key(a,b,c));h.road=road;
+        Hull h=new Hull(key(a,b,c));h.road=road;h.air=air;
         ArrayDeque<Integer> q=new ArrayDeque<>();q.add(h.helm);h.parts.add(h.helm);
         boolean afloat=false;
         while(!q.isEmpty()){
@@ -114,7 +118,12 @@ final class Ships {
                 }
             }
         }
-        if(road){
+        if(air){
+            int crystals=0;
+            for(int p:h.parts)if(y(p)>b&&w.get(x(p),y(p),z(p))==Materials.CRYSTAL)crystals++;
+            require(crystals*16>=h.parts.size(),"Über dem Steuerblock pro 16 Blöcke einen Kristall bauen");
+            require(h.fits(w),"Startplatz nicht frei");
+        }else if(road){
             int low=World.H,wheels=0;
             for(int p:h.parts)low=Math.min(low,y(p));
             for(int p:h.parts)if(y(p)==low){
@@ -132,14 +141,14 @@ final class Ships {
     static float wrap(float r){return (float)Math.IEEEremainder(r,Math.PI*2);}
     static final class Hull {
         final int helm;
-        boolean road,anchored;
+        boolean road,air,anchored;
         int bottom=-1,sails=-1;
         int bottom(){
             if(bottom<0){bottom=World.H;for(int p:parts)bottom=Math.min(bottom,y(p));}
             return bottom;
         }
         float tailwind(World w){
-            if(road||!Float.isFinite(bow))return 0;
+            if(road||air||!Float.isFinite(bow))return 0;
             if(sails<0){
                 sails=0;
                 for(int p:parts)if(y(p)>bottom()+1&&w.get(x(p),y(p),z(p))==12)sails++;
@@ -184,7 +193,7 @@ final class Ships {
         float liveX,liveZ,liveAngle,liveBlend;
         long liveTime;
         boolean preview(String uid,long stamp,long now,float a,float b,float c,float heading){
-            if(!pilotMatches(uid)||!Float.isFinite(bow)||now>=until||stamp<=liveTime||
+            if(air||!pilotMatches(uid)||!Float.isFinite(bow)||now>=until||stamp<=liveTime||
                 stamp<until-8100||now-stamp>=450||stamp>now+150||Math.abs(b-y(helm)-2.6f-offset(a,c))>1.2f)return false;
             float r=wrap(heading-bow),cs=(float)Math.cos(r),sn=(float)Math.sin(r);
             float nx=a-x(helm)-.5f-cs*seatX()-sn*seatZ(),nz=c-z(helm)-.5f+sn*seatX()-cs*seatZ();
@@ -223,7 +232,7 @@ final class Ships {
             return parts.contains(key((int)Math.floor(localX(a,c)),b,(int)Math.floor(localZ(a,c))));
         }
         Hull copy(){
-            Hull h=new Hull(helm);h.parts=parts;h.layout=layout;h.road=road;h.anchored=anchored;h.bottom=bottom;h.sails=sails;
+            Hull h=new Hull(helm);h.parts=parts;h.layout=layout;h.road=road;h.air=air;h.anchored=anchored;h.bottom=bottom;h.sails=sails;
             h.plane(lift,gx,gz);h.confirmPlane();h.pose(ox,oz,yaw);h.dx=ox;h.dz=oz;h.angle=yaw;h.bow=bow;
             h.pilot=pilot;h.until=until;return h;
         }
@@ -236,7 +245,7 @@ final class Ships {
             }
             return false;
         }
-        boolean activeMotor(World w,int p){return w.get(x(p),y(p),z(p))==Materials.EMBER&&(road||wet(w,p));}
+        boolean activeMotor(World w,int p){return w.get(x(p),y(p),z(p))==Materials.EMBER&&(road||air||wet(w,p));}
         int thrust(World w){
             int n=0;for(int p:parts)if(activeMotor(w,p)&&++n==12)break;
             return n;
@@ -249,6 +258,7 @@ final class Ships {
         // One block per metre. At 100 blocks a motor still adds 1 m/s.
         float forwardLimit(World w){
             float power=thrust(w)/(float)Math.sqrt(parts.size());
+            if(air)return Math.min(10f,16f*power);
             return road?Math.min(18f,26f*power):2f+Math.min(12f,10f*power)+tailwind(w);
         }
         String obstruction;
@@ -366,13 +376,20 @@ final class Ships {
             float radius=.5f*(Math.abs(cos)+Math.abs(sin))-.0001f;
             for(int p:parts){
                 float a=px(p),c=pz(p),level=y(p)+offset(a,c);
-                int b=Math.round(level);
+                int b=air?(int)Math.floor(level+.0001f):Math.round(level);
                 if(level<0||level+1>World.H)return blocked("Höhengrenze",(int)a,b,(int)c);
                 for(int u=(int)Math.floor(a-radius);u<=Math.floor(a+radius);u++)
                     for(int t=(int)Math.floor(c-radius);t<=Math.floor(c+radius);t++){
                         if(!overlaps(u+.5f-a,t+.5f-c,.5f))continue;
                         if(u<=0||t<=0||u>=w.width-1||t>=w.depth-1)return blocked("Weltrand",u,b,t);
                         int k=w.idx(u,b,t),block=w.get(u,b,t);
+                        if(air&&level>b+.0001f){
+                            int high=b+1;
+                            if(high>=World.H||ground(w,u,high,t)||w.machines.reserved.get(w.idx(u,high,t)))
+                                return blocked("Hindernis über dem Deck",u,high,t);
+                            for(Hull other:w.ships.all.values())if(other.helm!=helm&&touches(other,a,high,c))
+                                return blocked("Anderes Fahrzeug",u,high,t);
+                        }
                         if(road){
                             int high=(int)Math.ceil(level-.001f);
                             if(high>b&&(high>=World.H||ground(w,u,high,t)||w.machines.reserved.get(w.idx(u,high,t))))
@@ -390,10 +407,10 @@ final class Ships {
                         }
                         if(block==10||w.get(u,b-1,t)==10)water=true;
                     }
-                if(!road&&!water&&wet(w,p))water=true;
+                if(!air&&!road&&!water&&wet(w,p))water=true;
                 if(!w.ships.all.isEmpty())for(Hull other:w.ships.all.values())if(other.helm!=helm&&touches(other,a,b,c))return blocked(other.road?"Anderes Fahrzeug":"Anderes Schiff",(int)a,b,(int)c);
             }
-            return road||water||blocked("Kein Wasserkontakt",0,-1,0);
+            return air||road||water||blocked("Kein Wasserkontakt",0,-1,0);
         }
         boolean deck(float a,float b,float c){
             float feet=b-1.6f-offset(a,c);
@@ -411,13 +428,32 @@ final class Ships {
         }
         // Rotate a standing passenger about the same pivot as the deck.
         boolean move(World w,float a,float b,float r,boolean validate){
+            return move(w,a,b,r,validate,lift);
+        }
+        boolean climb(World w,float dt,float direction){
+            if(!air||anchored||direction==0)return true;
+            float distance=direction*dt*3;
+            int steps=Math.max(1,(int)Math.ceil(Math.abs(distance)*5));
+            for(int i=0;i<steps;i++){
+                float next=lift+distance/steps;
+                if(!move(w,ox,oz,yaw,true,next)){
+                    // Finish the last fraction of a block flush with the landing surface.
+                    float edge=direction<0?(float)Math.floor(lift):(float)Math.ceil(lift);
+                    if(Math.abs(lift-edge)<=.201f)move(w,ox,oz,yaw,true,edge);
+                    return false;
+                }
+            }
+            return true;
+        }
+        private boolean move(World w,float a,float b,float r,boolean validate,float height){
             boolean carry=deck(w.x,w.y,w.z);
             float oldX=ox,oldZ=oz,oldYaw=yaw,rx=w.x-cx(),rz=w.z-cz();
             float oldH=lift,oldGX=gx,oldGZ=gz,oldFloor=offset(w.x,w.z);
             float turn=wrap(r-yaw);
             pose(a,b,r);
+            if(air)lift=height;
             if(validate&&!fits(w)){pose(oldX,oldZ,oldYaw);plane(oldH,oldGX,oldGZ);return false;}
-            if(!validate&&road){
+            if(!validate&&(road||air)){
                 float total=(float)Math.hypot(dx-oldX,dz-oldZ);
                 float f=total<.0001f?1:Math.min(1,(float)Math.hypot(a-oldX,b-oldZ)/total);
                 plane(lift+(targetLift-lift)*f,gx+(targetGX-gx)*f,gz+(targetGZ-gz)*f);
@@ -478,7 +514,7 @@ final class Ships {
             // Fine throttle up to half stick, then blend to the normal motor limit.
             float throttle=forward;
             if(forward>0&&forward<1)throttle=forward*(.35f+.65f*forward);
-            float goal=throttle*(forward<0?2:forwardLimit(w));
+            float goal=air&&thrust(w)==0?0:throttle*(forward<0?2:forwardLimit(w));
             float turn=swipe-rudder(steer)*dt*1.65f;
             int steps=Math.max(1,(int)Math.ceil(Math.max(dt/.012f,Math.abs(turn)*100)));
             float step=dt/steps;
@@ -543,12 +579,13 @@ final class Ships {
         }
         String encode(){
             byte[] data=shape();
-            boolean tilted=road&&(lift!=0||gx!=0||gz!=0);
+            boolean tilted=air||road&&(lift!=0||gx!=0||gz!=0);
             java.nio.ByteBuffer buf=java.nio.ByteBuffer.allocate(28+data.length+(tilted?12:0));
             buf.put(data,0,7).putFloat(dx).putFloat(dz).putFloat(angle).putFloat(bow);
             buf.putInt(pilot).putLong(until).put(data,7,data.length-7);
             // The low seven bits hold dimensions up to 64. Geometry checksums stay unchanged.
             if(tilted)buf.putFloat(lift).putFloat(gx).putFloat(gz);
+            if(air)buf.put(6,(byte)(data[6]|128));
             if(road)buf.put(4,(byte)(data[4]|128));
             if(anchored)buf.put(5,(byte)(data[5]|128));
             return "mech_"+Base64.getUrlEncoder().withoutPadding().encodeToString(buf.array());
@@ -573,7 +610,7 @@ final class Ships {
     }
     static byte[] layoutOf(java.nio.ByteBuffer buf){
         byte[] layout=Arrays.copyOf(buf.array(),13);
-        layout[4]&=127;layout[5]&=127;
+        layout[4]&=127;layout[5]&=127;layout[6]&=127;
         System.arraycopy(buf.array(),35,layout,7,6);return layout;
     }
     static Hull decode(World w,int helm,String value)throws IOException{
@@ -584,10 +621,11 @@ final class Ships {
             require(version==10||version==11||version==12,"Version");
             int a=x(helm)+buf.get(),b=y(helm)+buf.get(),c=z(helm)+buf.get();
             int l=buf.get(),m=buf.get(),n=buf.get();
-            boolean road=l<0,anchored=m<0;
+            boolean road=l<0,anchored=m<0,air=n<0;
+            if(air){require(!road&&version>=11,"Fluggerät");n&=127;}
             if(version!=10){l&=127;m&=127;}
             require(l>0&&m>0&&n>0&&l<=SPAN&&m<World.H&&n<=SPAN&&b>0&&w.contains(a,b,c)&&w.contains(a+l-1,b+m-1,c+n-1)&&(version==12||l*m*n<=LEGACY_VOLUME),"Größe");
-            Hull h=new Hull(helm);h.original=value;h.road=road;h.anchored=anchored;
+            Hull h=new Hull(helm);h.original=value;h.road=road;h.air=air;h.anchored=anchored;
             if(version==10){h.dx=buf.getShort();h.dz=buf.getShort();}
             else{
                 h.dx=buf.getFloat();h.dz=buf.getFloat();h.angle=buf.getFloat();h.bow=buf.getFloat();
@@ -595,11 +633,12 @@ final class Ships {
             }
             h.pose(h.dx,h.dz,h.angle);h.pilot=buf.getInt();h.until=buf.getLong();
             int bytes=version==12?6:(l*m*n+7)/8;
-            if(road&&version>=11&&buf.remaining()==bytes+12){
+            if((road||air)&&version>=11&&buf.remaining()==bytes+12){
                 buf.limit(buf.limit()-12);
                 java.nio.ByteBuffer tail=java.nio.ByteBuffer.wrap(buf.array(),buf.limit(),12);
                 h.plane(tail.getFloat(),tail.getFloat(),tail.getFloat());
                 require(Math.abs(h.lift)<World.H&&h.gx*h.gx+h.gz*h.gz<=.26f,"Straßenhöhe");
+                if(air)require(h.gx==0&&h.gz==0&&b+h.lift>=0&&b+m+h.lift<=World.H,"Flughöhe");
                 h.confirmPlane();
             }
             if(version==12){
