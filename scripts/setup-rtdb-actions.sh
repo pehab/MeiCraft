@@ -16,7 +16,20 @@ args=(--project="$project" --location=global)
 if ! "${iam[@]}" describe "$pool" "${args[@]}" >/dev/null 2>&1; then
   "${iam[@]}" create "$pool" "${args[@]}" --display-name='MeiCraft GitHub Actions'
 fi
-providers=$("${iam[@]}" providers list "${args[@]}" --workload-identity-pool="$pool" --format='value(name)')
+# IAM may acknowledge creation before the pool is visible to providers.list.
+errors=$(mktemp)
+trap 'rm -f "$errors"' EXIT
+for delay in 5 10 15 30 60 60 60 60 0; do
+  if providers=$("${iam[@]}" providers list "${args[@]}" --workload-identity-pool="$pool" --format='value(name)' 2>"$errors"); then
+    break
+  fi
+  if (( delay == 0 )) || ! grep -q 'NOT_FOUND' "$errors"; then
+    cat "$errors" >&2
+    exit 1
+  fi
+  echo "Google IAM kennt den Pool noch nicht. Neuer Versuch in ${delay}s …" >&2
+  sleep "$delay"
+done
 if [[ -n "$providers" && "$providers" != "projects/$number/locations/global/workloadIdentityPools/$pool/providers/github" ]]; then
   echo "Unerwarteter Anbieter im Pool. Einrichtung abgebrochen." >&2
   exit 1
