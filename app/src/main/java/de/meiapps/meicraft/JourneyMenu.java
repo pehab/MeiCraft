@@ -29,7 +29,7 @@ final class JourneyMenu {
             page.tile("friends","Gemeinsam reisen","Finde deine Mitspieler oder setze einen Treffpunkt.",this::travel,0xff215b7a);
             page.tile("treasure","Unsere Schätze","Trage deine Funde in die gemeinsame Karte ein.",this::collection,0xff77532e);
         }else page.tile("treasure","Meine Schätze","Deine Funde ansehen",()->new TreasureHunt(g).collection(),0xff77532e);
-        page.tile("train","Transport","Mit dem Zug, dem Auto oder dem Schiff reisen.",()->new TransportControls(g).open(),0xff514970);
+        page.tile("train","Transport","Fahren, segeln und fliegen. Hier findest du auch die Flugschule.",()->new TransportControls(g).open(),0xff514970);
         page.row("Zurück zum Spiel","",null);page.show();
     }
     void setHome(){

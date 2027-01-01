@@ -17,7 +17,7 @@ final class Discovery {
         "Suche nach braunen Flecken im Fels.","Baue ihn an der Werkbank aus Eisen.",
         "Eine heiße, orange Flüssigkeit.","Heißes Erz verändert sich.","Dunkle Flecken im Fels verraten es.",
         "Verkohle einen Holzblock.","Wasser kühlt etwas Glühendes ab.","Es funkelt unter der Erde.",
-        "Damit fährt ein Schiff schneller.","Ein funkelndes Fenster.","Ein dunkler Stein bekommt eine glatte Oberfläche."
+        "Damit treibst du Schiffe, Autos und Fluggeräte an.","Ein funkelndes Fenster.","Ein dunkler Stein bekommt eine glatte Oberfläche."
     };
     static final int[] FROM={4,15,5,18,19,8,13,14};
     static final int[] TO={8,19,18,21,23,22,16,11};

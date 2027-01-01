@@ -104,7 +104,7 @@ final class PlayMenu {
         p.tile("treasure","Schatzkarte","Ziele suchen und Schalterrätsel lösen",()->new TreasureHunt(g).open(),0xff77532e);
         p.row("Entdeckerbuch",g.book.summary(),g.book::open);
         p.row("Mein Zoo","Gesammelte Tiere ins Gehege setzen",()->new PetControls(g).zoo());
-        p.tile("train","Transport","Züge, Fahrzeuge, Schiffe und Anker",()->new TransportControls(g).open(),0xff275780);
+        p.tile("train","Transport","Fahrzeuge, Züge, Schiffe und Flugschule",()->new TransportControls(g).open(),0xff275780);
         p.tile("room0","Wohnen","Schau auf den Boden oder ein Möbelstück. Hier kannst du einrichten.",()->new HomeControls(this).open(),0xff844b32);
         p.tile("garden7","Mein Garten","Schau auf Gras, Erde, Wasser oder Holz. Hier kannst du pflanzen und ernten.",this::garden,0xff32634d);
         p.row("Meine Haustiere","Rufen, warten lassen oder umbenennen",()->new PetControls(g).list());
@@ -210,6 +210,7 @@ final class PlayMenu {
             (a.kids.automatic?"Tippen zum Ausschalten. ":"Tippen zum Einschalten. ")+"Für dieses Gerät. Zum Vorlesen kannst du immer ein Bild gedrückt halten.",
             a.kids::toggle,a.kids.automatic?0xff32634d:0xff385582);
         if(!g.status.isEmpty())p.row("Letzten Hinweis vorlesen",g.status,()->a.kids.say(g.status));
+        p.tile("helicopter","Flugschule","Ballon, Luftschiff, Flugzeug und Hubschrauber bauen",()->new TransportControls(g).flightSchool(),0xff26665c);
         p.row("So geht’s","Tiere, Fahrten und Bauen",this::help);
         p.row("Spielmodus",g.lookOnly?"Umschauen":"Bauen",g::playMode);
         p.row("Anzeigehilfen",g.showPlayerHints?"Namen anzeigen":"Namen ausgeblendet",g::visibilitySettings);
@@ -229,7 +230,7 @@ final class PlayMenu {
         a.paused=true;
         new Kids.Builder(a).setTitle("So geht’s").setMessage(
             "Halte ein Bild gedrückt, um es dir vorlesen zu lassen. Links läufst du, rechts wischst du zum Umsehen. Schau Tiere und Blöcke kurz an, um dein Entdeckerbuch zu füllen. Schau ein Tier an und tippe auf »Tier«. Entdeckte Arten stehen in „Mein Zoo“ bereit. Schau auf den Boden im Gehege und wähle dort „Tier einsetzen“."+
-            "\n\nAn einer Station erscheint »Einsteigen«. Am Steuerblock kannst du das Schiff steuern. Im Aufzug bringen dich die Pfeile nach oben und unten."+
+            "\n\nAn einer Station erscheint »Einsteigen«. Am goldenen Steuerblock übernimmst du das Steuer. Unter Transport → Flugschule findest du die Bauanleitungen für alle Fluggeräte. Im Aufzug bringen dich die Pfeile nach oben und unten."+
             "\n\nMit + baust du, mit − baust du ab. Unter »Bauen« richtest du Schalter und Fahrzeuge ein. Zum Erkunden ohne Abbauen wähle den Spielmodus »Umschauen«.")
             .setPositiveButton("Los geht’s",null).setOnDismissListener(d->a.resumePlay()).show();
     }

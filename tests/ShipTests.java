@@ -265,6 +265,44 @@ public final class ShipTests {
         check(guest.project(trail,h,11200,11400,22.5f,w.y,24.5f,p)&&p[2]==19.5f,"delayed rider follows fast raft");
         check(!guest.project(trail,h,11500,11500,32,w.y,24.5f,p),"walk off");
     }
+    static void helicopters()throws Exception{
+        World w=World.emptyOnlineTile(777);w.story=w.online=false;
+        for(int i=14;i<28;i++)for(int k=10;k<50;k++)w.set(i,11,k,3);
+        for(int i=19;i<=21;i++)for(int k=29;k<=31;k++){
+            if(i!=20)w.set(i,12,k,Materials.COAL);
+            w.set(i,13,k,9);
+        }
+        w.set(20,14,31,9);w.set(20,15,31,9);
+        reject(()->scan(w,20,13,30,false,true,true));
+        w.set(20,13,31,Materials.EMBER);
+        reject(()->scan(w,20,13,30,false,true,true));
+        w.set(20,16,31,14);
+        w.set(22,17,31,3);
+        reject(()->scan(w,20,13,30,false,true,true));
+        w.set(22,17,31,0);
+        Hull h=scan(w,20,13,30,false,true,true);h.bow=0;
+        w.x=19.5f;w.z=30.5f;w.y=15.61f;
+        w.ships.update(w,h.helm,h.encode());h=w.ships.all.get(h.helm);
+        check(h.helicopter&&h.landed(w)&&!h.plane()&&h.rotor==key(20,16,31),"skids on stone and rotor");
+        check(w.ships.occupied(w,22,17,31),"rotor clearance reserved");
+        check(h.fly(w,1,1)&&Math.abs(w.y-18.61f)<.01f&&!h.landed(w),"take off vertically with passenger");
+        float height=h.lift;
+        check(h.fly(w,1,0)&&h.lift==height,"hover");
+        w.set(22,21,31,3);
+        check(!h.fly(w,1,1)&&h.lift<4,"blade cannot pass through roof");
+        w.set(22,21,31,0);
+        Hull saved=World.decode(w.encode()).ships.all.get(h.helm);
+        check(saved.helicopter&&saved.rotor==h.rotor&&saved.lift==h.lift,"restore helicopter");
+        Hull remote=h.copy();remote.lift=5;remote.anchored=true;
+        w.ships.update(w,h.helm,remote.encode());w.ships.step(w,.25f,-1);
+        h=w.ships.all.get(h.helm);
+        check(h.helicopter&&h.anchored&&Math.abs(w.y-20.61f)<.01f,"online passenger follows rotorcraft");
+        h.anchored=false;
+        for(int i=0;i<50;i++)check(h.drive(w,.02f,1,0,0),"forward flight");
+        h.drive(w,.5f,0,0,0);
+        check(h.speed==0&&h.oz<-3,"brake above landing area");
+        check(h.fly(w,2,-1)&&h.landed(w)&&Math.abs(w.y-15.61f)<.01f,"land away from origin");
+    }
     static void airplanes()throws Exception{
         World w=World.emptyOnlineTile(777);w.story=w.online=false;
         for(int i=14;i<28;i++)for(int k=5;k<80;k++)w.set(i,11,k,7);
@@ -317,7 +355,7 @@ public final class ShipTests {
         check(h.climb(w,.5f,1)&&h.drive(w,.3f,1,0,0)&&h.oz<0,"fly forward");
     }
     public static void main(String[] args)throws Exception{
-        airplanes();airships();
+        helicopters();airplanes();airships();
         for(int length:new int[]{2,4,6,8,10,12})for(int stride:new int[]{1,3,4,5,6}){
             busRide(length,stride,true);
             busRide(length,stride,false);

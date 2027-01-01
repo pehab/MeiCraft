@@ -241,6 +241,21 @@ public final class SmokeInstrumentation extends Instrumentation {
     game.rail.tool=-1;
    });
    onGlAfterFrame(game,()->checkGl("loop rails"));
+   phase="helicopter and rotor";
+   onGl(game,()->{
+    for(int x=59;x<=61;x++)for(int z=59;z<=61;z++){
+     w.set(x,26,z,3);if(x!=60)w.set(x,27,z,Materials.COAL);w.set(x,28,z,9);
+    }
+    w.set(60,28,61,Materials.EMBER);w.set(60,29,61,9);w.set(60,30,61,9);w.set(60,31,61,14);
+    Ships.Hull heli=Ships.scan(w,60,28,60,false,true,true);
+    game.helm.save(w,null,heli);
+    w.x=60.5f;w.z=60.5f;w.y=30.61f;w.pitch=0;w.yaw=0;
+    check(game.helm.use()&&game.helm.flying(w),"pilot has vertical controls");
+    game.vertical=1;game.tick(.05f);game.vertical=0;
+    check(w.y>30.7f,"pilot rises with helicopter");
+    game.helm.use();w.z=69;w.y=33;w.pitch=-.25f;
+   });
+   onGlAfterFrame(game,()->checkGl("helicopter rotor rendering"));
   }finally{
    onGl(game,()->{activity.world=original;game.replace(original);game.lookOnly=look;});
    runOnMainSync(()->activity.paused=paused);
@@ -810,12 +825,15 @@ public final class SmokeInstrumentation extends Instrumentation {
     check(!speech.canStop(),"game feedback respects silent mode");
     if(autoRead)speech.toggle();
     for(int i=0;i<12;i++)check(activity.kids.art.icon("fun"+i,42).getIntrinsicWidth()>0,"playground picture");
-    for(String symbol:new String[]{"village","person2","trade6","stopSpeech","treasure","clue5","site4","prize1","heart","star","paw","train","coach","freight","truck","wheel","anchor"})check(activity.kids.art.icon(symbol,42).getIntrinsicWidth()>0,"transport picture");
+    for(String symbol:new String[]{"village","person2","trade6","stopSpeech","treasure","clue5","site4","prize1","heart","star","paw","train","coach","freight","truck","wheel","anchor","helicopter","plane","airship"})check(activity.kids.art.icon(symbol,42).getIntrinsicWidth()>0,"transport picture");
     for(int i=0;i<Furniture.NAMES.length;i++)check(activity.kids.art.icon("room"+i,42).getIntrinsicWidth()>0,"room picture");
     for(int i=0;i<=Habitats.CHAMELEON;i++)check(activity.kids.art.icon("animal"+i,42).getIntrinsicWidth()>0,"animal picture");
    });
    runOnMainSync(controller::menu);clickText("Mein Zoo");clickText("Wie bekomme ich Tierbabys?");clickText("Hund");clickText("Zurück");clickText("Zurück");clickText("Tier einsetzen");clickText("Zurück");clickText("Zurück zum Spiel");
    check(!activity.paused,"zoo collection returns to play");
+   runOnMainSync(controller::menu);clickText("Hilfe und Einstellungen");clickText("Flugschule");
+   clickText("Ballon und Luftschiff");clickText("Flugschule");clickText("Hubschrauber");clickText("Zum Spiel");
+   check(!activity.paused,"flight school returns to play");
    runOnMainSync(controller::menu);clickText("Spiel und Spaß");clickText("Bearbeiten");clickText("Erstes Spielgerät bauen");clickText("Zurück");clickText("Zurück zum Spiel");
    runOnMainSync(controller::menu);clickText("Bauwerkzeuge");clickText("Zurück zum Spiel");
    check(!activity.paused,"tools return to the same world");
