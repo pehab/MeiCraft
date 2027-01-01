@@ -344,8 +344,11 @@ public final class ShipTests {
         w.horizon.setting=4;
         World saved=World.decode(w.encode());
         check(saved.horizon.setting==4&&Math.abs(saved.ships.all.get(h.helm).lift-3)<.001f,"save season and height");
+        check(saved.ships.aboard(saved).nearHelm(saved),"resume helm three blocks above original deck");
         Hull remote=h.copy();remote.lift=5;
-        w.ships.update(w,h.helm,remote.encode());w.ships.step(w,.25f,-1);
+        w.ships.update(w,h.helm,remote.encode());w.ships.step(w,.1f,-1);
+        check(w.ships.aboard(w).nearHelm(w),"helm during altitude synchronization");
+        w.ships.step(w,.15f,-1);
         h=w.ships.all.get(h.helm);
         check(Math.abs(w.y-20.61f)<.01f,"online passenger follows vertical movement");
         w.set(22,21,23,9);
@@ -353,6 +356,10 @@ public final class ShipTests {
         w.set(21,11,23,9);
         check(!h.climb(w,3,-1)&&Math.abs(h.lift+1)<.001f,"land on platform");
         check(h.climb(w,.5f,1)&&h.drive(w,.3f,1,0,0)&&h.oz<0,"fly forward");
+        check(h.move(w,7,-5,.9f,true)&&h.climb(w,1,-1),"turn and descend beyond platform");
+        check(w.ships.aboard(w)==h&&h.nearHelm(w),"steer below original height");
+        w.y+=2;check(!h.nearHelm(w),"wrong deck height");
+        w.y-=2;w.x+=3;check(!h.nearHelm(w),"too far from helm");
     }
     public static void main(String[] args)throws Exception{
         helicopters();airplanes();airships();

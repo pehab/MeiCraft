@@ -23,8 +23,7 @@ enum PlayActions {
             if(w.mechanics.at(w,hit[0],hit[1],hit[2])!=null)return SWITCH;
         }
         Ships.Hull ship=w.ships.aboard(w);
-        if(ship!=null&&Math.hypot(w.x-ship.cx(),w.z-ship.cz())<=2.25&&
-            Math.abs(w.y-2.6f-Ships.y(ship.helm))<=1.1)return HELM;
+        if(ship!=null&&ship.nearHelm(w))return HELM;
         if(w.wildlife.target(w)!=null)return PET;
         Tracks.Node node=g.rail.target(w,hit);
         if(node!=null&&node.kind==Tracks.SWITCH)return POINTS;

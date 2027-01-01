@@ -89,7 +89,7 @@ final class ShipControls {
             if(w.ships.all.isEmpty()||w.boat.active||w.tracks.ride.active()||game.drives.editing()||game.mechanics.stage!=0)return false;
             Hull h=w.ships.aboard(w);if(h==null)return false;
             if(h.anchored){game.message(h.helicopter?"Unter Transport das Steuer freigeben":h.road?"Unter Transport die Parkbremse lösen":"Unter Transport den Anker lichten");return true;}
-            if(Math.hypot(w.x-h.cx(),w.z-h.cz())>2.25||Math.abs(w.y-2.6f-y(h.helm)-h.offset(w.x,w.z))>1.1){
+            if(!h.nearHelm(w)){
                 game.message("Zum goldenen Steuerblock gehen");return true;
             }
             if(w.online&&game.activity.online.session==null)return true;

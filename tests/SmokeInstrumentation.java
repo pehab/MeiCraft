@@ -241,6 +241,24 @@ public final class SmokeInstrumentation extends Instrumentation {
     game.rail.tool=-1;
    });
    onGlAfterFrame(game,()->checkGl("loop rails"));
+   phase="retake airborne helm";
+   onGl(game,()->{
+    w.set(50,27,54,9);w.set(51,27,54,Materials.EMBER);w.set(51,28,54,Materials.CRYSTAL);
+    Ships.Hull ship=Ships.scan(w,50,27,54,false,true);
+    game.helm.save(w,null,ship);
+    w.x=50.5f;w.z=54.5f;w.y=29.61f;w.pitch=0;w.yaw=0;
+    PlayActions.HELM.run(game);
+    game.vertical=1;game.forward=1;
+    for(int i=0;i<20;i++)game.tick(.05f);
+    game.vertical=game.forward=0;
+    PlayActions.RELEASE.run(game);
+    check(w.y>32&&w.z<53&&game.helm.driving<0,"airship moved before release");
+    PlayActions action=PlayActions.choose(game,w,null);
+    check(action==PlayActions.HELM,"show steering button at current altitude");
+    action.run(game);
+    check(game.helm.driving==ship.helm,"retake airborne helm");
+    PlayActions.RELEASE.run(game);
+   });
    phase="helicopter and rotor";
    onGl(game,()->{
     for(int x=59;x<=61;x++)for(int z=59;z<=61;z++){

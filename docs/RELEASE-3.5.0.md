@@ -13,3 +13,7 @@ Aktualisiert vor gemeinsamen Flügen alle Geräte. Die Firebase-Regeln bleiben u
 ## Hilfe im Spiel
 
 Unter **Transport → Flugschule** und **Hilfe und Einstellungen → Flugschule** findest du Bauanleitungen für Ballon, Luftschiff, Flugzeug und Hubschrauber. Unter „Steuern und mitfliegen“ steht, wie ihr gemeinsam fliegt und das Steuer wechselt.
+
+## Steuer wieder übernehmen
+
+Nach einem Höhenwechsel erscheint „Steuern“ wieder in der Nähe des goldenen Steuerblocks auf dem Deck. Rohstoffhinweise verdecken die Fahranzeige nicht mehr.

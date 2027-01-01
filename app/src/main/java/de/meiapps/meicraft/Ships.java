@@ -521,6 +521,12 @@ final class Ships {
             }
             return air||road||water||blocked("Kein Wasserkontakt",0,-1,0);
         }
+        // Called after aboard() has established deck contact. Use the same
+        // interpolated deck height for the HUD and for the actual takeover.
+        boolean nearHelm(World w){
+            return Math.hypot(w.x-cx(),w.z-cz())<=2.25&&
+                Math.abs(w.y-2.6f-y(helm)-offset(w.x,w.z))<=1.1;
+        }
         boolean deck(float a,float b,float c){
             float feet=b-1.6f-offset(a,c);
             int top=Math.round(feet);
