@@ -98,6 +98,34 @@ public final class MainActivity extends Activity {
  void resumeFromHome(){if(busy||world==null)return;hideHome();resumePlay();}
  void about(){if(busy)return;paused=true;new Kids.Builder(this).setTitle("Über meiCraft · "+versionName()).setMessage("Ein eigenständiges Klötzchenspiel von meiApps.\n\nWelten werden auf diesem Gerät gespeichert. Spielen und Teilen per QR funktionieren offline. Die Kamera wird nur beim Weltempfang verwendet. Offline ohne Anmeldung, Werbung oder Käufe. Online-Welten verwenden Firebase mit einer anonymen Geräte-ID; Weltänderungen, Anzeigename und Spielfigurposition werden dort gespeichert.\n\nUpdates verwenden je nach Installation den Play Store oder GitHub.").setPositiveButton("Zurück",null).setNeutralButton("Update-Einstellungen",(d,n)->handler.post(updates::settings)).setOnDismissListener(d->resumePlay()).show();}
  String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException e){return "";}}
+ void travel(World from){
+  if(world!=from||busy||isFinishing()||isDestroyed()||disk.isShutdown()||homeVisible)return;
+  if(from.online){if(online!=null)online.travel(from);return;}
+  if(file==null||active==null)return;
+  final AtomicFile destination=file;
+  final SavedWorld entry=active;
+  busy=true;paused=true;game.clearInput();
+  disk.execute(()->{
+   try{
+    final World to;
+    synchronized(from){to=Moon.cross(from);}
+    byte[] joined=to.encode();
+    World.decode(joined);
+    library.checkpoint(entry,System.currentTimeMillis());
+    WorldLibrary.write(destination,joined);
+    game.gl.queueEvent(()->{
+     game.replace(to);
+     runOnUiThread(()->{
+      if(isFinishing()||isDestroyed())return;
+      world=to;busy=false;resumePlay();
+      toast(to.moon?"Mondbasis · Raumanzug aktiv":"Zurück in der Heimatwelt");
+     });
+    });
+   }catch(IOException|RuntimeException error){
+    runOnUiThread(()->{busy=false;resumePlay();toast("Reise abgebrochen · "+error.getMessage());});
+   }
+  });
+ }
  void save(){save(false);}
  void save(boolean announce){
   if(world==null||file==null||busy||disk.isShutdown())return;

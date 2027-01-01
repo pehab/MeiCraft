@@ -278,6 +278,10 @@ public final class ShipTests {
     }
     static Hull rocket(World w){return scan(w,20,12,20,false,true,false,true);}
     static void rockets()throws Exception{
+        check(!Rocket.outside(Rocket.IGNITION,false)&&Rocket.outside(Rocket.SPACE,false),"lift off before exterior");
+        check(Rocket.journey(Rocket.SPACE,true)==0&&Rocket.journey(Rocket.LEG,true)==1,"arrival at destination");
+        check(Rocket.journey(6000,false)==1&&Rocket.journey(Rocket.APPROACH,false)==0,"test flight returns");
+        check(Rocket.outside(1000,true)&&!Rocket.outside(1000,false)&&!Rocket.outside(0,true),"landing camera");
         World w=launchPad();
         w.set(20,15,21,9);reject(()->rocket(w));w.set(20,15,21,14);
         w.set(20,12,21,9);reject(()->rocket(w));w.set(20,12,21,Materials.EMBER);

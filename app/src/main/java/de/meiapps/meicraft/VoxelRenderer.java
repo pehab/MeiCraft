@@ -63,7 +63,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         GLES20.glGenTextures(1,ids,0);texture=ids[0];GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,texture);
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_NEAREST);GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_NEAREST);
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_S,GLES20.GL_CLAMP_TO_EDGE);GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_CLAMP_TO_EDGE);
-        try(java.io.InputStream stream=view.getContext().getAssets().open("blocks.png")){Bitmap bitmap=BitmapFactory.decodeStream(stream);GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,bitmap,0);bitmap.recycle();}catch(Exception e){throw new IllegalStateException(e);}
+        try(java.io.InputStream stream=view.getContext().getAssets().open("blocks.png")){BitmapFactory.Options opts=new BitmapFactory.Options();opts.inMutable=true;Bitmap bitmap=BitmapFactory.decodeStream(stream,null,opts);moonTiles(bitmap);GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,bitmap,0);bitmap.recycle();}catch(Exception e){throw new IllegalStateException(e);}
         GLES20.glEnable(GLES20.GL_DEPTH_TEST);GLES20.glEnable(GLES20.GL_CULL_FACE);GLES20.glCullFace(GLES20.GL_BACK);GLES20.glFrontFace(GLES20.GL_CCW);
         last=System.nanoTime();
     }
@@ -114,11 +114,15 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             float overcast=world.weather.cloud;
             skyR*=1-.15f*overcast;skyG*=1-.32f*overcast;skyB*=1-.33f*overcast;
             daylight*=1-.18f*overcast-.08f*world.weather.rain;
+            if(world.moon){skyR=.009f;skyG=.015f;skyB=.057f;daylight=.94f;}
+            Ships.Hull exterior=view.helm.exterior;
+            if(exterior!=null){skyR=.009f;skyG=.016f;skyB=.064f;daylight=1;}
             GLES20.glClearColor(skyR,skyG,skyB,1);GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
             float dx=-(float)Math.sin(world.yaw)*(float)Math.cos(world.pitch),dy=(float)Math.sin(world.pitch),dz=-(float)Math.cos(world.yaw)*(float)Math.cos(world.pitch);
             float eyeHeight=world.y-(world.home.seat<0?0:.38f);
             Tracks.Ride ride=world.tracks.ride;
-            if(ride.oriented()){
+            if(exterior!=null)Matrix.setLookAtM(look,0,0,0,14,0,0,0,0,1,0);
+            else if(ride.oriented()){
                 float[] v=ride.view;
                 Matrix.setLookAtM(look,0,world.x,eyeHeight,world.z,world.x+v[0],eyeHeight+v[1],world.z+v[2],v[3],v[4],v[5]);
             }else Matrix.setLookAtM(look,0,world.x,eyeHeight,world.z,world.x+dx,eyeHeight+dy,world.z+dz,0,1,0);
@@ -127,6 +131,14 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0);GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,texture);GLES20.glUniform1i(sampler,0);
             GLES20.glEnableVertexAttribArray(pos);GLES20.glEnableVertexAttribArray(uv);GLES20.glEnableVertexAttribArray(light);
             int drawn=0,culled=0;
+            if(exterior!=null){
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,0);
+                GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER,0);
+                GLES20.glUniform3f(camera,0,0,0);
+                GLES20.glUniform1f(liquidTime,0);
+                drawOrbit(exterior);
+                view.target=null;
+            }else{
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER,terrainElements);
             for(int i=0;i<meshes.length;i++){Mesh m=meshes[i];int cx=i%meshCols,cz=i/meshCols;float dxChunk=cx*16+8-world.x,dzChunk=cz*16+8-world.z;
                 OnlineSession online=view.activity.online==null?null:view.activity.online.session;
@@ -160,7 +172,9 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             }
             GLES20.glUniform1f(glassPass,0f);GLES20.glDepthMask(true);GLES20.glDisable(GLES20.GL_BLEND);
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,0);GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER,0);
-            view.target=world.ray(6);if(world.survival.aimed(world)==null)outline(view.target);if(view.mechanics.highlightUntil>System.currentTimeMillis())for(int[] selected:view.mechanics.highlights)outline(selected);art.draw(world,matrix);view.hud.postInvalidate();
+            view.target=world.ray(6);if(world.survival.aimed(world)==null)outline(view.target);if(view.mechanics.highlightUntil>System.currentTimeMillis())for(int[] selected:view.mechanics.highlights)outline(selected);art.draw(world,matrix);
+            }
+            view.hud.postInvalidate();
             if(sample)metrics.frame(System.nanoTime()-now,interval,drawn,culled);
             if(afterFirstFrame!=null){
                 Runnable done=afterFirstFrame;afterFirstFrame=null;
@@ -569,7 +583,44 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             }
         }
     }
+    // The two unused atlas slots follow the existing material tiles.
+    static void moonTiles(Bitmap atlas){
+        for(int x=0;x<32;x++)for(int y=0;y<32;y++){
+            int grain=Moon.hash(182,x,y)%19;
+            int shade=155+grain;
+            for(int i=1;i<=5;i++){
+                int dx=x-Moon.hash(34,i,0)%32,dy=y-Moon.hash(66,i,1)%32;
+                int r=dx*dx+dy*dy;
+                if(r<3+i*2)shade+=dy>0?16:-28;
+            }
+            atlas.setPixel(39*32+x,y,android.graphics.Color.rgb(shade-6,shade,shade+12));
+            int gem=0xff4b5067+grain*0x010101;
+            if(Math.abs(x-11)*2+Math.abs(y-14)<13||Math.abs(x-23)*2+Math.abs(y-22)<9)
+                gem=x<11||x>21?0xffab8cfe:0xffe6d9ff;
+            atlas.setPixel(40*32+x,y,gem);
+        }
+    }
+    // A fixed star field and a stepped blue Earth, relative to the viewer.
+    void lunarSky(){
+        for(int i=1;i<=128;i++){
+            int h=Moon.hash(400,i,0);
+            float a=world.x+(h%101-50),b=world.y+10+(h/101%42),c=world.z+(h/4242%101-50);
+            if(!frustum.intersects(a,b,c,a+.2f,b+.2f,c+.2f))continue;
+            float size=i%7==0?.17f:.09f;
+            actorPart(a,b,c,0,0,0,0,size,size,size,i%5==0?0xffdda1:0xc2dcff);
+        }
+        float x=world.x+8,y=world.y+15,z=world.z-36;
+        if(!frustum.intersects(x-5,y-5,z-5,x+5,y+5,z+5))return;
+        for(int row=-5;row<=5;row++)for(int col=-5;col<=5;col++){
+            int r=row*row+col*col;
+            if(r>30)continue;
+            int color=Math.abs(row)==5||row==2&&col<1||row==-3&&col>=1?0xe2f7ff:
+                (col+2)*(col+2)+(row-1)*(row-1)<6||col>1&&row<1&&r<15?0x4abc89:r>23?0x72cbea:0x287ad5;
+            actorPart(x,y,z,0,col*.72f,row*.72f,.22f*(float)Math.sqrt(31-r),.73f,.73f,.48f,color);
+        }
+    }
     void drawWeather(){
+        if(world.moon){lunarSky();return;}
         if(world.online){
             float time=world.weather.solarTime;
             boolean moon=time>=465&&time<705;
@@ -819,6 +870,81 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
             }
         }
     }
+    // Keep the entire scene in camera space. Only the transient render vertices
+    // are transformed, never the deck, passenger coordinates or saved hull.
+    void drawOrbit(Ships.Hull h){
+        creatures.size=0;
+        long left=view.helm.remaining;
+        float seconds=(Rocket.SPACE-left)*.001f;
+        boolean travel=Float.isFinite(h.bow);
+        float t=Rocket.journey(left,travel);
+        h.prepareSurface(world);
+        float minX=Float.MAX_VALUE,minZ=minX,maxX=-minX,maxZ=-minX;
+        int bottom=h.bottom(),top=bottom;
+        for(int p:h.surface){
+            int y=Ships.y(p);
+            float x=h.px(p),z=h.pz(p);
+            top=Math.max(top,y);
+            minX=Math.min(minX,x);maxX=Math.max(maxX,x);
+            minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);
+        }
+        float cx=(minX+maxX)/2,cy=(top+bottom+1)*.5f+h.lift,cz=(minZ+maxZ)/2;
+        float span=Math.max(top-bottom+1,(float)Math.hypot(maxX-minX+1,maxZ-minZ+1));
+        float scale=(9.5f-1.6f*t)/span;
+        for(int i=0;i<h.surface.length;i++){
+            int p=h.surface[i],y=Ships.y(p);
+            shipBlock(h,h.px(p),y,h.pz(p),Materials.tile(world.get(Ships.x(p),y,Ships.z(p))),h.faces[i]);
+        }
+        float ex=h.px(h.rocket.engine),ez=h.pz(h.rocket.engine),ey=bottom+1+h.lift;
+        for(int j=0;j<7;j++){
+            float r=.46f-.048f*j;
+            float length=.44f+.06f*(float)Math.sin(seconds*29+j);
+            actorPart(ex,ey,ez,0,-r,-(j+1)*length,-r,r*2,length+.12f,r*2,
+                    j<2?0xfff6b8:j<5?0xffad31:0xff5029);
+        }
+        float yaw=view.helm.orbitYaw+seconds*.44f,pitch=view.helm.orbitPitch;
+        float a=(float)Math.cos(yaw),b=(float)Math.sin(yaw),c=(float)Math.cos(pitch),s=(float)Math.sin(pitch);
+        float[] v=creatures.values;
+        for(int i=0;i<creatures.size;i+=6){
+            float x=(v[i]-cx)*scale,y=(v[i+1]-cy)*scale,z=(v[i+2]-cz)*scale;
+            float depth=z*a-x*b;
+            v[i]=x*a+z*b;
+            v[i+1]=y*c-depth*s+.65f;
+            v[i+2]=depth*c+y*s;
+        }
+        float half=17.4f*width/height;
+        for(int i=0;i<174;i++){
+            float x=half*1.6f*((i*83%181)/90f-1);
+            float y=27-(i*37.31f+seconds*(3+i%7))%54;
+            float r=.035f+.018f*(i%4);
+            skyPixel(x,y,-22,r,r*(1+3*(1-t)),i%3==0?0x8dbbff:0xfff9dd,1);
+        }
+        planet(-half*.59f,-11+6*t,15-11*t,world.moon);
+        planet(half*.56f,8-3*t,travel?2+11*t:2+t,!world.moon);
+        flushActors(creatures.size/6);
+    }
+    void skyPixel(float x,float y,float z,float rx,float ry,int color,float shade){
+        for(int k:ORDER)pigment(x+(k==0||k==3?-rx:rx),y+(k<2?-ry:ry),z,color,shade);
+    }
+    void planet(float x,float y,float radius,boolean moon){
+        float unit=radius/16;
+        for(int j=-16;j<=16;j++)for(int i=-16;i<=16;i++){
+            int rr=i*i+j*j;
+            if(rr>256)continue;
+            float depth=(float)Math.sqrt(256-rr)/16;
+            int color;
+            if(moon){
+                int u=i+6,v=j-4,m=i-5,n=j+6;
+                color=u*u+v*v<18||m*m+n*n<10||(i-8)*(i-8)+v*v<5?0x828496:0xd9d8de;
+            }else{
+                double coast=Math.sin(i*.37+j*.16)+Math.cos(j*.53)+Math.sin(i*.6-j*.37);
+                color=Math.abs(j)>=14||Math.sin(i*.21+j*1.67)+Math.cos(i*.41-j*.7)>1.65?
+                        0xe9f7ff:coast>.45?0x52ce91:rr>220?0x59deff:0x287cef;
+            }
+            skyPixel(x+i*unit,y+j*unit,-10,.501f*unit,.501f*unit,color,
+                    .28f+.72f*Math.max(0,depth*.8f+(j-i)*.024f));
+        }
+    }
     void drawMobs(){
         creatures.size=0;particleCount=0;
         if(world.story)for(Survival.Mob m:world.survival.mobs){float feet=m.y-1.6f,swing=(float)Math.sin(world.survival.time*5+m.x)*.1f;
@@ -897,6 +1023,9 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         int opaque=creatures.size/6;
         Tracks.Node preview=view.rail.preview;
         if(preview!=null&&view.rail.tool==preview.kind)shapedRail(preview,true,false);
+        flushActors(opaque);
+    }
+    void flushActors(int opaque){
         if(creatures.size==0)return;
         if(creatures.size>creatureBuffer.capacity())creatureBuffer=ByteBuffer.allocateDirect(Math.max(creatures.size,creatureBuffer.capacity()*2)*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         creatureBuffer.clear();creatureBuffer.put(creatures.values,0,creatures.size);creatureBuffer.position(0);GLES20.glVertexAttribPointer(pos,3,GLES20.GL_FLOAT,false,24,creatureBuffer);

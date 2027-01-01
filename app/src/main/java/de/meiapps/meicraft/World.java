@@ -11,6 +11,8 @@ public final class World {
     public final int width,depth;
     public final byte[] blocks;
     public long seed;
+    boolean moon;
+    byte[] partner;
     public int terrainVersion=1;
     final MaterialReactions materials=new MaterialReactions();
     final Tracks tracks=new Tracks();
@@ -60,7 +62,7 @@ public final class World {
     private World(){this(W,D);}
     private World(int width,int depth){this.width=width;this.depth=depth;blocks=new byte[width*H*depth];}
     static World onlineSpace(long seed,int side){if(side!=2&&side!=3&&side!=4)throw new IllegalArgumentException("Invalid online world size");World world=new World(W*side,D*side);world.seed=seed;world.online=true;world.story=true;world.progress.onlineTools=true;world.flying=false;world.selected=2;world.nature.flowEnabled=false;world.survival.enemiesEnabled=false;return world;}
-    static World onlineSpace(long seed,int side,int terrain){World w=onlineSpace(seed,side);w.terrainVersion=terrain>=10?terrain-8:terrain>=6?terrain-4:terrain;
+    static World onlineSpace(long seed,int side,int terrain){World w=onlineSpace(seed,side);if(terrain==Moon.TERRAIN){w.moon=true;w.terrainVersion=2;return w;}w.terrainVersion=terrain>=10?terrain-8:terrain>=6?terrain-4:terrain;
         if(side==4&&terrain==10)w.terrainVersion=Horizon.MOSAIC;
         if(terrain>=10)w.village=new Village(true);
         if(terrain>=6)w.adventure=new Adventure(seed,true);
@@ -145,6 +147,10 @@ public final class World {
         return null;
     }
     public byte[] encode()throws IOException{
+        byte[] current=singleSave();
+        return partner==null?current:Moon.pack(this,current);
+    }
+    byte[] singleSave()throws IOException{
         if(width!=W||depth!=D)throw new IOException("Online-Welten werden in Firebase gespeichert.");
         // Offline snapshots always put the rocket and its passengers back on the pad.
         Ships.Hull ride=ships.aboard(this);
@@ -156,6 +162,10 @@ public final class World {
     public static World decode(byte[] bytes)throws IOException{return decode(bytes,false);}
     static World decodeLocal(byte[] bytes)throws IOException{return decode(bytes,true);}
     private static World decode(byte[] bytes,boolean local)throws IOException{
+        if(bytes.length>=4&&java.nio.ByteBuffer.wrap(bytes).getInt()==Moon.MAGIC)return Moon.unpack(bytes,local);
+        return singleLoad(bytes,local);
+    }
+    static World singleLoad(byte[] bytes,boolean local)throws IOException{
         World w=new World();try(DataInputStream in=new DataInputStream(new GZIPInputStream(new ByteArrayInputStream(bytes)))){
             if(in.readInt()!=0x4d454943)throw new IOException("Unbekannter Spielstand");int format=in.readInt();
             // The season flag is independent of the optional adventure and village sections.

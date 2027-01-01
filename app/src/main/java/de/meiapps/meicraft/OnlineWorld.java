@@ -30,7 +30,20 @@ public final class OnlineWorld {
         String id=randomId();
         return profile==0?id:LAND+profile+id.substring(LAND.length()+1);
     }
+    private static final String MOON="4000badecafe";
+    boolean lunar(){return id.startsWith(MOON);}
+    OnlineWorld satellite(){
+        if(lunar())throw new IllegalArgumentException("Schon auf dem Mond");
+        try{
+            java.security.MessageDigest digest=java.security.MessageDigest.getInstance("SHA-256");
+            byte[] data=digest.digest(("meiCraft/moon/v1/"+encode()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder hex=new StringBuilder();
+            for(byte b:data)hex.append("0123456789abcdef".charAt((b&255)>>>4)).append("0123456789abcdef".charAt(b&15));
+            return new OnlineWorld(MOON+hex.substring(MOON.length(),32),hex.substring(32));
+        }catch(java.security.NoSuchAlgorithmException e){throw new AssertionError(e);}
+    }
     int terrain(int base){
+        if(base==2&&lunar())return Moon.TERRAIN;
         if(base==2&&id.startsWith(VILLAGE)){
             int p=id.charAt(VILLAGE.length())-'0';
             if(p>=0&&p<=3)return 10+p;
