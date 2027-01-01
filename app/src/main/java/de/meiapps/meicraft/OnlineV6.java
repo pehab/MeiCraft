@@ -232,13 +232,18 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
                 synchronized(s.world){
                     type=s.world.get(a,b,c);
                     Ships.require(s.world.ships.all.get(p)==old&&s.world.solid(a,b,c),"Steuerblock geändert");
-                    if(old==null)Ships.require(Ships.scan(s.world,a,b,c,next.road,next.air,next.helicopter).parts.equals(next.parts),"Rumpf geändert");
+                    if(old==null)Ships.require(Ships.scan(s.world,a,b,c,next.road,next.air,next.helicopter,next.rocket!=null).parts.equals(next.parts),"Rumpf geändert");
+                    if(old!=null&&next!=null&&next.rocket!=null){
+                        Ships.require(old.until<=System.currentTimeMillis()+db.serverOffset,"Testflug läuft bereits");
+                        next.rocket.checkPad(s.world,next);
+                    }
                     if(next!=null&&!next.fits(s.world)){
                         FirebaseRest.DIAGNOSTICS.shipStop(next.stopDetail(s.world,old==null?"Einrichten":"Online-Abgleich"));
                         throw new IllegalArgumentException(next.blockedMessage());
                     }
                 }
                 Story inventory=OnlineInventory.copy(s.inventory);
+                Rocket.fuel(inventory,old,next);
                 OnlineChange change=new OnlineChange(sequence+1,id,x,b,z,type,false,OnlineWorld.randomId(),
                     OnlineChange.nonce(region.versions.getOrDefault(key,"")),f.uid,next==null?"user":next.encode());
                 commit(inventory,change,"Schiff");

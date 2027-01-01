@@ -334,6 +334,11 @@ final class Pictures {
                     box(c,WOOD,x+1,4,12,4);box(c,INK,x+3,10,2,3);box(c,INK,x+9,10,2,3);}break;
             case "save":box(c,SEA,4,3,24,26);box(c,INK,10,3,13,9);box(c,WHITE,8,16,16,13);box(c,BLUE,10,19,12,2);break;
             case "switch":box(c,WOOD,5,19,22,9);for(int i=0;i<5;i++)box(c,CREAM,11+2*i,16-3*i,5,5);box(c,RED,18,2,9,8);break;
+            case "rocket":
+                box(c,RED,14,1,4,4);box(c,RED,11,5,10,4);
+                box(c,WHITE,10,9,12,14);box(c,BLUE,13,11,6,6);box(c,CREAM,14,12,2,2);
+                box(c,RED,6,19,4,7);box(c,RED,22,19,4,7);
+                box(c,GOLD,12,23,8,5);box(c,GOLD,15,28,2,3);break;
             case "helicopter":
                 box(c,WHITE,3,4,26,2);box(c,GOLD,14,3,3,9);box(c,RED,6,11,18,11);
                 box(c,RED,2,15,7,3);box(c,RED,1,11,3,8);box(c,SEA,16,12,8,6);box(c,RED,23,15,5,7);

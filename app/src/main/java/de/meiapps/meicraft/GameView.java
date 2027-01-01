@@ -206,6 +206,14 @@ final class GameView {
                 box(c,20,top,268,31,0xdd153d42);text(c,route,30,top+21,14,0xffffdb76);}
             if(hit!=null){box(c,(designW-266)/2,designW<960?132:20,266,31,0x99152c32);center(c,(w.nature.spring(hit[0],hit[1],hit[2])?"Lavaquelle · nachfüllbar":w.nature.stream(hit[0],hit[1],hit[2])?World.NAMES[w.get(hit[0],hit[1],hit[2])]+" · fließend":World.NAMES[w.get(hit[0],hit[1],hit[2])]+(w.forge.heat(hit[0],hit[1],hit[2])>0?" · glüht "+Math.round(w.forge.heat(hit[0],hit[1],hit[2])*100)+" %":"")),designW/2,designW<960?153:41,15,Color.WHITE);}
             float cx=(getWidth()/2f-offsetX)/scale,cy=(getHeight()/2f-offsetY)/scale;p.setColor(0xddffffff);p.setStrokeWidth(2);c.drawLine(cx-10,cy,cx-3,cy,p);c.drawLine(cx+3,cy,cx+10,cy,p);c.drawLine(cx,cy-10,cx,cy-3,p);c.drawLine(cx,cy+3,cx,cy+10,p);
+            if(helm.onFlight){
+                box(c,6,6,designW-12,7,0xcc79ddf4);
+                box(c,6,designH-13,designW-12,7,0xcc79ddf4);
+                box(c,6,6,7,designH-12,0xaa427992);
+                box(c,designW-13,6,7,designH-12,0xaa427992);
+                box(c,designW/2-85,86,170,28,0xee162e40);
+                center(c,"VISIER  ·  AKTIV",designW/2,105,14,0xffacffec);
+            }
             if(!helm.line.isEmpty()){
                 box(c,designW/2-170,designH-132,340,36,0xe6153d42);
                 center(c,helm.line,designW/2,designH-108,15,0xffffdb76);

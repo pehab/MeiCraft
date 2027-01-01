@@ -243,9 +243,25 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                     if(h.road||h.air)p[1]=Ships.y(h.helm)+2.61f+h.offset(p[0],p[2]);
                     remaining=0;break;
                 }
+            boolean suit=false;
+            if(!player.sailing)for(Ships.Hull rocket:world.ships.all.values()){
+                if(!rocket.flight||rocket.rocket==null)continue;
+                float relative=player.y-rocket.rocket.height(rocket.until-player.serverTime);
+                if(!rocket.deck(targetX,relative+rocket.lift,targetZ)&&!rocket.deck(targetX,player.y,targetZ))continue;
+                p[0]=targetX;p[2]=targetZ;
+                p[1]=Math.round((rocket.deck(targetX,player.y,targetZ)?player.y-rocket.lift:relative)-1.6f)+1.61f+rocket.lift;
+                suit=true;remaining=0;break;
+            }
             float x=p[0],feet=p[1]-1.6f,z=p[2],yaw=p[3],swing=remaining>.0004f?(float)Math.sin(System.nanoTime()*1e-9*7)*.09f:0;int shirt=27+OnlineWorld.colorIndex(player.uid);
             if(player.sailing){ship(x,p[1]-Boat.EYE,z,yaw,0,player.engine);swing=0;}
+            if(suit){
+                actorPart(x,feet,z,yaw,-.31f,.62f,-.21f,.62f,.6f,.42f,0xeaf7ff);
+                actorPart(x,feet,z,yaw,-.32f,1.19f,-.32f,.64f,.62f,.64f,0xf3f8ff);
+                actorPart(x,feet,z,yaw,-.27f,1.33f,-.35f,.54f,.31f,.08f,0xe9a448);
+                actorPart(x,feet,z,yaw,-.23f,.58f,.21f,.46f,.64f,.2f,0x59748b);
+            }else{
             actorPart(x,feet,z,yaw,-.25f,.65f,-.15f,.5f,.55f,.3f,shirt);actorPart(x,feet,z,yaw,-.22f,1.2f,-.22f,.44f,.44f,.44f,25);
+            }
             actorPart(x,feet,z,yaw,-.24f,0,-.14f+swing,.19f,.65f,.28f,26);actorPart(x,feet,z,yaw,.05f,0,-.14f-swing,.19f,.65f,.28f,26);
             actorPart(x,feet,z,yaw,-.4f,.6f,-.13f-swing,.15f,.6f,.26f,-25);actorPart(x,feet,z,yaw,.25f,.6f,-.13f+swing,.15f,.6f,.26f,-25);
             float[] screen=playerScreen;if(view.hints()&&GLU.gluProject(x,feet+1.85f,z,look,0,projection,0,viewport,0,screen,0)==1&&screen[2]>0&&screen[2]<1&&world.clearLine(world.x,world.y,world.z,x,feet+1.6f,z))labels.add(new PlayerLabel(player.name,screen[0],height-screen[1],player.color));
@@ -839,6 +855,11 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                     actorPart(px,py,pz,h.yaw,-.34f,0,-.34f,.68f,1,.68f,0x1b2028);
                     actorPart(px,py,pz,h.yaw,-.46f,.3f,-.46f,.92f,.4f,.92f,0x989fac);
                 }else shipBlock(h,px,b,pz,Materials.tile(type),h.faces[index]);
+                if(h.flight&&h.rocket!=null&&p==h.rocket.engine&&h.lift>.05f){
+                    float flame=Math.min(1+h.lift,1.85f+.25f*(float)Math.sin(System.nanoTime()*3e-8));
+                    actorPart(px,py,pz,0,-.28f,-flame,-.28f,.56f,flame,.56f,0xff7639);
+                    actorPart(px,py,pz,0,-.36f,-flame*.6f,-.36f,.72f,flame*.6f,.72f,0xffdd70);
+                }
                 if(h.helicopter&&p==h.rotor){
                     float ry=h.rotorY();
                     beam(px,py+.94f,pz,px,ry+.08f,pz,.19f,14);

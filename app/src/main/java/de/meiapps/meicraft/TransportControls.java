@@ -15,11 +15,14 @@ final class TransportControls {
             if(w.tracks.ride.active()||w.boat.active||g.helm.driving>=0){error("Zuerst aussteigen oder Steuer abgeben.");return;}
             PlayMenu.Page page=menu.new Page("Transport");
             Ships.Hull h=w.ships.aboard(w);
-            if(h!=null){
+            if(h!=null&&h.rocket!=null){
+                page.tile("rocket","Rakete","Raumanzug, Treibstoff und Countdown",g.helm::menu,0xff315987);
+            }else if(h!=null){
                 page.tile(h.helicopter?"helicopter":h.plane()?"plane":h.air?"airship":h.road?"truck":"boat",h.helicopter?"Hubschrauber":h.plane()?"Flugzeug":h.air?"Fluggerät":h.road?"Fahrzeug":"Schiff","Steuern oder umbauen",g.helm::menu,0xff22525b);
                 String label=h.helicopter?(h.anchored?"Steuer freigeben":"Steuer sperren"):h.road?(h.anchored?"Parkbremse lösen":"Parkbremse anziehen"):(h.anchored?"Anker lichten":"Anker werfen");
                 page.tile("anchor",label,"Das Steuer bleibt bis zum Lösen gesperrt.",()->g.helm.park(w,h),0xff385582);
             }else{
+                page.tile("rocket","Rakete","Ziele auf die Mitte des Startdecks.",()->g.helm.menu(false,true,false,true),0xff534782);
                 page.tile("helicopter","Hubschrauber","Kohlekufen, Glutstein und ein Eisenblock ganz oben. Schau auf den Boden der Kabine.",()->g.helm.menu(false,true,true),0xff26665c);
                 page.tile("plane","Flugzeug","Kohleräder auf Ziegeln, je zwei Bretter links und rechts, Glutstein vorn. Mitte anvisieren.",()->g.helm.menu(true,true),0xff315987);
                 page.tile("airship","Ballon oder Luftschiff","Frei bauen. Je 16 Blöcke ein Kristall über dem Steuerblock. Glutstein für Vortrieb.",()->g.helm.menu(false,true),0xff385582);
@@ -30,7 +33,7 @@ final class TransportControls {
                 },0xff45617a);
                 page.tile("boat","Schiff festlegen","Mit Glutstein und Schneesegel",g.helm::menu,0xff22525b);
             }
-            page.tile("book","Flugschule","Bauanleitungen für Ballon, Luftschiff, Flugzeug und Hubschrauber",this::flightSchool,0xff514970);
+            page.tile("book","Flugschule","Bauanleitungen für Ballon, Luftschiff, Flugzeug, Hubschrauber und Rakete",this::flightSchool,0xff514970);
             page.tile("train","Bahnhof und Zug","Schau auf eine Station oder stell dich daneben.",()->{
                 synchronized(w){
                     Node n=g.rail.target(w,w.ray(6));
@@ -45,6 +48,11 @@ final class TransportControls {
     }
     void flightSchool(){
         PlayMenu.Page page=menu.new Page("Flugschule");
+        page.tile("rocket","Rakete","Bauplan und gemeinsamer Testflug",()->lesson("Rakete · Testflug",
+            "1. Stelle vier Kohleblöcke an die Ecken eines 3 × 3 Feldes auf ebenem Boden. Lass den Himmel darüber frei.\n\n"+
+            "2. Baue direkt darauf ein Deck aus 3 × 3 Brettern. Ersetze das hintere mittlere Brett durch Glutstein. Setze darauf zwei Glasblöcke und oben einen Eisenblock. Entferne alle Stützen.\n\n"+
+            "3. Ziele auf die Deckmitte. Wähle Transport → Rakete → Steuerblock festlegen. Alle steigen auf das Deck.\n\n"+
+            "4. Tippe auf den gelben Knopf »Rakete«, dann auf »Anzug anziehen« und »Tanken und starten«. In Story und online brauchst du einen weiteren Kohleblock. Mitfahrer bekommen ihren Anzug automatisch. Nach dem Countdown fliegt ihr hoch und landet wieder am Startplatz."),0xff534782);
         page.tile("airship","Ballon und Luftschiff","Mit Kristallen schweben und mit Glutstein fahren.",()->lesson("Ballon und Luftschiff",
             "1. Baue auf einer Hilfsstütze eine Plattform aus 3 mal 3 Brettern. Setze an eine Ecke einen Kristall auf das Deck. Ein Kristall trägt bis zu 16 Blöcke, sich selbst mitgezählt. Er muss höher als der Steuerblock sitzen.\n\n"+
             "2. Für einen Ballon bist du fertig. Für ein Luftschiff ersetze ein äußeres Brett durch einen Glutstein. Entferne alle Stützen. Die Plattform muss frei schweben.\n\n"+
@@ -76,7 +84,7 @@ final class TransportControls {
     void help(){
         a.paused=true;g.clearInput();
         new Kids.Builder(a).setTitle("Transport").setMessage(
-            "Fliegen: Unter Transport findest du die Flugschule mit Bauanleitungen und Flugtipps für alle vier Fluggeräte.\n\n"+
+            "Fliegen: Unter Transport findest du die Flugschule mit Bauanleitungen und Flugtipps für alle fünf Fluggeräte.\n\n"+
             "Auto oder Bus: Setze auf einer ebenen Straße mindestens zwei Kohleblöcke als Räder. Baue darüber einen verbundenen Boden mit Glutstein. Nur die Räder berühren die Straße. Ziele auf den Boden und wähle Fahrzeug festlegen. Stell dich zum goldenen Steuerblock und schau nach vorn.\n\n"+
             "Straße: Baue mit Ziegeln oder poliertem Basalt. Lege mindestens drei Reihen auf gleicher Höhe, dann eine Reihe einen Block höher oder tiefer. So kannst du Brücken bauen. Lass oben Platz für das ganze Fahrzeug.\n\n"+
             "Schiff: Baue ein Segel aus Schnee mindestens zwei Blöcke über dem tiefsten Block. Rückenwind macht dich schneller. Gib das Steuer ab und öffne Transport zum Ankern.\n\n"+

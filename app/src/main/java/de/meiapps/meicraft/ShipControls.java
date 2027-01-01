@@ -7,12 +7,14 @@ import static de.meiapps.meicraft.Ships.*;
 final class ShipControls {
     final GameView game;
     int token;
+    volatile boolean suited;
+    volatile boolean onFlight;
     volatile int driving=-1;
     volatile boolean busy;
     volatile String line="";
     long retry,logAfter;
     ShipControls(GameView game){this.game=game;}
-    void reset(){driving=-1;line="";retry=0;busy=false;releasing=false;}
+    void reset(){suited=onFlight=false;driving=-1;line="";retry=0;busy=false;releasing=false;}
     static String motorInfo(World w,Hull h){
         if(h.helicopter)return "↑ senkrecht starten, loslassen zum Schweben. Mit dem Stick fliegen. Über dem Ziel anhalten und ↓ bis zur Landung halten.";
         if(h.plane())return "Ab "+(int)Math.ceil(h.takeoff*3.6f)+" km/h abheben. Stick nach vorn halten und ↑ drücken. Mit ↓ zur Landebahn sinken, dann bremsen.";
@@ -26,7 +28,8 @@ final class ShipControls {
         return h!=null&&h.air;
     }
     void menu(boolean road,boolean air){menu(road,air,false);}
-    void menu(boolean road,boolean air,boolean helicopter){
+    void menu(boolean road,boolean air,boolean helicopter){menu(road,air,helicopter,false);}
+    void menu(boolean road,boolean air,boolean helicopter,boolean rocket){
         World w=game.world;
         synchronized(w){
             if(w.boat.active||w.tracks.ride.active()){game.message("Zuerst aussteigen");return;}
@@ -36,17 +39,44 @@ final class ShipControls {
             int[] hit=w.ray(6);
             try{
                 require(hit!=null,"Steuerblock anvisieren");
-                Hull next=scan(w,hit[0],hit[1],hit[2],road,air,helicopter);
+                Hull next=scan(w,hit[0],hit[1],hit[2],road,air,helicopter,rocket);
                 game.activity.paused=true;game.clearInput();
-                new Kids.Builder(game.activity).setTitle((helicopter?"Hubschrauber · ":next.plane()?"Flugzeug · ":air?"Fluggerät · ":road?"Fahrzeug · ":"Schiff · ")+next.parts.size()+" Blöcke")
-                    .setMessage(helicopter||next.plane()?motorInfo(w,next):air?"Stell dich auf den goldenen Steuerblock. Mit ↑ und ↓ steigst und sinkst du. Loslassen zum Schweben. Ein Glutstein macht den Ballon zum lenkbaren Luftschiff. "+motorInfo(w,next):road?"Kohleblöcke sind Räder. Glutsteine treiben an. Für Rampen Ziegel oder polierten Basalt stufenweise verlegen. Stell dich zum goldenen Steuerblock und schau nach vorne. "+motorInfo(w,next):"Alle über Flächen verbundenen Blöcke fahren mit. Für eine andere Auswahl zuerst die Verbindung trennen oder Blöcke ergänzen.\n\nStell dich am goldenen Steuerblock aufs Deck, schau zum Bug und tippe auf »Steuern«. Die erste Blickrichtung legt vorwärts fest. Glutstein mit Wasserkontakt treibt an. Je weniger Blöcke, desto schneller fährt das Schiff mit denselben Motoren.\n\n"+motorInfo(w,next))
+                new Kids.Builder(game.activity).setTitle((rocket?"Rakete · ":helicopter?"Hubschrauber · ":next.plane()?"Flugzeug · ":air?"Fluggerät · ":road?"Fahrzeug · ":"Schiff · ")+next.parts.size()+" Blöcke")
+                    .setMessage(rocket?"Stell dich auf das Deck. Mit dem gelben Knopf »Rakete« ziehst du den Raumanzug an und startest den Countdown. Die Rakete landet wieder hier.":helicopter||next.plane()?motorInfo(w,next):air?"Stell dich auf den goldenen Steuerblock. Mit ↑ und ↓ steigst und sinkst du. Loslassen zum Schweben. Ein Glutstein macht den Ballon zum lenkbaren Luftschiff. "+motorInfo(w,next):road?"Kohleblöcke sind Räder. Glutsteine treiben an. Für Rampen Ziegel oder polierten Basalt stufenweise verlegen. Stell dich zum goldenen Steuerblock und schau nach vorne. "+motorInfo(w,next):"Alle über Flächen verbundenen Blöcke fahren mit. Für eine andere Auswahl zuerst die Verbindung trennen oder Blöcke ergänzen.\n\nStell dich am goldenen Steuerblock aufs Deck, schau zum Bug und tippe auf »Steuern«. Die erste Blickrichtung legt vorwärts fest. Glutstein mit Wasserkontakt treibt an. Je weniger Blöcke, desto schneller fährt das Schiff mit denselben Motoren.\n\n"+motorInfo(w,next))
                     .setPositiveButton("Steuerblock festlegen",(d,i)->{
                         synchronized(w){if(w==game.world)save(w,null,next);}
                     }).setNegativeButton("Weiterbauen",null).setOnDismissListener(d->game.activity.resumePlay()).show();
             }catch(IllegalArgumentException e){game.activity.toast(e.getMessage());}
         }
     }
+    void rocketMenu(World w,Hull h){
+        synchronized(w){
+            if(w!=game.world||w.ships.aboard(w)!=h||h.rocket==null)return;
+            if(h.until>game.art.now()||h.lift!=0){game.message("Testflug läuft");return;}
+            game.activity.paused=true;game.clearInput();
+            Kids.Builder dialog=new Kids.Builder(game.activity);
+            dialog.setTitle("Rakete · Testflug");
+            String fuel=w.story?"Treibstoff pro Start · 1 Kohleblock (Vorrat "+w.progress.inventory[Materials.COAL]+")":"Treibstoff im Kreativmodus inklusive";
+            dialog.setMessage(fuel+"\n"+(suited?"Raumanzug angelegt":"Raumanzug fehlt")+
+                "\n\nAlle aufs Deck! Mitfahrer bekommen ihren Anzug automatisch. Nach 5 Sekunden hebt ihr "+h.rocket.rise+" Blöcke ab und landet wieder hier.");
+            dialog.setPositiveButton(suited?"Tanken und starten":"Anzug anziehen",(d,n)->{
+                synchronized(w){
+                    if(w!=game.world||w.ships.aboard(w)!=h||busy)return;
+                    if(!suited){
+                        suited=true;
+                        game.activity.handler.post(()->rocketMenu(w,h));
+                        return;
+                    }
+                    try{save(w,h,h.rocket.launch(w,h,game.art.now(),suited));}
+                    catch(IllegalArgumentException ex){game.activity.toast(ex.getMessage());}
+                }
+            });
+            dialog.setNeutralButton("Umbau",(d,n)->game.activity.handler.post(()->remove(w,h)));
+            dialog.setNegativeButton("Zurück",null).setOnDismissListener(d->game.activity.resumePlay()).show();
+        }
+    }
     void manage(World w,Hull h){
+        if(h.rocket!=null){rocketMenu(w,h);return;}
         game.activity.paused=true;game.clearInput();
         new Kids.Builder(game.activity).setTitle((h.helicopter?"Hubschrauber · ":h.plane()?"Flugzeug · ":h.air?"Fluggerät · ":h.road?"Fahrzeug · ":"Schiff · ")+h.parts.size()+" Blöcke")
             .setMessage((h.helicopter||h.plane()?"":h.air?"↑ Steigen · ↓ Sinken · Loslassen zum Schweben. ":"")+motorInfo(w,h)+
@@ -88,6 +118,7 @@ final class ShipControls {
             if(busy){game.message("Fahrzeug wird gespeichert");return true;}
             if(w.ships.all.isEmpty()||w.boat.active||w.tracks.ride.active()||game.drives.editing()||game.mechanics.stage!=0)return false;
             Hull h=w.ships.aboard(w);if(h==null)return false;
+            if(h.rocket!=null){rocketMenu(w,h);return true;}
             if(h.anchored){game.message(h.helicopter?"Unter Transport das Steuer freigeben":h.road?"Unter Transport die Parkbremse lösen":"Unter Transport den Anker lichten");return true;}
             if(!h.nearHelm(w)){
                 game.message("Zum goldenen Steuerblock gehen");return true;
@@ -114,7 +145,7 @@ final class ShipControls {
     }
     boolean edit(World w){
         if(w.ships.all.isEmpty()||w.boat.active||w.tracks.ride.active())return false;
-        if(driving>=0)return true;
+        if(driving>=0||onFlight)return true;
         double vx=-Math.sin(w.yaw)*Math.cos(w.pitch),vy=Math.sin(w.pitch),vz=-Math.cos(w.yaw)*Math.cos(w.pitch);
         for(float t=0;t<=6;t+=.04f){
             float a=(float)(w.x+vx*t),c=(float)(w.z+vz*t);
@@ -132,7 +163,7 @@ final class ShipControls {
         try{
             int id=(old==null?next:old).helm;
             require(w.ships.all.get(id)==old,"Schiff inzwischen geändert");
-            if(old==null)require(scan(w,x(id),y(id),z(id),next.road,next.air,next.helicopter).parts.equals(next.parts),"Rumpf inzwischen geändert");
+            if(old==null)require(scan(w,x(id),y(id),z(id),next.road,next.air,next.helicopter,next.rocket!=null).parts.equals(next.parts),"Rumpf inzwischen geändert");
             if(next==null){
                 for(int p:old.parts)require(!w.overlapsPlayer(x(p),y(p),z(p)),"Bitte den Bauplatz freimachen");
             }
@@ -150,7 +181,10 @@ final class ShipControls {
                     }
                 });
             }else{
-                w.ships.update(w,id,next==null?"":next.encode());w.revision++;
+                w.ships.update(w,id,next==null?"":next.encode());
+                if(w.story)Rocket.fuel(w.progress,old,next);
+                w.revision++;
+                if(old!=null&&next!=null&&next.rocket!=null)return;
                 game.message(next==null?"Wieder am Bauplatz":"Fahrzeug gespeichert");
             }
         }catch(Exception e){failed(old,e);}
@@ -161,7 +195,7 @@ final class ShipControls {
         game.message(e.getMessage());
     }
     boolean tick(World w,OnlineSession s,float dt,float fw,float st,float swipe){
-        if(w.ships.all.isEmpty()){driving=-1;line="";return false;}
+        if(w.ships.all.isEmpty()){suited=onFlight=false;driving=-1;line="";return false;}
         long now=game.art.now();
         if(w.online&&s!=null&&!s.streaming&&s.healthy){
             for(Hull ship:w.ships.all.values())if(ship.helm!=driving&&ship.pilot!=0&&ship.until>now)
@@ -169,6 +203,20 @@ final class ShipControls {
                     ship.preview(p.uid,p.serverTime,now,p.sector%s.side*World.W+p.x,p.y,p.sector/s.side*World.D+p.z,p.yaw);
         }
         w.ships.step(w,dt,driving,now);
+        Hull deck=w.ships.aboard(w);
+        boolean landed=onFlight;
+        onFlight=deck!=null&&deck.rocket!=null&&deck.flight;
+        if(onFlight){
+            suited=true;
+            game.resetMotion();
+            line="Raumanzug · "+deck.rocket.status(deck.until-now);
+            return true;
+        }
+        if(landed){suited=false;game.resetMotion();game.message("Willkommen zurück am Startplatz!");}
+        if(deck!=null&&deck.rocket!=null){
+            line=suited?"Raumanzug an · Rakete starten":"Rakete · Raumanzug anziehen";
+            return false;
+        }
         Hull h=w.ships.all.get(driving);
         if(h==null||!h.deck(w.x,w.y,w.z)){
             driving=-1;line=w.ships.aboard(w)==null?"":"Mitfahrt · ⚙ am Steuerblock";return false;
