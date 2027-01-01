@@ -71,7 +71,12 @@ final class RealtimeChecks {
             reads=backend.firestore.batchGets.size();live.event("put",new JSONObject().put("path","/signals/parent").put("data",new JSONObject().put("rev",s.modern.revision).put("t",now)).toString());settle(s,game);check(backend.firestore.batchGets.size()==reads,"Own notification never causes a Firestore echo read");
             live.event("patch","{\"path\":\"/signals\",\"data\":{\"child\":{\"rev\":1},\"sibling\":{\"rev\":1}}}");settle(s,game);check(backend.firestore.batchGets.size()==reads+1,"Simultaneous peer notifications coalesce into one consistent Firestore snapshot");
             live.event("put","{\"path\":\"/signals/child\",\"data\":{\"rev\":1}}");settle(s,game);check(backend.firestore.batchGets.size()==reads+1,"Duplicate revisions do not cause duplicate reads");
-            backend.firestore.lostReply=true;s.modern.edit(11,44,10,2);settle(s,game);check(!s.inventoryUncertain&&s.world.get(11,44,10)==2&&live.outgoing.get()>0,"Lost commit reply is reconciled before broadcasting the confirmed revision");
+            backend.firestore.lostReply=true;s.modern.edit(11,44,10,2);
+            // The retry is scheduled only after the write has failed. Start the
+            // settle interval after that worker task, even on a busy emulator.
+            v5.drain(s,game);
+            settle(s,game);
+            check(!s.inventoryUncertain&&s.world.get(11,44,10)==2&&live.outgoing.get()>0,"Lost commit reply is reconciled before broadcasting the confirmed revision");
             backend.outage=true;live.tick();settle(s,game);check(!live.connected&&s.healthy,"RTDB failure returns to a functioning authorized Firestore session");backend.outage=false;
             long incoming=Long.parseLong(FirebaseRest.DIAGNOSTICS.report().split("Empfangene Daten: ")[1].split(" KiB")[0]);final int[] events={0};try{live.db.listen(live.base+"/live",(type,data)->events[0]++);}catch(EOFException expected){}check(backend.redirects==2&&events[0]==1,"REST EventSource follows Firebase 307 and decodes its initial frame");long afterIncoming=Long.parseLong(FirebaseRest.DIAGNOSTICS.report().split("Empfangene Daten: ")[1].split(" KiB")[0]);check(afterIncoming>=incoming+2,"Diagnostics include decoded EventSource payload bytes");
             live.connected=true;live.event("put",new JSONObject().put("path","/players/child/t").put("data",System.currentTimeMillis()-9000).toString());live.tick();check(s.players.isEmpty(),"Crashed peers expire after eight seconds without SDK onDisconnect");
