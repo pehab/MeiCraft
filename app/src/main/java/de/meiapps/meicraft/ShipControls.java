@@ -14,6 +14,7 @@ final class ShipControls {
     ShipControls(GameView game){this.game=game;}
     void reset(){driving=-1;line="";retry=0;busy=false;releasing=false;}
     static String motorInfo(World w,Hull h){
+        if(h.plane())return "Ab "+(int)Math.ceil(h.takeoff*3.6f)+" km/h abheben. Stick nach vorn halten und ↑ drücken. Mit ↓ zur Landebahn sinken, dann bremsen.";
         return String.format(java.util.Locale.GERMANY,
             "Aktive Glutsteinmotoren: %d · bis %.1f km/h",h.thrust(w),3.6f*h.forwardLimit(w));
     }
@@ -35,8 +36,8 @@ final class ShipControls {
                 require(hit!=null,"Steuerblock anvisieren");
                 Hull next=scan(w,hit[0],hit[1],hit[2],road,air);
                 game.activity.paused=true;game.clearInput();
-                new Kids.Builder(game.activity).setTitle((air?"Fluggerät · ":road?"Fahrzeug · ":"Schiff · ")+next.parts.size()+" Blöcke")
-                    .setMessage(air?"Stell dich auf den goldenen Steuerblock. Mit ↑ und ↓ steigst und sinkst du. Loslassen zum Schweben. Ein Glutstein macht den Ballon zum lenkbaren Luftschiff. "+motorInfo(w,next):road?"Kohleblöcke sind Räder. Glutsteine treiben an. Für Rampen Ziegel oder polierten Basalt stufenweise verlegen. Stell dich zum goldenen Steuerblock und schau nach vorne. "+motorInfo(w,next):"Alle über Flächen verbundenen Blöcke fahren mit. Für eine andere Auswahl zuerst die Verbindung trennen oder Blöcke ergänzen.\n\nStell dich am goldenen Steuerblock aufs Deck, schau zum Bug und tippe auf »Steuern«. Die erste Blickrichtung legt vorwärts fest. Glutstein mit Wasserkontakt treibt an. Je weniger Blöcke, desto schneller fährt das Schiff mit denselben Motoren.\n\n"+motorInfo(w,next))
+                new Kids.Builder(game.activity).setTitle((next.plane()?"Flugzeug · ":air?"Fluggerät · ":road?"Fahrzeug · ":"Schiff · ")+next.parts.size()+" Blöcke")
+                    .setMessage(next.plane()?motorInfo(w,next):air?"Stell dich auf den goldenen Steuerblock. Mit ↑ und ↓ steigst und sinkst du. Loslassen zum Schweben. Ein Glutstein macht den Ballon zum lenkbaren Luftschiff. "+motorInfo(w,next):road?"Kohleblöcke sind Räder. Glutsteine treiben an. Für Rampen Ziegel oder polierten Basalt stufenweise verlegen. Stell dich zum goldenen Steuerblock und schau nach vorne. "+motorInfo(w,next):"Alle über Flächen verbundenen Blöcke fahren mit. Für eine andere Auswahl zuerst die Verbindung trennen oder Blöcke ergänzen.\n\nStell dich am goldenen Steuerblock aufs Deck, schau zum Bug und tippe auf »Steuern«. Die erste Blickrichtung legt vorwärts fest. Glutstein mit Wasserkontakt treibt an. Je weniger Blöcke, desto schneller fährt das Schiff mit denselben Motoren.\n\n"+motorInfo(w,next))
                     .setPositiveButton("Steuerblock festlegen",(d,i)->{
                         synchronized(w){if(w==game.world)save(w,null,next);}
                     }).setNegativeButton("Weiterbauen",null).setOnDismissListener(d->game.activity.resumePlay()).show();
@@ -45,8 +46,8 @@ final class ShipControls {
     }
     void manage(World w,Hull h){
         game.activity.paused=true;game.clearInput();
-        new Kids.Builder(game.activity).setTitle((h.air?"Fluggerät · ":h.road?"Fahrzeug · ":"Schiff · ")+h.parts.size()+" Blöcke")
-            .setMessage((h.air?"↑ Steigen · ↓ Sinken · Loslassen zum Schweben. ":"")+motorInfo(w,h)+
+        new Kids.Builder(game.activity).setTitle((h.plane()?"Flugzeug · ":h.air?"Fluggerät · ":h.road?"Fahrzeug · ":"Schiff · ")+h.parts.size()+" Blöcke")
+            .setMessage((h.plane()?"":h.air?"↑ Steigen · ↓ Sinken · Loslassen zum Schweben. ":"")+motorInfo(w,h)+
                 "\nBeim ersten Übernehmen zum Bug schauen und »Steuern« antippen. Stick vor oder zurück zum Fahren. Seitlich lenken oder wischen.\n\nBeim Auflösen kehren die Blöcke zum Bauplatz zurück ("+x(h.helm)+" / "+z(h.helm)+").")
             .setPositiveButton(driving<0?"Steuern":"Steuer abgeben",(d,i)->use())
             .setNeutralButton("Umbau",(d,i)->game.activity.handler.post(()->remove(w,h)))
@@ -179,7 +180,7 @@ final class ShipControls {
             }
         }
         boolean ok=h.drive(w,dt,Math.abs(fw)<.08f?0:fw,Math.abs(st)<.08f?0:st,swipe);
-        if(ok&&h.air)ok=h.climb(w,dt,game.vertical);
+        if(h.air)ok=h.fly(w,dt,game.vertical)&&ok;
         if(!ok&&w.online&&now>=logAfter){
             logAfter=now+1000;
             String action=Math.abs(fw)<.08f?"Stand":fw>0?"Vorwärts":"Rückwärts";
@@ -187,6 +188,8 @@ final class ShipControls {
             FirebaseRest.DIAGNOSTICS.shipStop(h.stopDetail(w,action));
         }
         line=ok?(h.air?"Höhe "+Math.round(y(h.helm)+h.lift)+" · ":"")+Math.round(Math.abs(h.speed)*3.6f)+" km/h · Motoren "+h.thrust(w) + (h.tailwind(w)>.1f?" · Rückenwind":"")+" · ⚙ Loslassen":h.blockedMessage();
+        if(ok&&h.plane())line=Math.round(h.speed*3.6f)+" km/h · "+
+            (h.speed>=h.takeoff?"↑ Steigen · ↓ Sinken":h.onRunway(w)?"Abheben ab "+(int)Math.ceil(h.takeoff*3.6f)+" km/h":"Sinkflug · mehr Schub");
         if(w.online){
             if(!busy&&!s.pending&&now>=retry&&(h.air&&h.lift!=h.targetLift||h.dx!=h.ox||h.dz!=h.oz||h.angle!=h.yaw||h.until-now<3000)){
                 Hull next=h.copy();next.until=now+8000;retry=now+300;

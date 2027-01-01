@@ -265,6 +265,30 @@ public final class ShipTests {
         check(guest.project(trail,h,11200,11400,22.5f,w.y,24.5f,p)&&p[2]==19.5f,"delayed rider follows fast raft");
         check(!guest.project(trail,h,11500,11500,32,w.y,24.5f,p),"walk off");
     }
+    static void airplanes()throws Exception{
+        World w=World.emptyOnlineTile(777);w.story=w.online=false;
+        for(int i=14;i<28;i++)for(int k=5;k<80;k++)w.set(i,11,k,7);
+        w.x=21.5f;w.z=65.5f;w.y=15.61f;
+        for(int k=63;k<=67;k++)w.set(21,13,k,k==63?Materials.EMBER:9);
+        w.set(21,12,64,Materials.COAL);w.set(21,12,66,Materials.COAL);
+        reject(()->scan(w,21,13,65,true,true));
+        for(int i=19;i<=23;i++)w.set(i,13,65,9);
+        Hull h=scan(w,21,13,65,true,true);
+        w.ships.update(w,h.helm,h.encode());h=w.ships.all.get(h.helm);
+        check(h.plane()&&h.onRunway(w)&&h.propeller==key(21,13,63),"runway and nose");
+        check(h.fly(w,.2f,1)&&h.lift==0,"no vertical takeoff");
+        for(int i=0;i<80;i++){
+            check(h.drive(w,.025f,1,0,0)&&h.fly(w,.025f,1),"runway takeoff");
+        }
+        check(h.lift>2&&w.y>17&&w.z<57,"climb with passenger");
+        Hull copy=World.decode(w.encode()).ships.all.get(h.helm);
+        check(copy.plane()&&copy.takeoff==h.takeoff&&copy.lift==h.lift,"plane save and restore");
+        float height=h.lift;
+        h.speed=0;h.fly(w,.1f,1);
+        check(h.lift<height,"loss of lift");
+        for(int i=0;i<80;i++)check(h.fly(w,.025f,-1),"land");
+        check(h.onRunway(w)&&Math.abs(h.lift)<.002,"level landing");
+    }
     static void airships()throws Exception{
         World w=World.emptyOnlineTile(777);w.story=w.online=false;
         w.x=21.5f;w.z=23.5f;w.y=15.61f;
@@ -293,7 +317,7 @@ public final class ShipTests {
         check(h.climb(w,.5f,1)&&h.drive(w,.3f,1,0,0)&&h.oz<0,"fly forward");
     }
     public static void main(String[] args)throws Exception{
-        airships();
+        airplanes();airships();
         for(int length:new int[]{2,4,6,8,10,12})for(int stride:new int[]{1,3,4,5,6}){
             busRide(length,stride,true);
             busRide(length,stride,false);

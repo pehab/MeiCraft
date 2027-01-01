@@ -16,10 +16,11 @@ final class TransportControls {
             PlayMenu.Page page=menu.new Page("Transport");
             Ships.Hull h=w.ships.aboard(w);
             if(h!=null){
-                page.tile(h.air?"airship":h.road?"truck":"boat",h.air?"Fluggerät":h.road?"Fahrzeug":"Schiff","Steuern oder umbauen",g.helm::menu,0xff22525b);
+                page.tile(h.plane()?"plane":h.air?"airship":h.road?"truck":"boat",h.plane()?"Flugzeug":h.air?"Fluggerät":h.road?"Fahrzeug":"Schiff","Steuern oder umbauen",g.helm::menu,0xff22525b);
                 String label=h.road?(h.anchored?"Parkbremse lösen":"Parkbremse anziehen"):(h.anchored?"Anker lichten":"Anker werfen");
                 page.tile("anchor",label,"Das Steuer bleibt bis zum Lösen gesperrt.",()->g.helm.park(w,h),0xff385582);
             }else{
+                page.tile("plane","Flugzeug","Kohleräder auf Ziegeln, je zwei Bretter links und rechts, Glutstein vorn. Mitte anvisieren.",()->g.helm.menu(true,true),0xff315987);
                 page.tile("airship","Ballon oder Luftschiff","Frei bauen. Je 16 Blöcke ein Kristall über dem Steuerblock. Glutstein für Vortrieb.",()->g.helm.menu(false,true),0xff385582);
                 page.tile("truck","Fahrzeug festlegen","Schau auf den Steuerblock über den Kohlerädern.",()->g.helm.menu(true),0xff995339);
                 page.tile("wheel","Rad bauen","Kohleblock auswählen und auf die Straße setzen.",()->{

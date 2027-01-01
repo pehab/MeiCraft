@@ -211,7 +211,8 @@ final class Tracks {
         for(int h=1;h<=3;h++)if(w.solid(x,y+h,z)||w.machines.occupied(w,x,y+h,z))
             throw new IllegalArgumentException("Drei Blöcke über der Strecke freilassen");
     }
-    static boolean clear(World w,Frame frame){
+    static boolean clear(World w,Frame frame){return clear(w,frame,null);}
+    static boolean clear(World w,Frame frame,int[] obstacle){
         for(int i=0;i<=6;i++){
             float h=i*.42f;
             float x=frame.x+h*frame.ux,y=frame.y+h*frame.uy,z=frame.z+h*frame.uz;
@@ -219,7 +220,10 @@ final class Tracks {
             for(int a=(int)(x-.3f);a<=(int)(x+.3f);a++)
                 for(int b=(int)(y-.11f);b<=(int)(y+.16f);b++)
                     for(int c=(int)(z-.3f);c<=(int)(z+.3f);c++)
-                        if(w.solid(a,b,c)||w.machines.occupied(w,a,b,c)||w.home.reserved(w,a,b,c))return false;
+                        if(w.solid(a,b,c)||w.machines.occupied(w,a,b,c)||w.home.reserved(w,a,b,c)){
+                            if(obstacle!=null){obstacle[0]=a;obstacle[1]=b;obstacle[2]=c;}
+                            return false;
+                        }
         }
         return true;
     }
@@ -248,10 +252,12 @@ final class Tracks {
            !w.contains(n.x-n.fx(),n.y,n.z-n.fz()))throw new IllegalArgumentException("Mehr Platz bis zum Weltrand nötig");
         if(get(w,n.outX(),n.outY(),n.outZ())!=null)throw new IllegalArgumentException("Entferne das Gleis an der Ausfahrt");
         Frame p=new Frame();
+        int[] obstacle={-1,0,0};
         int steps=n.kind==DROP?64:32*n.radius();
         for(int i=0;i<=steps;i++){
             p.at(n,(float)i/steps,1);
-            if(!clear(w,p))throw new IllegalArgumentException("Strecke blockiert bei "+(int)p.x+" / "+(int)p.y+" / "+(int)p.z);
+            if(!clear(w,p,obstacle))throw new IllegalArgumentException(obstacle[0]<0?"Strecke außerhalb der Welt":
+                "Blockiert bei X "+obstacle[0]+" Y "+obstacle[1]+" Z "+obstacle[2]);
         }
     }
     boolean hasTrain(World w,int x,int y,int z){Node n=get(w,x,y,z);return n!=null&&n.train!=null;}

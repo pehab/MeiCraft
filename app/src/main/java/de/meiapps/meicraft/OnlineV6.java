@@ -278,7 +278,10 @@ final class OnlineV6 extends OnlineV5 implements AutoCloseable {
             commit(candidate,c,"Schiene");
             mechanisms.refresh();
         },error->{
-            if(error==null&&s.activity.game.world==s.world)synchronized(s.world){
+            if(s.activity.game.world==s.world)synchronized(s.world){
+                TrackControls rail=s.activity.game.rail;
+                if(error!=null){rail.failed(next,"Online nicht bestätigt · + erneut prüfen");return;}
+                if(rail.saving==next)rail.saving=null;
                 s.world.tracks.link(s.world);
                 s.activity.game.rail.confirmed(s.world,s.world.tracks.get(s.world,b.x,b.y,b.z));
             }

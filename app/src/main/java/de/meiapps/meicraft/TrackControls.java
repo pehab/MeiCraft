@@ -8,12 +8,16 @@ final class TrackControls {
     volatile int tool=-1;
     volatile Node preview;
     volatile boolean allowed;
-    boolean pending(){return tool>=Tracks.LOOP8&&preview!=null&&preview.kind==tool;}
+    volatile String problem="";
+    volatile Node saving;
+    boolean pending(){Node n=preview;return tool>=Tracks.LOOP8&&n!=null&&n.kind==tool;}
     String hint(int kind){
         Node n=preview;
         if(kind<Tracks.LOOP8)return "Gleisbau · "+Tracks.NAMES[kind]+" · Zum Beenden auf Fertig tippen";
         if(n==null||n.kind!=kind)return Tracks.NAMES[kind]+" · In Fahrtrichtung schauen · + Vorschau";
-        return Tracks.NAMES[kind]+" · "+(allowed?"+ Bauen":"Blockiert")+" · − Zurück · "+exit(n);
+        if(saving==n)return "Schiene wird gespeichert …";
+        if(!allowed)return problem+" · − Zurück";
+        return Tracks.NAMES[kind]+" · + Bauen · − Zurück · "+exit(n);
     }
     String exit(Node n){
         return "Weiter bei X "+(n.outX()+n.fx())+" Y "+n.outY()+" Z "+(n.outZ()+n.fz());
@@ -44,15 +48,17 @@ final class TrackControls {
             "Baue eine Reihe fester Blöcke. Drei Blöcke darüber bleiben frei. Benachbarte Schienen verbinden sich gerade, um die Ecke oder über eine Blockstufe. Lass zwischen parallelen Strecken eine Reihe frei.\n\n"+
             "Wähle die Schienenart. Ziele auf den Unterbau und drücke + zum Verlegen oder Ersetzen. − entfernt nur die Schiene. Tippe zum Beenden auf »Fertig«.\n\n"+
             "Beginne mit einer Station und zwei Antrieben. Vor und auf längeren Anstiegen brauchst du Schub. Vor der Zielstation helfen Bremsen. Für Sprünge lege hinter der Schanze eine lange gerade Landestrecke an.\n\n"+
-            "Looping oder Abfahrt wählen. Schau vom Anlauf aus auf den letzten Bodenblock. + zeigt die Vorschau, nochmal + baut, − verwirft. Am gelben Ende mit einer geraden Schiene weiterbauen. Beim Looping ist die Ausfahrt drei Blöcke nach rechts versetzt. Bei der Abfahrt geht es sieben Blöcke vor und acht hinunter.\n\n"+
+            "Looping oder Abfahrt wählen. Schau vom Anlauf aus auf den letzten Bodenblock. + zeigt die Vorschau, nochmal + baut, − verwirft. Am gelben Ende mit einer geraden Schiene weiterbauen. Beim Looping ist die Ausfahrt drei Blöcke nach rechts versetzt. Für die Abfahrt baue eine Plattform acht Blöcke über dem Boden. Ziele auf die freie Kante. Die nächste Schiene liegt sieben Blöcke vor und acht tiefer.\n\n"+
             "Für den großen Looping helfen zehn Antriebe in Folge. Mit zu wenig Schwung rollst du zurück. Lege Kettenlifte auf jede Stufe bergauf. Ersetze den Eckpunkt einer Kurve durch eine Steilkurve.\n\n"+
             "Tippe nahe der Station auf Einsteigen oder ziele auf die Station und drücke ⚙. Wische während der Fahrt zum Umschauen. Mit Geradeaus blickst du wieder nach vorn. An einer Weiche schaltet ⚙ zwischen Streckenpaaren um. Während der Fahrt steigst du mit ⚙ aus.")
             .setPositiveButton("Verstanden",null).setOnDismissListener(d->a.resumePlay()).show();
     }
     void edit(World w,int[] hit,boolean add){
         if(pending()){
-            Node n=preview;preview=null;
-            if(add)write(w,n.x,n.y,n.z,n);else game.message("Vorschau verworfen");
+            Node n=preview;
+            if(saving==n){game.message("Schiene wird gespeichert …");return;}
+            if(add)write(w,n.x,n.y,n.z,n);
+            else{preview=null;game.message("Vorschau verworfen");}
             return;
         }
         int kind=tool,x=hit[0],y=hit[1],z=hit[2];
@@ -60,7 +66,7 @@ final class TrackControls {
             int dir=Math.floorMod(Math.round((float)(-w.yaw/(Math.PI/2)))-1,4);
             Node n=new Node(x,y,z,kind,dir);
             try{check(w,n);allowed=true;game.message("Vorschau · + zum Bauen · − zum Abbrechen");}
-            catch(IllegalArgumentException ex){allowed=false;game.message(ex.getMessage());}
+            catch(IllegalArgumentException ex){problem=ex.getMessage();allowed=false;game.message(problem);}
             preview=n;return;
         }
         write(w,x,y,z,add?new Node(x,y,z,kind,0):null);
@@ -85,18 +91,36 @@ final class TrackControls {
                 if(s==null||!(s.modern instanceof OnlineV6)||!((OnlineV6)s.modern).activated){
                     game.message("Aktuelle Online-Welt erforderlich");return;
                 }
+                if(next!=null&&next==preview)saving=next;
                 ((OnlineV6)s.modern).rail(old,next,w.get(x,y,z));
             }else{
                 if(next==null)w.tracks.remove(w,x,y,z);else w.tracks.set(w,next);
                 w.revision++;w.tracks.link(w);confirmed(w,next);
             }
-        }catch(IllegalArgumentException ex){game.message(ex.getMessage());}
+        }catch(IllegalArgumentException ex){
+            failed(next,ex.getMessage());game.message(ex.getMessage());
+        }
+    }
+    void failed(Node n,String reason){
+        if(n==null)return;
+        if(saving==n)saving=null;
+        if(preview==n){
+            problem=reason==null||reason.length()>55?"Bau fehlgeschlagen · + erneut prüfen":reason;
+            allowed=false;
+        }
     }
     void confirmed(World w,Node n){
         if(game.world!=w)return;
         if(n==null){game.message("Schiene entfernt");return;}
         if(n.train!=null){game.message("Zug · "+n.train.coaches+" Personenwagen · "+n.train.amount+" Blöcke");return;}
-        if(n.special()){game.message(exit(n));return;}
+        if(n.special()){
+            Node p=preview;
+            if(p!=null&&p.x==n.x&&p.y==n.y&&p.z==n.z&&p.kind==n.kind&&p.choice==n.choice){
+                preview=null;
+                if(tool==n.kind)tool=Tracks.RAIL;
+            }
+            game.message(Tracks.NAMES[n.kind]+" gebaut · "+exit(n));return;
+        }
         if(n.kind==Tracks.SWITCH)game.message(n.degree<3?"Weiche · drei Anschlüsse nötig":"Weiche · "+n.direction(n.a)+" ↔ "+n.direction(n.b));
         else if(n.degree>2)game.message("Abzweigung · hier eine Weiche setzen");
         else if(n.kind==Tracks.STATION)game.message("Station · mit ⚙ einsteigen");
