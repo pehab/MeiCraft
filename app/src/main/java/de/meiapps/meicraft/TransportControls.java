@@ -35,7 +35,7 @@ final class TransportControls {
                 page.tile("plane","Flugzeug","Kohleräder auf Ziegeln, je zwei Bretter links und rechts, Glutstein vorn. Mitte anvisieren.",()->g.helm.menu(true,true),0xff315987);
                 page.tile("airship","Ballon oder Luftschiff","Frei bauen. Je 16 Blöcke ein Kristall über dem Steuerblock. Glutstein für Vortrieb.",()->g.helm.menu(false,true),0xff385582);
                 page.tile("truck","Fahrzeug festlegen","Schau auf den Steuerblock über den Kohlerädern.",()->g.helm.menu(true),0xff995339);
-                page.tile("wheel","Rad bauen","Kohleblock auswählen und auf die Straße setzen.",()->{
+                page.tile("wheel","Rad bauen","Kohleblock auswählen und auf festen Boden setzen.",()->{
                     synchronized(w){w.selected=Materials.COAL;g.rail.tool=-1;g.art.spraying=false;}
                     g.message("Kohleblock setzen · Beim Festlegen wird er zum Rad");
                 },0xff45617a);
@@ -57,7 +57,7 @@ final class TransportControls {
     void moonGuide(){
         lesson("Mondbasis",
             "Am goldenen Rand der Basis liegt der Landeplatz. Hier springst du bei einem Sechstel der Schwerkraft höher. Der Raumanzug bleibt aktiv.\n\n"+
-            "Bei X 54, Z 48 steht ein Mondfahrzeug. Ziele auf das mittlere Brett und wähle Transport → Fahrzeug festlegen. Bei X 42 liegen Kohleblöcke. Grabe unter Mondstein nach Kristallen, Erz und Glutstein.\n\n"+
+            "Bei X 54, Z 48 steht ein Mondfahrzeug. Es fährt auch über rauen Basalt. Einzelne Stufen von einem Block kannst du direkt überqueren. Bei steilen Kraterrändern hilft eine flachere Rampe. Ziele auf das mittlere Brett und wähle Transport → Fahrzeug festlegen. Bei X 42 liegen Kohleblöcke. Grabe unter Mondstein nach Kristallen, Erz und Glutstein.\n\n"+
             "Schau dir den Fels auch von der Seite an. Wo du hineinpasst, kannst du zu Fuß nachsehen. Jeder entdeckt für sein eigenes Buch. Deine Bilder findest du im Entdeckerbuch unter Mondfunde. Online sollte der Besitzer zuerst mit der neuen Version landen.\n\n"+
             "Die Rückrakete steht bei X 48, Z 48. Lege in der Deckmitte den Steuerblock fest und wähle nach dem Anziehen »Zur Heimat«. Ohne Rakete geht es über Menü → Zur Heimat. Online haben beide Welten eigene Vorräte.");
     }
@@ -102,8 +102,8 @@ final class TransportControls {
         a.paused=true;g.clearInput();
         new Kids.Builder(a).setTitle("Transport").setMessage(
             "Fliegen: Unter Transport findest du die Flugschule mit Bauanleitungen und Flugtipps für alle fünf Fluggeräte.\n\n"+
-            "Auto oder Bus: Setze auf einer ebenen Straße mindestens zwei Kohleblöcke als Räder. Baue darüber einen verbundenen Boden mit Glutstein. Nur die Räder berühren die Straße. Ziele auf den Boden und wähle Fahrzeug festlegen. Stell dich zum goldenen Steuerblock und schau nach vorn.\n\n"+
-            "Straße: Baue mit Ziegeln oder poliertem Basalt. Lege mindestens drei Reihen auf gleicher Höhe, dann eine Reihe einen Block höher oder tiefer. So kannst du Brücken bauen. Lass oben Platz für das ganze Fahrzeug.\n\n"+
+            "Auto oder Bus: Setze auf ebenem, festem Boden mindestens zwei Kohleblöcke als Räder. Baue darüber einen verbundenen Boden mit Glutstein. Nur die Räder berühren den Boden. Ziele auf den Boden und wähle Fahrzeug festlegen. Stell dich zum goldenen Steuerblock und schau nach vorn.\n\n"+
+            "Straße: Alle festen Blöcke sind befahrbar. Lege mindestens drei Reihen auf gleicher Höhe, dann eine Reihe einen Block höher oder tiefer. So kannst du Brücken bauen. Lass oben Platz für das ganze Fahrzeug.\n\n"+
             "Schiff: Baue ein Segel aus Schnee mindestens zwei Blöcke über dem tiefsten Block. Rückenwind macht dich schneller. Gib das Steuer ab und öffne Transport zum Ankern.\n\n"+
             "Bahn: Verbinde zwei Endstationen mit Gleisen. Lass drei Blöcke darüber frei. Öffne am Ende den Bahnhof und setze eine Lok ein. Der Zug pendelt automatisch. Er hält acht Sekunden. Tippe am Bahnsteig auf Einsteigen.")
             .setPositiveButton("Zurück",null).setOnDismissListener(d->a.resumePlay()).show();
