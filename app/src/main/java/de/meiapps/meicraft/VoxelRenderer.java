@@ -945,6 +945,20 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
                     .28f+.72f*Math.max(0,depth*.8f+(j-i)*.024f));
         }
     }
+    void lunarCracks(){
+        for(Moon.Site site:world.moonSites()){
+            if(site==null||Math.abs(site.x-world.x)>7||Math.abs(site.z-world.z)>7)continue;
+            int y=site.floor;
+            if(world.get(site.x,y,site.z)!=Materials.POLISHED||world.get(site.x,y+1,site.z)!=0
+                ||world.get(site.a(2,0),y+1,site.c(2,0))!=0||world.get(site.a(3,0),y+2,site.c(3,0))!=0)continue;
+            // Small broken line flush with the stone. No distance marker or glow.
+            for(int j=0;j<6;j++){
+                float along=(j-2.5f)*.13f,side=(j==2||j==3?.08f:j==5?-.08f:0);
+                float x=site.x+.5f+along*site.dx-side*site.dz,z=site.z+.5f+along*site.dz+side*site.dx;
+                actorPart(x,y+1.003f,z,0,-.05f,0,-.05f,.1f,.009f,.1f,0x444557);
+            }
+        }
+    }
     void drawMobs(){
         creatures.size=0;particleCount=0;
         if(world.story)for(Survival.Mob m:world.survival.mobs){float feet=m.y-1.6f,swing=(float)Math.sin(world.survival.time*5+m.x)*.1f;
@@ -964,6 +978,7 @@ final class VoxelRenderer implements GLSurfaceView.Renderer {
         drawVegetation();drawGarden();drawRooms();drawTreasures();drawVillage();drawPlay();
         drawResourceClues();
         drawLavaAtmosphere();
+        if(world.moon)lunarCracks();
         drawMaterialEffects();
         drawMiningDebris();
         drawMachines();

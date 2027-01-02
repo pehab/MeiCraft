@@ -1008,6 +1008,13 @@ public final class SmokeInstrumentation extends Instrumentation {
   awaitLocation(a,true);
   onGlAfterFrame(g,()->checkGl("moon sky and base"));
   onGl(g,()->{check(g.world.get(54,19,48)==9,"rover at base");g.world.set(25,34,25,8);});
+  onGl(g,()->{
+   World w=g.world;Moon.Site site=w.moonSites()[0];
+   w.x=site.a(3,0)+.5f;w.z=site.c(3,0)+.5f;w.y=site.floor+2.61f;
+   g.book.observe(w,.05f,null);
+   check((g.book.lunarFinds()&1)!=0,"moon discovery in personal book");
+  });
+  onGlAfterFrame(g,()->checkGl("moon secret"));
   runOnMainSync(a::menu);clickText("Zur Heimat");awaitLocation(a,false);
   check(a.world.seed==12345&&a.world.get(20,33,21)==Materials.EMBER,"return to existing rocket");
   check(Moon.cross(World.decode(a.file.readFully())).get(25,34,25)==8,"moon builds persist after returning home");

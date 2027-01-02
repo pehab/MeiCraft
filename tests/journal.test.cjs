@@ -293,3 +293,16 @@ test('RTDB REST encodes densely numbered sapling regions as an array with null g
  const response=await fetch(`http://${process.env.FIREBASE_DATABASE_EMULATOR_HOST}/${storage}/growth/saplings.json?ns=demo-meicraft-journal&auth=${encodeURIComponent(auth)}`);assert.equal(response.status,200);const wire=await response.json();assert.ok(Array.isArray(wire));assert.equal(wire[1],null);
  const value=(await get(r('child',storage+'/growth/saplings'))).val();assert.ok(Array.isArray(value));assert.equal(value.length,3);assert.equal(value[1]??null,null);assert.equal(value[2]['10_30_20'].stage,1);
 });
+
+test('owner opens a complete moon chamber with its inlay in one shared batch',async()=>{
+ await seed();
+ const blocks=[];
+ for(let d=1;d<=4;d++)for(let s=0;s<=(d>=3?1:0);s++)for(let h=1;h<=2;h++)
+  blocks.push({x:13+d,y:14+h,z:15+s,type:0});
+ for(let i=0;i<4;i++)blocks.push({x:16+i%2,y:15+Math.floor(i/2),z:17,type:[14,11,14,22][i]});
+ await assertSucceeds(update(r('parent',storage),batch('parent',blocks)));
+ const shared=(await get(r('child',storage))).val();
+ assert.equal(shared.head.g,1);
+ assert.equal(shared.head.regions.s0,16);
+ assert.equal(shared.chunks['0_1_1_1'].cells['17_16_17'].type,22);
+});

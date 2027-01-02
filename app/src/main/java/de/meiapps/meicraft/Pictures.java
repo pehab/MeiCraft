@@ -334,6 +334,20 @@ final class Pictures {
                     box(c,WOOD,x+1,4,12,4);box(c,INK,x+3,10,2,3);box(c,INK,x+9,10,2,3);}break;
             case "save":box(c,SEA,4,3,24,26);box(c,INK,10,3,13,9);box(c,WHITE,8,16,16,13);box(c,BLUE,10,19,12,2);break;
             case "switch":box(c,WOOD,5,19,22,9);for(int i=0;i<5;i++)box(c,CREAM,11+2*i,16-3*i,5,5);box(c,RED,18,2,9,8);break;
+            case "moonFind0":
+                for(int i=0;i<3;i++){int x=3+i*9,y=i==1?3:12;
+                    box(c,0xff884ddd,x,y+3,8,25-y);box(c,0xffd7b4ff,x+2,y,4,19-y/2);}
+                box(c,INK,2,27,29,3);break;
+            case "moonFind1":
+                box(c,WHITE,15,4,2,24);box(c,BLUE,1,10,30,12);
+                box(c,INK,10,8,12,16);box(c,GOLD,12,11,8,9);box(c,RED,13,2,6,4);break;
+            case "moonFind2":
+                box(c,INK,3,6,26,23);box(c,RED,7,16,18,11);
+                box(c,GOLD,10,12,11,14);box(c,GOLD,14,7,4,7);box(c,CREAM,14,20,5,6);break;
+            case "moonFind3":
+                box(c,BLUE,6,3,20,26);box(c,BLUE,2,8,28,16);
+                box(c,WHITE,14,5,4,22);box(c,WHITE,6,14,20,4);
+                for(int i=0;i<5;i++){box(c,WHITE,7+4*i,7+4*i,3,3);box(c,WHITE,23-4*i,7+4*i,3,3);}break;
             case "earth":
                 box(c,BLUE,7,3,18,26);box(c,BLUE,3,7,26,18);
                 box(c,WHITE,10,2,12,4);box(c,SEA,5,10,11,6);box(c,SEA,11,14,7,9);
