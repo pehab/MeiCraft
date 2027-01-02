@@ -38,7 +38,17 @@ for i in range(19):
  coords=original[start:end]
  v=f"{a}.child('count').val() > {i} && newData.child('rev').val() == {old}.child('rev').val() + {i+1} && newData.child('seq').val() == {old}.child('seq').val() + {i+1} && newData.child('inventory').val().matches(/^(1[.][A-Za-z0-9_-]{{16}}[.][A-Za-z0-9_-]{{146}}|2[.][A-Za-z0-9_-]{{16}}[.][A-Za-z0-9_-]{{188}})$/) && {coords} && {newcell}.child('token').val() == {L}.child('token').val() && {newcell}.child('type').val() == {L}.child('type').val() && {newcell}.child('nature').val() == {L}.child('nature').val() && {newcell}.child('slot').val() == 'b{i}' && ({oldcell}.exists() ? {oldcell}.child('token').val() : '') == {L}.child('before').val() && {entry}.child('seq').val() == newData.child('seq').val() && {entry}.child('inventory').val() == newData.child('inventory').val() && {entry}.child('op').val() == {a}.child('op').val() && {entry}.child('event').val() == {append_text(text('newData'),'newData')} && ({a}.child('count').val() > {i+16} || {a}.child('tail').child('e' + (newData.child('seq').val() % 16)).val() == {entry}.child('event').val())"
  # Only natural operations use batch transport. Never charge inventory or overwrite structures.
- v+=f" && ({a}.child('resourceRegion').exists() || {a}.child('reactionRegion').exists() || {L}.child('type').val() == 0 || {L}.child('type').val() == 5 || {L}.child('type').val() == 6)"
+ # Moon.tile remains the original baseline. Only the owner may fill the
+ # four inlay slots of a chamber in the first sector of a lunar world.
+ lunar=""
+ if 12<=i<=15:
+  palette=((20,14,21,22),(20,11,14,12),(20,14,21,22),(22,18))[i-12]
+  types=" || ".join(f"newData.child('last/type').val() == {block}" for block in palette)
+  lunar=(f"(auth.uid == $owner && $world.matches(/^4000badecafe[a-f0-9]{{20}}$/) && {a}.child('count').val() == 16"
+         " && newData.child('last/region').val() == 0 && newData.child('last/before').val() == ''"
+         " && newData.child('last/water').val() == false && newData.child('last/nature').val() == ''"
+         f" && newData.child('last/y').val() >= 7 && newData.child('last/y').val() <= 27 && ({types})) || ")
+ v+=f" && ({a}.child('resourceRegion').exists() || {a}.child('reactionRegion').exists() || {lunar}{L}.child('type').val() == 0 || {L}.child('type').val() == 5 || {L}.child('type').val() == 6)"
  A['batch']['b'+str(i)]={'.validate':v}
 A['batch']['$other']={'.validate':False}
 # Counter deltas are exactly the number of cells for that key (including chunk crossings).
