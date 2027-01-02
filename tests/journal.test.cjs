@@ -6,7 +6,7 @@ let env;const world='d'.repeat(32),invite='b'.repeat(32),epoch='e'.repeat(32),ro
 const cipher='1.'+'a'.repeat(16)+'.'+'b'.repeat(146),member={active:true,proof:invite};
 const db=uid=>env.authenticatedContext(uid).database(),fs=uid=>env.authenticatedContext(uid).firestore(),r=(uid,path)=>ref(db(uid),path);
 const actor=()=>({rev:1,seq:0,inventory:cipher,op:'a'.repeat(32)});
-async function seed(){await set(r('parent',base),{meta:{invite,side:2,closed:false},members:{parent:member,child:member,sibling:member}});await set(r('parent',storage),{control:{phase:'ready',epoch,source:'fixture'},head:{g:0,actors:{parent:actor(),child:actor(),sibling:actor()}}});}
+async function seed(path=base){await set(r('parent',path),{meta:{invite,side:2,closed:false},members:{parent:member,child:member,sibling:member}});await set(r('parent',path+'/storage'),{control:{phase:'ready',epoch,source:'fixture'},head:{g:0,actors:{parent:actor(),child:actor(),sibling:actor()}}});}
 function action(uid,seq=1,rev=2,before='',x=1,token='c'.repeat(32)){
  const key=`${x}_44_1`,chunk=`0_${Math.floor(x/16)}_2_0`,event=`${seq}/0/${key}/2/0/${token}/${before}`,last={region:0,chunk,key,x,y:44,z:1,type:2,water:false,token,before},a=`head/actors/${uid}/`;
  return {'head/g':increment(1),[a+'rev']:rev,[a+'schemaRev']:rev,[a+'seq']:seq,[a+'inventory']:cipher,[a+'op']:token,[a+'eventKey']:String(rev),[a+'last']:last,[a+`tail/e${seq%16}`]:event,'head/regions/s0':increment(1),['head/chunks/'+chunk]:increment(1),['chunks/'+chunk+'/cells/'+key]:{type:2,water:false,token},[`journal/${uid}/${rev}`]:{rev,seq,inventory:cipher,op:token,event}};
@@ -292,4 +292,23 @@ test('RTDB REST encodes densely numbered sapling regions as an array with null g
  const {createMockUserToken}=require('@firebase/util');const auth=createMockUserToken({sub:'child',user_id:'child'},'demo-meicraft-journal');
  const response=await fetch(`http://${process.env.FIREBASE_DATABASE_EMULATOR_HOST}/${storage}/growth/saplings.json?ns=demo-meicraft-journal&auth=${encodeURIComponent(auth)}`);assert.equal(response.status,200);const wire=await response.json();assert.ok(Array.isArray(wire));assert.equal(wire[1],null);
  const value=(await get(r('child',storage+'/growth/saplings'))).val();assert.ok(Array.isArray(value));assert.equal(value.length,3);assert.equal(value[1]??null,null);assert.equal(value[2]['10_30_20'].stage,1);
+});
+
+test('owner opens a complete moon chamber with its inlay in one shared batch',async()=>{
+ await seed();
+ const blocks=[];
+ for(let d=1;d<=4;d++)for(let s=0;s<=(d>=3?1:0);s++)for(let h=1;h<=2;h++)
+  blocks.push({x:13+d,y:14+h,z:15+s,type:0});
+ for(let i=0;i<4;i++)blocks.push({x:16+i%2,y:15+Math.floor(i/2),z:17,type:[14,11,14,22][i]});
+ const moon='worlds/parent/4000badecafe'+'1'.repeat(20),store=moon+'/storage';
+ await seed(moon);
+ await assertFails(update(r('parent',storage),batch('parent',blocks)));
+ await assertFails(update(r('child',store),batch('child',blocks)));
+ await assertFails(update(r('parent',store),batch('parent',blocks.slice(0,15))));
+ await assertFails(update(r('parent',store),batch('parent',blocks.map((b,i)=>i===15?{...b,type:15}:b))));
+ await assertSucceeds(update(r('parent',store),batch('parent',blocks)));
+ const shared=(await get(r('child',store))).val();
+ assert.equal(shared.head.g,1);
+ assert.equal(shared.head.regions.s0,16);
+ assert.equal(shared.chunks['0_1_1_1'].cells['17_16_17'].type,22);
 });

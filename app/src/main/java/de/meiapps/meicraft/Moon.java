@@ -65,6 +65,109 @@ final class Moon {
         w.forge.initialize(w);
         return w;
     }
+    // Keep the 4.0 baseline unchanged. A site is chosen from the seed only,
+    // never relocated when players build over it or mine its contents.
+    static final String[] FINDS={"Kristallgrotte","Vergessene Sonde","Sternenschmiede","Eislinse"};
+    static final int[][] RELICS={{20,20,20,22},{14,11,14,22},{21,14,21,18},{22,12,22,22}};
+    static final class Site {
+        final int kind,x,z,floor,dx,dz;
+        Site(int kind,int x,int z,int floor,int dx,int dz){
+            this.kind=kind;this.x=x;this.z=z;this.floor=floor;this.dx=dx;this.dz=dz;
+        }
+        int a(int d,int side){return x+d*dx-side*dz;}
+        int c(int d,int side){return z+d*dz+side*dx;}
+        boolean inside(World w){
+            int i=(int)Math.floor(w.x)-x,j=(int)Math.floor(w.z)-z;
+            int d=i*dx+j*dz,s=j*dx-i*dz;
+            return d>=3&&d<=4&&s>=0&&s<=1&&w.y>=floor+2.5f&&w.y<floor+4
+                &&w.get(a(3,0),floor+1,c(3,0))==0&&w.get(a(4,1),floor+2,c(4,1))==0;
+        }
+        void add(java.util.List<ResourceRetrofit.Cell> cells,int d,int side,int h,int type){
+            cells.add(new ResourceRetrofit.Cell(a(d,side),floor+h,c(d,side),type));
+        }
+        java.util.List<ResourceRetrofit.Cell> plan(World base,ResourceRetrofit.Space current,boolean local){
+            // Include the entrance, roof, floor and a buffer around the chamber.
+            for(int d=-2;d<=7;d++)for(int s=-3;s<=4;s++){
+                int i=a(d,s),j=c(d,s);
+                for(int y=1;y<World.H;y++){
+                    if(current.get(i,y,j)!=base.get(i,y,j)||current.touched(i,y,j)
+                        ||y>=floor&&y<=floor+4&&current.occupied(i,y,j))return java.util.Collections.emptyList();
+                }
+            }
+            java.util.List<ResourceRetrofit.Cell> cells=new java.util.ArrayList<>();
+            for(int d=1;d<=4;d++)for(int s=0;s<=(d>=3?1:0);s++)
+                for(int h=1;h<=2;h++)add(cells,d,s,h,0);
+            // Turn right to see the inlay. The mouth reveals only bare rock.
+            for(int i=0;i<4;i++)add(cells,3+i%2,2,1+i/2,RELICS[kind][i]);
+            // Online the entire cut and its treasure must fit one 16-cell transaction.
+            if(local){
+                for(int d=3;d<=5;d++)for(int s=-1;s<=1;s++){
+                    if(s<0||d==5)for(int h=1;h<=2;h++)add(cells,d,s,h,0);
+                    if(base.get(a(d,s),floor+4,c(d,s))!=0)add(cells,d,s,3,0);
+                }
+                add(cells,5,-1,0,11);
+                add(cells,6,0,1,RELICS[kind][0]);
+                add(cells,6,0,2,RELICS[kind][1]);
+            }
+            return cells;
+        }
+    }
+    static Site[] sites(long seed){
+        Site[] found=new Site[FINDS.length];
+        int[] step={1,0,-1,0};
+        for(int q=0;q<8;q++){
+            // A flat quadrant gets a second chance elsewhere on this same moon.
+            if(q>=4&&found[(q+hash(seed,93,27))&3]!=null)continue;
+            int kind=(q+hash(seed,93,27))&3,best=-1;
+            // Seek a rising slope with a walkable approach and a covered back wall.
+            int count=q<4?3600:78*78*4;
+            search: for(int n=0;n<count;n++){
+                int k=(hash(seed,q,37)%3600+n*947)%3600;
+                int x=9+48*(q%2)+k%30,z=9+48*(q/2)+(k/30)%30;
+                if(q>=4){
+                    k=(hash(seed,q,37)%count+n*947)%count;
+                    x=9+k%78;z=9+(k/78)%78;
+                    for(Site other:found)if(other!=null&&other.kind!=kind&&Math.hypot(x-other.x,z-other.z)<18)continue search;
+                }
+                if(Math.hypot(x-48,z-48)<23)continue;
+                int dir=k/(count/4),dx=step[dir],dz=step[(dir+1)%4];
+                int floor=height(seed,x,z);
+                if(Math.abs(height(seed,x-dx,z-dz)-floor)>1)continue;
+                Site site=new Site(kind,x,z,floor,dx,dz);
+                int score=0;
+                for(int d=1;d<=6;d++){
+                    for(int s=d>=3?-1:0;s<=(d>=3?2:0);s++){
+                        int rise=height(seed,site.a(d,s),site.c(d,s))-floor;
+                        if(rise<Math.min(d,3)){score-=100;break;}
+                        score+=Math.min(5,rise);
+                    }
+                    if(score<0)break;
+                }
+                if(score>best){found[kind]=site;best=score;}
+                if(best>=80||q>=4&&best>=0)break;
+            }
+        }
+        return found;
+    }
+    static void explore(World w){
+        if(!w.moon||w.online)return;
+        World base=tile(w.seed,0,0);
+        ResourceRetrofit.Space local=new ResourceRetrofit.Space(){
+            public int get(int x,int y,int z){return w.get(x,y,z);}
+            public boolean occupied(int x,int y,int z){
+                return Math.abs(w.x-x-.5f)<1&&Math.abs(w.z-z-.5f)<1&&Math.abs(w.y-y)<2.8f;
+            }
+            public boolean touched(int x,int y,int z){
+                int k=w.idx(x,y,z);
+                return w.ships.hidden.get(k)||w.machines.reserved.get(k)||w.art.marks.containsKey(k)
+                    ||w.home.reserved(w,x,y,z)||w.tracks.nodes.containsKey(k)||w.garden.plots.containsKey(k)
+                    ||w.mechanics.links.containsKey(k);
+            }
+        };
+        for(Site site:w.moonSites())if(site!=null){
+            for(ResourceRetrofit.Cell b:site.plan(base,local,true))w.set(b.x,b.y,b.z,b.type);
+        }
+    }
     static World cross(World from)throws IOException{
         if(from.online||from.moon&&from.partner==null)throw new IOException("Keine Verbindung zur Heimatwelt");
         byte[] source=from.singleSave();
@@ -76,6 +179,7 @@ final class Moon {
             to.survival.enemiesEnabled=false;
         }else to=World.singleLoad(from.partner,true);
         to.partner=source;to.moon=!from.moon;
+        explore(to);
         OnlineInventory.apply(to.progress,from.progress);
         return to;
     }
@@ -100,6 +204,7 @@ final class Moon {
         World w=World.singleLoad(current,local),partner=World.singleLoad(other,local);
         if(w.story!=partner.story||(w.seed^SALT)!=partner.seed)throw new IOException("Die Welten gehören nicht zusammen");
         w.partner=other;w.moon=moon;
+        explore(w);
         return w;
     }
 }

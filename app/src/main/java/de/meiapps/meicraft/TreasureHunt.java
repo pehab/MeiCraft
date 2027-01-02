@@ -35,6 +35,20 @@ final class TreasureHunt {
         page.row("Schatzsammlung","Deine Funde im Entdeckerbuch",this::collection);
         page.row("Zurück zum Spiel","",null);page.show();
     }
+    void moonCollection(){
+        PlayMenu.Page page=menu.new Page("Mondfunde · "+g.book.profile(g.book.slot),true);
+        int bits=g.book.lunarFinds();
+        String[] tales={"Im dunklen Fels wachsen violette Kristalle. Ein Stück davon passt in deine Basis.",
+            "Ein Fenster und ein Licht zwischen Eisenplatten. Wer hat die Sonde wohl geschickt?",
+            "Unter dem Krater glüht noch immer der alte Ofen. Nimm Glutstein für einen Motor mit.",
+            "Hinter dem Kristallglas liegt etwas Weißes. Hat hier jemand Schnee versteckt?"};
+        for(int i=0;i<Moon.FINDS.length;i++){
+            boolean known=(bits&(1<<i))!=0;
+            String words=known?tales[i]:"Schau bei deiner nächsten Mondreise genau hin.";
+            page.tile(known?"moonFind"+i:"book",known?Moon.FINDS[i]:"Unbekannt",words,()->a.kids.say(words),known?0xff32634d:0xff484164);
+        }
+        page.row("Zurück zum Spiel","",null);page.show();
+    }
     void collection(){
         PlayMenu.Page page=menu.new Page("Schätze · "+g.book.profile(g.book.slot),true);
         for(int i=0;i<6;i++){

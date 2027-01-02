@@ -58,6 +58,7 @@ final class TransportControls {
         lesson("Mondbasis",
             "Am goldenen Rand der Basis liegt der Landeplatz. Hier springst du bei einem Sechstel der Schwerkraft höher. Der Raumanzug bleibt aktiv.\n\n"+
             "Bei X 54, Z 48 steht ein Mondfahrzeug. Ziele auf das mittlere Brett und wähle Transport → Fahrzeug festlegen. Bei X 42 liegen Kohleblöcke. Grabe unter Mondstein nach Kristallen, Erz und Glutstein.\n\n"+
+            "Schau dir den Fels auch von der Seite an. Wo du hineinpasst, kannst du zu Fuß nachsehen. Jeder entdeckt für sein eigenes Buch. Deine Bilder findest du im Entdeckerbuch unter Mondfunde. Online sollte der Besitzer zuerst mit der neuen Version landen.\n\n"+
             "Die Rückrakete steht bei X 48, Z 48. Lege in der Deckmitte den Steuerblock fest und wähle nach dem Anziehen »Zur Heimat«. Ohne Rakete geht es über Menü → Zur Heimat. Online haben beide Welten eigene Vorräte.");
     }
     void flightSchool(){

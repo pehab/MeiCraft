@@ -17,6 +17,21 @@ final class DiscoveryBook {
     final SharedPreferences prefs;
     volatile long bits;
     volatile int treasures;
+    private World observedMoon;
+    private Moon.Site[] sites;
+    private int moonMask;
+    int lunarFinds(){return prefs.getInt("moon"+slot,0)&15;}
+    private void visit(World w){
+        if(observedMoon!=w){
+            observedMoon=w;sites=w.moonSites();moonMask=lunarFinds();
+        }
+        if(moonMask==15)return;
+        for(Moon.Site site:sites)if(site!=null&&(moonMask&(1<<site.kind))==0&&site.inside(w)){
+            moonMask|=1<<site.kind;
+            prefs.edit().putInt("moon"+slot,moonMask).apply();
+            game.message("Im Entdeckerbuch · "+Moon.FINDS[site.kind]);
+        }
+    }
     int slot;
     long lastNotice;
     DiscoveryBook(GameView g){
@@ -33,6 +48,7 @@ final class DiscoveryBook {
     String profile(int i){return prefs.getString("name"+i,"Buch "+(i+1));}
     String summary(){return profile(slot)+"  ·  "+Long.bitCount(bits)+" von "+END+" entdeckt";}
     void observe(World w,float dt,int[] hit){
+        if(w.moon)visit(w);else observedMoon=null;
         Wildlife.Animal animal=w.wildlife.target(w);
         int block=hit==null?0:w.get(hit[0],hit[1],hit[2]);
         Garden.Plot plant=block==0||w.garden.plots.isEmpty()?null:w.garden.plots.get(w.idx(hit[0],hit[1],hit[2]));
@@ -118,6 +134,9 @@ final class DiscoveryBook {
             tabs.addView(button("Schätze  "+Integer.bitCount(treasures)+"/6",PAPER,INK,()->{
                 dialog.dismiss();a.handler.post(()->new TreasureHunt(game).collection());
             }));
+            tabs.addView(button("Mondfunde  "+Integer.bitCount(lunarFinds())+"/4",PAPER,INK,()->{
+                dialog.dismiss();a.handler.post(()->new TreasureHunt(game).moonCollection());
+            }));
             String[] tips={"Schau ein Tier aus der Nähe kurz an. Auch Haustiere zählen.",
                 "Halte das Fadenkreuz kurz auf einen Block in der Welt.",
                 "Bleib beim Experiment in der Nähe. Entdeckte Rezepte kannst du hier nachlesen.",
@@ -169,7 +188,7 @@ final class DiscoveryBook {
                 d.dismiss();
                 synchronized(game.world){
                     game.world.discovery.take();game.world.discovery.look(-1,0);
-                    slot=i;treasures=prefs.getInt("treasures"+slot,0)&63;bits=prefs.getLong("found"+i,0);prefs.edit().putInt("active",i).apply();
+                    slot=i;observedMoon=null;treasures=prefs.getInt("treasures"+slot,0)&63;bits=prefs.getLong("found"+i,0);prefs.edit().putInt("active",i).apply();
                 }
                 refresh();
             }).setNegativeButton("Zurück",null).setPositiveButton("Mein Buch benennen",(d,i)->rename()).show();

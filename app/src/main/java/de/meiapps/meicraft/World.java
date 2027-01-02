@@ -12,6 +12,11 @@ public final class World {
     public final byte[] blocks;
     public long seed;
     boolean moon;
+    private Moon.Site[] moonSites;
+    Moon.Site[] moonSites(){
+        if(moonSites==null)moonSites=Moon.sites(seed);
+        return moonSites;
+    }
     byte[] partner;
     public int terrainVersion=1;
     final MaterialReactions materials=new MaterialReactions();
