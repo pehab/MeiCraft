@@ -142,14 +142,14 @@ final class Ships {
             for(int p:h.parts)low=Math.min(low,y(p));
             for(int p:h.parts)if(y(p)==low){
                 require(w.get(x(p),low,z(p))==Materials.COAL&&w.solid(x(p),low-1,z(p)),
-                    "Unten nur Kohleräder auf ebener Straße. Bauhilfen entfernen.");
+                    "Unten nur Kohleräder auf ebenem, festem Boden. Bauhilfen entfernen.");
                 if(air)require(Hull.paved(w.get(x(p),low-1,z(p))),"Startbahn aus Ziegeln oder poliertem Basalt bauen");
                 wheels++;
             }
             require(wheels>=2,"Mindestens zwei Kohleblöcke als Räder bauen");
             require(h.thrust(w)>0,"Mindestens einen Glutstein einbauen");
             if(air)h.configurePlane(w);
-            require(h.fits(w),"Straße oder Räder prüfen");
+            require(h.fits(w),"Boden oder Räder prüfen");
         }else require(afloat,"Kein Kontakt zum Wasser");
         h.encode();
         return h;
@@ -433,20 +433,19 @@ final class Ships {
             return w.contains(i,j,k)&&w.solid(i,j,k)&&!w.ships.hidden.get(w.idx(i,j,k))&&
                 !parts.contains(key(i,j,k))&&!w.machines.reserved.get(w.idx(i,j,k));
         }
-        // Look only one step above or below the current axle. The next
-        // higher road also needs a landing, so a wall isn't a ramp.
+        // All solid terrain supports wheels. Only aircraft need a paved runway.
+        // Look one step up or down and reject the face of a taller wall.
         int surfaceAt(World w,int i,int j,int k){
             if(ground(w,i,j+1,k)){
-                if(!paved(w.get(i,j+1,k))||ground(w,i,j+2,k))return -1;
+                if(ground(w,i,j+2,k))return -1;
                 return j+1;
             }
             if(ground(w,i,j,k))return j;
-            return ground(w,i,j-1,k)&&paved(w.get(i,j-1,k))?j-1:-1;
+            return ground(w,i,j-1,k)?j-1:-1;
         }
         int neighbor(World w,int i,int j,int k,int di,int dk){
             int other=surfaceAt(w,i+di,j,k+dk);
-            if(other<0||other==j||!paved(w.get(i,j,k))||!paved(w.get(i+di,other,k+dk)))return j;
-            return other;
+            return other<0?j:other;
         }
         int[] wheels;
         float[] heights;
@@ -466,16 +465,14 @@ final class Ships {
                 float a=px(p),c=pz(p),dx=a-cx(),dz=c-cz();
                 int i=(int)Math.floor(a),k=(int)Math.floor(c),ref=base+Math.round(offset(a,c));
                 int j=surfaceAt(w,i,ref,k);
-                if(j<0)return blocked("Rad ohne Straße",i,ref,k);
+                if(j<0)return blocked("Rad ohne Boden",i,ref,k);
                 float rx=a-i-.5f,rz=c-k-.5f;
                 int di=rx<0?-1:1,dk=rz<0?-1:1;
                 float height=j-base;
-                if(paved(w.get(i,j,k))){
-                    int u=neighbor(w,i,j,k,di,0),v=neighbor(w,i,j,k,0,dk);
-                    int corner=neighbor(w,i,j,k,di,dk);
-                    float fx=Math.abs(rx),fz=Math.abs(rz);
-                    height+=(u-j)*fx*(1-fz)+(v-j)*fz*(1-fx)+(corner-j)*fx*fz;
-                }
+                int u=neighbor(w,i,j,k,di,0),v=neighbor(w,i,j,k,0,dk);
+                int corner=neighbor(w,i,j,k,di,dk);
+                float fx=Math.abs(rx),fz=Math.abs(rz);
+                height+=(u-j)*fx*(1-fz)+(v-j)*fz*(1-fx)+(corner-j)*fx*fz;
                 heights[t]=height;
                 sx+=dx;sz+=dz;sy+=height;xx+=dx*dx;zz+=dz*dz;xz+=dx*dz;xy+=dx*height;zy+=dz*height;
             }
@@ -487,11 +484,11 @@ final class Ships {
             float zSlope=(float)(line?zy/(xx+zz):(zy*xx-xy*xz)/det);
             float h=(float)((sy-xSlope*sx-zSlope*sz)/n);
             if(!Float.isFinite(h)||xSlope*xSlope+zSlope*zSlope>.26f)
-                return blocked("Straße zu steil",0,-1,0);
+                return blocked("Boden zu steil",0,-1,0);
             for(int t=0;t<n;t++){
                 int p=wheels[t];
                 float y=h+xSlope*(px(p)-cx())+zSlope*(pz(p)-cz());
-                if(Math.abs(y-heights[t])>.65f)return blocked("Straße zu uneben",(int)px(p),base+Math.round(y),(int)pz(p));
+                if(Math.abs(y-heights[t])>.65f)return blocked("Boden zu uneben",(int)px(p),base+Math.round(y),(int)pz(p));
             }
             plane(h,xSlope,zSlope);
             return true;
@@ -528,7 +525,7 @@ final class Ships {
                             int high=(int)Math.ceil(level-.001f);
                             if(high>b&&(high>=World.H||ground(w,u,high,t)||w.machines.reserved.get(w.idx(u,high,t))))
                                 return blocked("Durchfahrt zu niedrig",u,high,t);
-                            if(y(p)==bottom()&&paved(block)&&ground(w,u,b,t)&&
+                            if(y(p)==bottom()&&ground(w,u,b,t)&&
                                 !ground(w,u,b+1,t)&&level>=b-.501f)block=0;
                         }
                         if(w.machines.reserved.get(k))return blocked("Mechanik",u,b,t);

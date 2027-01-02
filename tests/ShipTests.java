@@ -168,6 +168,33 @@ public final class ShipTests {
         }
         throw new AssertionError("bus did not reach upper level");
     }
+    static void roverTerrain()throws Exception{
+        for(boolean online:new boolean[]{false,true}){
+            World w=Moon.tile(713,0,0);w.online=online;
+            w.x=54.5f;w.z=48.5f;w.y=21.61f;
+            Hull rover=scan(w,54,19,48,true);rover.bow=0;
+            w.ships.update(w,rover.helm,rover.encode());rover=w.ships.aboard(w);
+            check(rover!=null,"board generated rover");
+            for(int type=1;type<World.NAMES.length;type++){
+                if(type==10||type==15)continue;
+                for(int z=40;z<=45;z++)w.set(54,18,z,type);
+                for(int i=1;i<=60;i++)check(rover.move(w,0,-i*.1f,0,true),"rover climbs "+World.NAMES[type]+" at "+i+" "+rover.blockedMessage());
+                check(Math.abs(rover.lift-1)<.01f,"all wheels on upper surface");
+                for(int i=59;i>=0;i--)check(rover.move(w,0,-i*.1f,0,true),"rover descends "+World.NAMES[type]);
+                check(Math.abs(rover.lift)<.01f,"back on lunar ground");
+            }
+            for(int z=40;z<=45;z++)w.set(54,18,z,z==44?Materials.BASALT:0);
+            for(int i=1;i<=65;i++)check(rover.move(w,0,-i*.1f,0,true),"single basalt bump "+i);
+            check(rover.move(w,0,0,0,true),"return to pad");
+            w.set(54,19,44,Materials.BASALT);
+            check(!rover.move(w,0,-3,0,true),"two blocks are a wall");
+            w.set(54,19,44,0);w.set(54,18,44,0);
+            for(int liquid:new int[]{10,15}){
+                w.set(54,17,44,liquid);w.set(54,16,44,0);
+                check(!rover.move(w,0,-3,0,true),"liquid cannot support a wheel");
+            }
+        }
+    }
     static void roads()throws Exception{
         World w=World.emptyOnlineTile(777);w.online=w.story=false;
         for(int x=14;x<34;x++)for(int z=5;z<60;z++){
@@ -363,6 +390,9 @@ public final class ShipTests {
         w.set(21,12,64,Materials.COAL);w.set(21,12,66,Materials.COAL);
         reject(()->scan(w,21,13,65,true,true));
         for(int i=19;i<=23;i++)w.set(i,13,65,9);
+        w.set(21,11,64,Materials.BASALT);
+        reject(()->scan(w,21,13,65,true,true));
+        w.set(21,11,64,7);
         Hull h=scan(w,21,13,65,true,true);
         w.ships.update(w,h.helm,h.encode());h=w.ships.all.get(h.helm);
         check(h.plane()&&h.onRunway(w)&&h.propeller==key(21,13,63),"runway and nose");
@@ -419,7 +449,7 @@ public final class ShipTests {
             busRide(length,stride,true);
             busRide(length,stride,false);
         }
-        roads();transport();cabin();liveRide();
+        roverTerrain();roads();transport();cabin();liveRide();
         pirate();
         maneuver();
         speedTest(3,0,7.2f);
